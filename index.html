@@ -424,6 +424,7 @@ body{display:flex;flex-direction:column}
   <div class="image-editor-toolbar">
    <button id="imageEditorCropMode" class="active" type="button">▣ Crop</button>
    <button id="imageEditorEraseMode" type="button">⌫ Eraser</button>
+   <button id="imageEditorCleanEdges" type="button" title="Làm sạch màu viền ở pixel bán trong suốt; giữ nguyên alpha">✧ Remove Edge</button>
    <label id="imageEditorRatioLabel">Crop ratio
     <select id="imageEditorRatio"><option value="free">Free</option><option value="original">Original</option><option value="1">1:1</option><option value="1.3333333333">4:3</option><option value="1.7777777778">16:9</option><option value="0.5625">9:16</option></select>
    </label>
@@ -1080,15 +1081,56 @@ function imageEditorPaintStroke(context,stroke){
  else{for(let i=1;i<points.length;i++)context.lineTo(points[i].x,points[i].y);context.stroke()}
  context.restore();
 }
+function imageEditorDefringe(context,width,height,strength=1,radius=4){
+ const imageData=context.getImageData(0,0,width,height),pixels=imageData.data,source=new Uint8ClampedArray(pixels);
+ const radiusSq=radius*radius;let partialPixels=0,changedPixels=0;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const index=(y*width+x)*4,alpha=source[index+3];
+  if(alpha===0||alpha===255)continue;
+  partialPixels++;
+  let nearest=Infinity,red=0,green=0,blue=0,total=0;
+  for(let dy=-radius;dy<=radius;dy++){
+   const ny=y+dy;if(ny<0||ny>=height)continue;
+   for(let dx=-radius;dx<=radius;dx++){
+    const distance=dx*dx+dy*dy;if(distance===0||distance>radiusSq)continue;
+    const nx=x+dx;if(nx<0||nx>=width)continue;
+    const neighbour=(ny*width+nx)*4;
+    if(source[neighbour+3]<250)continue;
+    if(distance<nearest){nearest=distance;red=0;green=0;blue=0;total=0}
+    if(distance===nearest){const weight=1/distance;red+=source[neighbour]*weight;green+=source[neighbour+1]*weight;blue+=source[neighbour+2]*weight;total+=weight}
+   }
+  }
+  if(total){
+   for(let channel=0;channel<3;channel++){
+    const target=channel===0?red/total:channel===1?green/total:blue/total;
+    pixels[index+channel]=Math.round(source[index+channel]+(target-source[index+channel])*strength);
+   }
+   changedPixels++;
+  }
+ }
+ if(changedPixels)context.putImageData(imageData,0,0);
+ return {partialPixels,changedPixels};
+}
+function imageEditorCleanEdges(){
+ const state=imageEditorState;if(!state)return;
+ if(state.width*state.height>12000000){toast('Ảnh quá lớn cho Remove Edge an toàn · hãy giảm kích thước ảnh trước');return}
+ let result;
+ try{result=imageEditorDefringe(state.workCanvas.getContext('2d',{willReadFrequently:true}),state.width,state.height,1,4)}
+ catch(error){toast('Không thể xử lý viền ảnh · '+(error?.message||'Canvas read failed'));return}
+ if(!result.partialPixels){toast('Ảnh không có pixel bán trong suốt để khử viền');return}
+ if(!result.changedPixels){toast('Không tìm thấy màu viền phù hợp gần vùng ảnh đặc');return}
+ state.actions.push({type:'edge',strength:1,radius:4});state.redo=[];
+ renderImageEditor();toast('Remove Edge · đã làm sạch '+result.changedPixels.toLocaleString()+' pixel, giữ nguyên alpha');
+}
 function imageEditorRebuild(){
  const state=imageEditorState;if(!state)return;
  const context=state.workCanvas.getContext('2d',{willReadFrequently:true});
  context.clearRect(0,0,state.width,state.height);context.globalCompositeOperation='source-over';context.drawImage(state.sourceImage,0,0,state.width,state.height);
- state.strokes.forEach(stroke=>imageEditorPaintStroke(context,stroke));
+ state.actions.forEach(action=>{if(action.type==='stroke')imageEditorPaintStroke(context,action.stroke);else if(action.type==='edge')imageEditorDefringe(context,state.width,state.height,action.strength,action.radius)});
 }
 function imageEditorUpdateHistoryButtons(){
  const state=imageEditorState;if(!state)return;
- $('imageEditorUndo').disabled=!state.strokes.length;
+ $('imageEditorUndo').disabled=!state.actions.length;
  $('imageEditorRedo').disabled=!state.redo.length;
 }
 function imageEditorPoint(event){
@@ -1108,7 +1150,8 @@ function renderImageEditor(){
  }else if(state.cursor){
   const p=state.cursor,scale=vw/state.width;context.save();context.beginPath();context.arc(p.x*scale,p.y*scale,Math.max(2,state.brushSize*scale/2),0,Math.PI*2);context.strokeStyle='#111';context.lineWidth=3;context.stroke();context.strokeStyle='#fff';context.lineWidth=1;context.stroke();context.restore();
  }
- const c=state.crop;$('imageEditorStatus').textContent=state.mode==='crop'?'Crop area: '+Math.round(c.w)+' × '+Math.round(c.h)+' px · Original: '+state.width+' × '+state.height+' px':'Eraser · '+state.brushSize+' px brush · '+state.strokes.length+' stroke(s)';
+ const c=state.crop,strokeCount=state.actions.filter(action=>action.type==='stroke').length,edgeCount=state.actions.filter(action=>action.type==='edge').length;
+ $('imageEditorStatus').textContent=state.mode==='crop'?'Crop area: '+Math.round(c.w)+' × '+Math.round(c.h)+' px · Original: '+state.width+' × '+state.height+' px':'Eraser · '+state.brushSize+' px brush · '+strokeCount+' stroke(s) · Remove Edge: '+edgeCount;
  imageEditorUpdateHistoryButtons();
 }
 function openImageEditor(object){
@@ -1123,7 +1166,7 @@ function openImageEditor(object){
   const workCanvas=document.createElement('canvas');workCanvas.width=width;workCanvas.height=height;
   const workContext=workCanvas.getContext('2d',{willReadFrequently:true});if(!workContext){toast('Image editing canvas is not available');return}
   workContext.drawImage(sourceImage,0,0,width,height);
-  imageEditorState={object,sourceImage,workCanvas,width,height,mode:'crop',brushSize:Number($('imageEditorBrush').value)||36,strokes:[],redo:[],crop:{x:0,y:0,w:width,h:height},drag:null,activeStroke:null,cursor:null};
+  imageEditorState={object,sourceImage,workCanvas,width,height,mode:'crop',brushSize:Number($('imageEditorBrush').value)||36,actions:[],redo:[],crop:{x:0,y:0,w:width,h:height},drag:null,activeStroke:null,cursor:null};
   $('imageEditorTitle').textContent='Edit image · '+object.name;
   $('imageEditorModal').hidden=false;
   imageEditorSetMode('crop');
@@ -1138,11 +1181,11 @@ function applyImageEditor(){
  const state=imageEditorState;if(!state)return;
  const x=Math.max(0,Math.floor(state.crop.x)),y=Math.max(0,Math.floor(state.crop.y));
  const width=Math.max(1,Math.min(state.width-x,Math.ceil(state.crop.x+state.crop.w)-x)),height=Math.max(1,Math.min(state.height-y,Math.ceil(state.crop.y+state.crop.h)-y));
- if(!state.strokes.length&&x===0&&y===0&&width===state.width&&height===state.height){closeImageEditor();toast('No image changes to apply');return}
+ if(!state.actions.length&&x===0&&y===0&&width===state.width&&height===state.height){closeImageEditor();toast('No image changes to apply');return}
  const output=document.createElement('canvas');output.width=width;output.height=height;
  const outputContext=output.getContext('2d');outputContext.drawImage(state.workCanvas,x,y,width,height,0,0,width,height);
  let dataUrl;try{dataUrl=output.toDataURL('image/png')}catch(err){toast('Could not save this image · '+(err?.message||'Canvas export failed'));return}
- const image=new Image(),object=state.object,oldWidth=state.width,oldHeight=state.height;
+ const image=new Image(),object=state.object,oldWidth=state.width,oldHeight=state.height,edgeActions=state.actions.filter(action=>action.type==='edge');
  image.onload=()=>{
   const cropCenterX=x+width/2-oldWidth/2,cropCenterY=y+height/2-oldHeight/2,ratioX=width/oldWidth,ratioY=height/oldHeight,oldPivotX=Number(object.pivotX)||0,oldPivotY=Number(object.pivotY)||0;
   const updateState=st=>{
@@ -1153,9 +1196,12 @@ function applyImageEditor(){
   };
   updateState(object);(object.keys||[]).forEach(key=>{key.state={...key.state};updateState(key.state)});
   object.pivotX=0;object.pivotY=0;object.dataUrl=dataUrl;object.img=image;object.width=Math.max(1,Number(object.width)||width);object.height=Math.max(1,Number(object.height)||height);
+  const isCharacter=!!(object.isCharacter||object.characterId||object.characterImport||object.filmRole==='character');
+  const edgeCleanup=edgeActions.length?{method:'local-defringe-v1',strength:edgeActions[edgeActions.length-1].strength,radius:edgeActions[edgeActions.length-1].radius,alphaPreserved:true,appliedAt:new Date().toISOString()}:null;
+  if(isCharacter){object.isCharacter=true;object.filmRole='character';if(edgeCleanup)object.characterImport={...(object.characterImport||{}),edgeCleanup};}
   const assetId='img-'+uid();object.assetId=assetId;
-  resourceLibrary.images.push({id:assetId,name:(object.name||'Image')+' · edited',dataUrl,width,height,size:Math.round(dataUrl.length*.75)});
-  closeImageEditor();renderAll();toast('Image updated · original resource preserved in the library');
+  resourceLibrary.images.push({id:assetId,name:(object.name||'Image')+' · edited',dataUrl,width,height,size:Math.round(dataUrl.length*.75),...(isCharacter?{kind:'character',characterId:object.characterId,characterImport:object.characterImport}:{}),...(edgeCleanup?{edgeCleanup}:{})});
+  closeImageEditor();renderAll();toast(edgeCleanup?'Image updated · Remove Edge applied · alpha preserved':'Image updated · original resource preserved in the library');
  };
  image.onerror=()=>toast('Could not load the edited image');
  image.src=dataUrl;
@@ -1163,11 +1209,12 @@ function applyImageEditor(){
 function imageEditorBind(){
  $('imageEditorCropMode').onclick=()=>imageEditorSetMode('crop');
  $('imageEditorEraseMode').onclick=()=>imageEditorSetMode('eraser');
+ $('imageEditorCleanEdges').onclick=imageEditorCleanEdges;
  $('imageEditorBrush').oninput=e=>{if(!imageEditorState)return;imageEditorState.brushSize=Math.max(4,Math.min(180,Number(e.target.value)||36));$('imageEditorBrushValue').textContent=imageEditorState.brushSize+' px';renderImageEditor()};
  $('imageEditorRatio').onchange=()=>{if(imageEditorState)renderImageEditor()};
  $('imageEditorResetCrop').onclick=()=>{if(!imageEditorState)return;imageEditorState.crop={x:0,y:0,w:imageEditorState.width,h:imageEditorState.height};renderImageEditor()};
- $('imageEditorUndo').onclick=()=>{const s=imageEditorState;if(!s?.strokes.length)return;s.redo.push(s.strokes.pop());imageEditorRebuild();renderImageEditor()};
- $('imageEditorRedo').onclick=()=>{const s=imageEditorState;if(!s?.redo.length)return;s.strokes.push(s.redo.pop());imageEditorRebuild();renderImageEditor()};
+ $('imageEditorUndo').onclick=()=>{const s=imageEditorState;if(!s?.actions.length)return;s.redo.push(s.actions.pop());imageEditorRebuild();renderImageEditor()};
+ $('imageEditorRedo').onclick=()=>{const s=imageEditorState;if(!s?.redo.length)return;s.actions.push(s.redo.pop());imageEditorRebuild();renderImageEditor()};
  $('imageEditorClose').onclick=closeImageEditor;$('imageEditorCancel').onclick=closeImageEditor;$('imageEditorApply').onclick=applyImageEditor;
  const preview=$('imageEditorCanvas');
  preview.addEventListener('pointerdown',event=>{
@@ -1185,7 +1232,7 @@ function imageEditorBind(){
  const finish=()=>{
   const s=imageEditorState;if(!s)return;
   if(s.drag){s.drag=null;renderImageEditor()}
-  if(s.activeStroke){if(s.activeStroke.points.length)s.strokes.push(s.activeStroke);s.activeStroke=null;renderImageEditor()}
+  if(s.activeStroke){if(s.activeStroke.points.length)s.actions.push({type:'stroke',stroke:s.activeStroke});s.activeStroke=null;renderImageEditor()}
  };
  preview.addEventListener('pointerup',finish);preview.addEventListener('pointercancel',finish);preview.addEventListener('pointerleave',()=>{if(imageEditorState?.mode==='eraser'&&!imageEditorState.activeStroke){imageEditorState.cursor=null;renderImageEditor()}});
 }
