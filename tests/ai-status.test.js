@@ -87,7 +87,7 @@ test('AI status reports only active free community providers and never returns c
       { id: 'cloudflare', label: 'Cloudflare Workers AI Free' },
       { id: 'doubao', label: 'Doubao Ark promotional free quota' }
     ]);
-    assert.equal(res.body.provider_count, 2);
+    assert.equal(res.body.provider_count, 3);
     assert.equal(res.body.free_only, true);
     assert.equal(res.body.agent_session.max_turns, 32);
     assert.equal(res.body.agent_session.request_accounting, 'one request per bounded user prompt');
