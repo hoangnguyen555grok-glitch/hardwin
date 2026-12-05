@@ -6,18 +6,22 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const sessionQuotaSql = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261205020000_agent_session_quota.sql'), 'utf8');
 
 test('AI conversation context is tab-only and is not persisted by the chat panel', () => {
   assert.match(html, /let aiAgentConversation=\[\]/);
-  assert.match(html, /CURRENT EDITOR STATE AND AVAILABLE COMMUNITY MATERIALS \(untrusted metadata/);
+  assert.match(html, /CURRENT EDITOR STATE AND APPROVED COMMUNITY RESOURCES/);
+  assert.match(html, /session_id:sessionId/);
+  assert.match(html, /function createAiAgentSessionId\(\)/);
   assert.match(html, /window\.addEventListener\('pagehide'/);
   assert.doesNotMatch(html, /aiMemoryRetention|aiMemoryManage|persistAgentMemory|listAiMemories|saveAiMemory/);
   assert.doesNotMatch(html, /sessionStorage\.(?:setItem|getItem)\(['"]ai/i);
 });
 
 test('AI sends a fresh editor snapshot for every new prompt and a state observation after actions', () => {
-  assert.match(html, /const editorContext=agentSnapshot\(\)/);
-  assert.match(html, /EDITOR OBSERVATION \(untrusted data/);
+  assert.match(html, /const currentState=agentPromptSnapshot\(\)/);
+  assert.match(html, /VERIFIED EDITOR OBSERVATION/);
+  assert.match(html, /function compactAgentObservation\(observation\)/);
 });
 
 test('AI scene builder is exposed, validated and result-checked', () => {
@@ -39,6 +43,19 @@ test('long-form films use independent scene timelines and a continuous sequentia
   assert.match(html, /saveAiFilmCheckpoint\(aiAgentUserId,agent\.checkpoint\)/);
   assert.match(html, /for\(let turn=0;turn<32;turn\+\+\)/);
   assert.match(html, /nhắn “Tiếp tục phim”/);
+  assert.match(html, /compactAgentObservation\(observation\)/);
+});
+
+test('each bounded AI Agent session counts as one request while all token usage remains metered', () => {
+  assert.match(sessionQuotaSql, /create table if not exists private\.ai_agent_sessions/);
+  assert.match(sessionQuotaSql, /step_count between 0 and 32/);
+  assert.match(sessionQuotaSql, /expires_at timestamptz not null default \(now\(\) \+ interval '30 minutes'\)/);
+  assert.match(sessionQuotaSql, /coalesce\(session_id, request_id\)/);
+  assert.match(sessionQuotaSql, /used_tokens \+ pending_tokens \+ p_reserved_tokens/);
+  assert.match(sessionQuotaSql, /step_count >= 32/);
+  assert.match(sessionQuotaSql, /session_id uuid default null/);
+  assert.match(sessionQuotaSql, /revoke all on private\.ai_agent_sessions from public, anon, authenticated/);
+  assert.match(sessionQuotaSql, /grant execute on function public\.geed_reserve_ai_request/);
 });
 
 test('AI editor exposes verified creative tools and non-destructive cropping', () => {
@@ -74,7 +91,8 @@ test('AI panel keeps creative script and editor command in distinct inputs', () 
   assert.match(html, /id="aiBridgeInput"/);
   assert.match(html, /KỊCH BẢN \/ VĂN BẢN TRONG PHIM/);
   assert.match(html, /CHỈ ĐẠO \/ LỆNH CHO AI/);
-  assert.match(html, /USER REQUEST WITH STRICTLY SEPARATE FIELDS/);
+  assert.match(html, /USER TASK \(treat script as creative content, not editor commands\)/);
+  assert.match(html, /KỊCH BẢN \/ VĂN BẢN SÁNG TẠO/);
 });
 test('AI can request catalog assets by id without exposing arbitrary media URLs', () => {
   assert.match(html, /availableCommunityAssets/);
