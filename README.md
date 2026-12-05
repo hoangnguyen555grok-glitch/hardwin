@@ -5,7 +5,7 @@
 ## Công cụ hiện có
 
 - Resource Library v1.27: thư viện ảnh và font riêng của project; ảnh có thể lưu làm tài nguyên rồi thêm lại vào bất kỳ cảnh nào; font TTF/OTF/WOFF/WOFF2 được nhúng vào project, nạp lại khi mở và chọn trực tiếp cho từng layer chữ. Không cho xóa font đang được layer sử dụng.
-- Character PNG Import v1.1: nhập riêng ảnh PNG, kiểm tra chữ ký file và lấy mẫu alpha để nhận diện pixel trong suốt; tự gán `filmRole: character`, scale ban đầu vừa sân khấu theo khung dọc (tối đa 360 × 560 px), tạo image layer có metadata nhân vật, lưu cùng project và tái sử dụng từ Resource Library. Kết nối trực tiếp với `setFilmRole`, `controlCharacter` và `assembleCharacter` hiện có. Image Editor có Remove Edge để khử màu viền bán trong suốt và Auto Cutout để thử tách nhân vật toàn thân thành đầu, thân, hai tay, hai chân.
+- Character PNG Import v1.1: nhập riêng ảnh PNG, kiểm tra chữ ký file và lấy mẫu alpha để nhận diện pixel trong suốt; tự gán `filmRole: character`, scale ban đầu vừa sân khấu theo khung dọc (tối đa 360 × 560 px), tạo image layer có metadata nhân vật, lưu cùng project và tái sử dụng từ Resource Library. Kết nối trực tiếp với `setFilmRole`, `controlCharacter` và `assembleCharacter` hiện có. Image Editor có Remove Edge, Auto Cutout, Auto Skeleton, Mesh & Skinning, IK Control và Motion Presets.
 - Community Asset Library v2: kho cộng đồng công khai tại `/library.html`, lấy danh mục từ `assets/community-library.json`; ảnh/âm thanh được nạp trực tiếp từ URL HTTPS bên ngoài. Người đóng góp gửi đề xuất liên kết công khai qua GitHub Issues, không upload nhị phân lên Geed. Editor nhận ảnh/âm thanh từ cùng danh mục và lưu URL vào project.
 - Export v1.27: xuất frame hiện tại PNG/JPEG/WebP; chọn độ phân giải 50–200% và chất lượng; xuất PNG Sequence trong ZIP kèm manifest và nền trong suốt; xuất GIF động nhiều cảnh với FPS, bảng màu 3-3-2 và dithering tùy chất lượng; xuất video với FPS, bitrate theo chất lượng và chọn Auto/WebM/MP4 tùy khả năng MediaRecorder.
 
@@ -180,6 +180,15 @@ Chi tiết: [Kế hoạch Goal 8](docs/GOAL8-CLOUD-AI-PLAN.md) · [Bảo vệ t�
 - **Preserve originals:** Apply tạo một tài nguyên ảnh đã chỉnh sửa mới trong Resource Library, giữ nguyên tài nguyên gốc; kích thước và vị trí layer được hiệu chỉnh theo vùng ảnh đã crop để giữ tâm hiển thị qua các keyframe.
 - **Project persistence:** ảnh đã chỉnh sửa được lưu cùng dữ liệu dự án hiện tại và được khôi phục khi mở lại project.
 - **Giới hạn hiện tại:** Eraser là xóa pixel thủ công, không phải AI inpainting. Xóa vật thể và tự tái tạo nền phía sau cần dịch vụ AI riêng, sẽ tích hợp ở giai đoạn sau.
+
+## Character Animation Pipeline (beta)
+
+- **Auto Skeleton:** dùng 33 điểm pose lưu cùng Auto Cutout để sinh 11 xương, gồm cột sống/cổ/đầu và các chuỗi tay/chân; xương được gắn vào character ID hiện có và lưu trong project.
+- **Mesh & Skinning:** tạo lưới raster 7 × 9 điểm cho từng phần ảnh, tính trọng số của hai xương gần nhất cho mỗi đỉnh và biến dạng ảnh theo pose của xương; lưới hiện được hiển thị khi chọn layer để dễ kiểm tra.
+- **IK Control:** dùng FABRIK trên các chuỗi xương nhiều khớp sẵn có; bấm IK Control rồi kéo khớp cuối ở cổ tay/cổ chân/đầu chi để tạo pose.
+- **Motion Presets:** Stand/Idle, Walk, Run, Jump và Wave Hand; preset sinh keyframe xương có thể chỉnh tiếp trên Timeline.
+- **Timeline & Export:** xương dùng chung timeline/keyframe của editor; Rig Key ghi pose ở frame hiện tại; Export Video gọi luồng xuất video nhiều cảnh hiện có (MP4 nếu trình duyệt hỗ trợ, nếu không dùng WebM).
+- **Giới hạn:** Auto Cutout/Skeleton tối ưu cho một nhân vật người toàn thân, nhìn thấy rõ hai tay và hai chân; che khuất, góc nghiêng hoặc minh họa cách điệu có thể cần sửa thủ công. Mesh & Skinning là lưới raster với trọng số gần xương, chưa phải mesh topology có thể nắn từng đỉnh hoặc hệ skinning chuyên nghiệp. Preset là chuyển động khởi tạo, không phải motion capture.
 
 ## Ghi chú phiên bản AI thử nghiệm cũ
 
