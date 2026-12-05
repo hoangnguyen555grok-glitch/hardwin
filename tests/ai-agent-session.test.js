@@ -7,6 +7,7 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const sessionQuotaSql = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261205020000_agent_session_quota.sql'), 'utf8');
+const extendedSessionQuotaSql = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261205030000_extend_agent_session_limits.sql'), 'utf8');
 
 test('AI conversation context is tab-only and is not persisted by the chat panel', () => {
   assert.match(html, /let aiAgentConversation=\[\]/);
@@ -41,7 +42,7 @@ test('long-form films use independent scene timelines and a continuous sequentia
   assert.match(html, /ai-film-checkpoint:/);
   assert.match(html, /loadAiFilmCheckpoint\(aiAgentUserId\)/);
   assert.match(html, /saveAiFilmCheckpoint\(aiAgentUserId,filmCheckpoint\)/);
-  assert.match(html, /for\(let turn=0;turn<32;turn\+\+\)/);
+  assert.match(html, /for\(let turn=0;turn<48;turn\+\+\)/);
   assert.match(html, /Gửi “Tiếp tục phim”/);
   assert.match(html, /compactAgentObservation\(observation\)/);
 });
@@ -54,6 +55,10 @@ test('each bounded AI Agent session counts as one request while all token usage 
   assert.match(sessionQuotaSql, /greatest\(created_at, last_activity_at\) >= month_start/);
   assert.match(sessionQuotaSql, /used_tokens \+ pending_tokens \+ p_reserved_tokens/);
   assert.match(sessionQuotaSql, /step_count >= 32/);
+  assert.match(extendedSessionQuotaSql, /step_count between 0 and 48/);
+  assert.match(extendedSessionQuotaSql, /step_count >= 48/);
+  assert.match(extendedSessionQuotaSql, /interval '60 minutes'/);
+  assert.match(extendedSessionQuotaSql, /expires_at = pg_catalog\.now\(\) \+ interval '60 minutes'/);
   assert.match(sessionQuotaSql, /session_id uuid default null/);
   assert.match(sessionQuotaSql, /revoke all on private\.ai_agent_sessions from public, anon, authenticated/);
   assert.match(sessionQuotaSql, /grant execute on function public\.geed_reserve_ai_request/);
