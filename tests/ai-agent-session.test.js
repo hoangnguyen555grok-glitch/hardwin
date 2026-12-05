@@ -24,7 +24,21 @@ test('AI scene builder is exposed, validated and result-checked', () => {
   assert.match(html, /buildScene:bridgeBuildScene/);
   assert.match(html, /case 'buildScene'/);
   assert.match(html, /after\.layerCount===before\.layerCount\+action\.args\.elements\.length/);
-  assert.match(html, /elements\.length>24/);
+  assert.match(html, /elements\.length>48/);
+});
+
+test('long-form films use independent scene timelines and a continuous sequential export', () => {
+  assert.match(html, /sceneDurationSeconds\(item\)/);
+  assert.match(html, /totalDurationSeconds:scenes\.reduce/);
+  assert.match(html, /sceneDurations:scenes\.slice/);
+  assert.match(html, /sceneMax=FPS\*sceneDuration/);
+  assert.match(html, /function activateSceneTimeline\(\)/);
+  assert.match(html, /version:25/);
+  assert.match(html, /ai-film-checkpoint:/);
+  assert.match(html, /loadAiFilmCheckpoint\(aiAgentUserId\)/);
+  assert.match(html, /saveAiFilmCheckpoint\(aiAgentUserId,agent\.checkpoint\)/);
+  assert.match(html, /for\(let turn=0;turn<32;turn\+\+\)/);
+  assert.match(html, /nhắn “Tiếp tục phim”/);
 });
 
 test('AI editor exposes verified creative tools and non-destructive cropping', () => {
