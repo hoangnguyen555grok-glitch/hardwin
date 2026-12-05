@@ -1188,6 +1188,16 @@ function characterCutoutRebaseLayerState(state,template,crop,fullWidth,fullHeigh
  state.width=displayWidth*crop.width/fullWidth;state.height=displayHeight*crop.height/fullHeight;
  return state;
 }
+function characterCutoutSetLayerPivot(layer,newX,newY){
+ const oldX=Number(layer.pivotX)||0,oldY=Number(layer.pivotY)||0;
+ const rebase=state=>{
+  const scale=Math.max(.0001,Number(state.scale)||1),rotation=(Number(state.rotation)||0)*Math.PI/180,cos=Math.cos(rotation)*scale,sin=Math.sin(rotation)*scale;
+  const signX=state.flipX?-1:1,signY=state.flipY?-1:1,a=cos*signX,b=sin*signX,c=-sin*signY,d=cos*signY;
+  const centerX=(Number(state.x)||0)+oldX-a*oldX-c*oldY,centerY=(Number(state.y)||0)+oldY-b*oldX-d*oldY;
+  return {...state,x:centerX-newX+a*newX+c*newY,y:centerY-newY+b*newX+d*newY};
+ };
+ Object.assign(layer,rebase(layer));layer.keys=(layer.keys||[]).map(key=>({...key,state:rebase(key.state||{})}));layer.pivotX=newX;layer.pivotY=newY;
+}
 function characterCutoutBuildParts(state,landmarks,maskData,maskWidth,maskHeight,outputWidth,outputHeight){
  const required=[0,11,12,13,14,15,16,23,24,25,26,27,28];
  const points={};
@@ -1316,7 +1326,7 @@ async function imageEditorAutoCutout(){
    const layer={...rebasedBase,id:uid(),name:partName,type:'image',src:partName,img:part.image,dataUrl:part.dataUrl,assetId,width:rebasedBase.width,height:rebasedBase.height,pivotX:0,pivotY:0,visible:true,locked:false,isCharacter:true,filmRole:'character',characterId,characterPart:part.key,characterGroupId:groupId,characterImport:{...(template.characterImport||{}),autoCutout:cutoutMeta,crop:part.crop},groupId,charRoot:part.key==='torso',keys:rebasedKeys};
    objects().push(layer);partIds.push(layer.id);
    const pivotScaleX=(Number(template.width)||1)/outputWidth,pivotScaleY=(Number(template.height)||1)/outputHeight;
-   setObjectPivot(layer,(part.pivotPoint.x-(part.crop.x+part.crop.width/2))*pivotScaleX,(part.pivotPoint.y-(part.crop.y+part.crop.height/2))*pivotScaleY);
+   characterCutoutSetLayerPivot(layer,(part.pivotPoint.x-(part.crop.x+part.crop.width/2))*pivotScaleX,(part.pivotPoint.y-(part.crop.y+part.crop.height/2))*pivotScaleY);
   });
   bridgeSortFilmObjects();selectedId=partIds.find((id,index)=>imageParts[index].key==='torso')||partIds[0];selectedIds=partIds;
   renderResourceLibrary();renderAll();recordHistory();closeImageEditor();
