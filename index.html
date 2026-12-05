@@ -1847,7 +1847,29 @@ function renderTimeline(){const names=$('trackNames'),tracks=$('tracks');names.i
 function updatePlayhead(){const p=$('playhead');if(p)p.style.left=(frame/Math.max(1,MAX)*100)+'%';$('timecode').textContent=formatTime(frame);$('frameRange').max=MAX;$('frameRange').value=frame;$('timelineMeta').textContent=FPS+' FPS · '+currentTimelineDuration().toFixed(2)+' seconds'+(symbolEditId?' · MovieClip':'')}
 function formatTime(f){const sec=f/FPS;const mm=Math.floor(sec/60),ss=Math.floor(sec%60),ff=Math.floor((sec%1)*FPS);return [mm,ss,ff].map(x=>String(x).padStart(2,'0')).join(':')}
 function setFrame(f){frame=Math.max(0,Math.min(MAX,Math.round(f)));updatePlayhead();draw();renderInspector();if(exposureOpen)renderExposureSheet()}$('prevFrame').onclick=()=>setFrame(frame-1);$('nextFrame').onclick=()=>setFrame(frame+1);
-function setTimelineSettings(nextFps,nextDuration){const oldFps=FPS;const fps=[12,24,30,60].includes(Number(nextFps))?Number(nextFps):24;const requested=Math.max(1,Math.min(120,Number(nextDuration)||5));const longest=Math.max(0,...scenes.flatMap(sc=>sc.objects.flatMap(o=>(o.keys||[]).map(k=>k.frame/oldFps))));const oldMax=MAX;FPS=fps;DURATION=Math.min(120,Math.max(requested,Math.ceil(longest)));MAX=FPS*DURATION;for(const sc of scenes){const priorArea=normalizeWorkArea(sc.workArea,oldMax);sc.workArea={start:Math.round(priorArea.start/oldFps*FPS),end:priorArea.end===oldMax?MAX:Math.min(MAX,Math.round(priorArea.end/oldFps*FPS))};sc.workArea=normalizeWorkArea(sc.workArea,MAX);if(sc.camera?.keys)sc.camera.keys=sc.camera.keys.map(k=>({...k,frame:Math.round(k.frame/oldFps*FPS)}));for(const o of sc.objects){o.inFrame=Math.round((o.inFrame??0)/oldFps*FPS);o.outFrame=Math.min(MAX,Math.round((o.outFrame??oldMax)/oldFps*FPS));if(o.type==='audio'){o.audioStartFrame=Math.round((o.audioStartFrame??o.inFrame)/oldFps*FPS);o.audioOffsetFrame=Math.round((o.audioOffsetFrame||0)/oldFps*FPS);o.fadeInFrames=Math.round((o.fadeInFrames||0)/oldFps*FPS);o.fadeOutFrames=Math.round((o.fadeOutFrames||0)/oldFps*FPS)}const mapped=(o.keys||[]).map(k=>({...k,frame:Math.round(k.frame/oldFps*FPS)}));const uniqueKeys=new Map();mapped.forEach(k=>uniqueKeys.set(k.frame,k));o.keys=[...uniqueKeys.values()].sort((a,b)=>a.frame-b.frame)}}frame=Math.min(MAX,Math.round(frame/oldFps*FPS));$('fpsSelect').value=String(FPS);$('durationInput').value=String(DURATION);$('frameRange').max=MAX;renderAll();toast('Timeline settings updated')}
+function setTimelineSettings(nextFps,nextDuration){
+ const oldFps=FPS,activeScene=scene(),fps=[12,24,30,60].includes(Number(nextFps))?Number(nextFps):24;
+ const requested=Math.max(1,Math.min(120,Number(nextDuration)||5));
+ const longest=Math.max(0,...(activeScene.objects||[]).flatMap(o=>(o.keys||[]).map(k=>k.frame/oldFps)));
+ const activeDuration=Math.min(120,Math.max(requested,Math.ceil(longest)));
+ FPS=fps;
+ for(const sc of scenes){
+  const oldDuration=sceneDurationSeconds(sc),oldMax=oldFps*oldDuration;
+  const newDuration=sc===activeScene?activeDuration:oldDuration,newMax=FPS*newDuration;
+  const priorArea=normalizeWorkArea(sc.workArea,oldMax);sc.durationSeconds=newDuration;
+  sc.workArea=normalizeWorkArea({start:Math.round(priorArea.start/oldFps*FPS),end:priorArea.end===oldMax?newMax:Math.min(newMax,Math.round(priorArea.end/oldFps*FPS))},newMax);
+  if(sc.camera?.keys)sc.camera.keys=sc.camera.keys.map(k=>({...k,frame:Math.round(k.frame/oldFps*FPS)}));
+  for(const o of sc.objects){
+   const oldOut=Number.isFinite(o.outFrame)?o.outFrame:oldMax;
+   o.inFrame=Math.max(0,Math.min(newMax,Math.round((o.inFrame??0)/oldFps*FPS)));
+   o.outFrame=oldOut>=oldMax?newMax:Math.max(0,Math.min(newMax,Math.round(oldOut/oldFps*FPS)));
+   if(o.type==='audio'){o.audioStartFrame=Math.round((o.audioStartFrame??o.inFrame)/oldFps*FPS);o.audioOffsetFrame=Math.round((o.audioOffsetFrame||0)/oldFps*FPS);o.fadeInFrames=Math.round((o.fadeInFrames||0)/oldFps*FPS);o.fadeOutFrames=Math.round((o.fadeOutFrames||0)/oldFps*FPS)}
+   const mapped=(o.keys||[]).map(k=>({...k,frame:Math.round(k.frame/oldFps*FPS)}));const uniqueKeys=new Map();mapped.forEach(k=>uniqueKeys.set(k.frame,k));o.keys=[...uniqueKeys.values()].sort((a,b)=>a.frame-b.frame);
+  }
+ }
+ DURATION=activeDuration;MAX=FPS*DURATION;frame=Math.min(MAX,Math.round(frame/oldFps*FPS));
+ $('fpsSelect').value=String(FPS);$('durationInput').value=String(DURATION);$('frameRange').max=MAX;renderAll();toast('Timeline settings updated')
+}
 $('duplicateFrameBtn').onclick=duplicateArtworkToNextFrame;$('fpsSelect').onchange=e=>setTimelineSettings(e.target.value,DURATION);$('durationInput').onchange=e=>setTimelineSettings(FPS,e.target.value);
 $('onionToggle').onchange=e=>{onionSkin=e.target.checked;draw()};
 $('onionPrevCount').onchange=e=>{onionPrevCount=Math.max(0,Math.min(5,Number(e.target.value)||0));e.target.value=onionPrevCount;draw()};
@@ -2018,10 +2040,14 @@ function applyProject(data){
  nextSymbolId=Math.max(1,Number(data.nextSymbolId)||1);
  audioPlayers.forEach(a=>{a.pause();a.src=''});audioPlayers.clear();
  FPS=[12,24,30,60].includes(Number(data.fps))?Number(data.fps):24;DURATION=Math.max(1,Math.min(120,Number(data.duration)||5));MAX=FPS*DURATION;
- scenes=data.scenes.map(sc=>({...sc,workArea:normalizeWorkArea(sc.workArea,MAX),camera:{...defaultCamera(),...(sc.camera||{}),keys:Array.isArray(sc.camera?.keys)?sc.camera.keys:[]},objects:(sc.objects||[]).map(o=>({...o,img:null,parentId:o.parentId||null,pivotX:Number(o.pivotX)||0,pivotY:Number(o.pivotY)||0,inFrame:Number.isFinite(o.inFrame)?o.inFrame:0,outFrame:Number.isFinite(o.outFrame)?o.outFrame:MAX,keys:Array.isArray(o.keys)?o.keys.map(k=>({...k,state:{...baseState(o),...(k.state||{})},easing:k.easing||o.easing||'linear'})):[]}))}));
+ scenes=data.scenes.map(sc=>{
+  const durationSeconds=Math.max(1,Math.min(120,Number(sc.durationSeconds)||DURATION)),sceneMax=FPS*durationSeconds;
+  return {...sc,durationSeconds,workArea:normalizeWorkArea(sc.workArea,sceneMax),camera:{...defaultCamera(),...(sc.camera||{}),keys:Array.isArray(sc.camera?.keys)?sc.camera.keys:[]},objects:(sc.objects||[]).map(o=>({...o,img:null,parentId:o.parentId||null,pivotX:Number(o.pivotX)||0,pivotY:Number(o.pivotY)||0,inFrame:Number.isFinite(o.inFrame)?Math.max(0,Math.min(sceneMax,o.inFrame)):0,outFrame:Number.isFinite(o.outFrame)?Math.max(0,Math.min(sceneMax,o.outFrame)):sceneMax,keys:Array.isArray(o.keys)?o.keys.map(k=>({...k,state:{...baseState(o),...(k.state||{})},easing:k.easing||o.easing||'linear'})):[]})};
+ });
  for(const sc of scenes)reconcileMaskFlags(sc.objects);
  for(const def of symbolLibrary)reconcileMaskFlags(def.objects||[]);
  sceneIndex=Math.max(0,Math.min(scenes.length-1,Number(data.sceneIndex)||0));
+ activateSceneTimeline();
  if(symbolEditId){const def=activeSymbol();MAX=Math.max(1,Number(def.duration)||FPS)-1}
  $('fpsSelect').value=String(FPS);$('durationInput').value=String(DURATION);$('frameRange').max=MAX;
  nextId=Math.max(Number(data.nextId)||1,...scenes.flatMap(sc=>sc.objects.map(o=>Number((o.id||'').replace('obj-',''))+1||1)));
