@@ -1263,6 +1263,7 @@ function characterCutoutBuildParts(state,landmarks,maskData,maskWidth,maskHeight
 async function imageEditorAutoCutout(){
  const state=imageEditorState;if(!state||state.processing)return;
  if(state.object?.type!=='image'){toast('Chọn một layer ảnh trước');return}
+ if(state.crop.x>0.5||state.crop.y>0.5||Math.abs(state.crop.w-state.width)>1||Math.abs(state.crop.h-state.height)>1){toast('Hãy Apply Crop trước khi chạy Auto Cutout');return}
  if(state.width*state.height>12000000){toast('Ảnh quá lớn cho Auto Cutout an toàn · hãy giảm kích thước trước');return}
  const button=$('imageEditorAutoCutout');if(!button)return;
  state.processing=true;button.disabled=true;const oldLabel=button.textContent;button.textContent='⏳ Đang tách…';
@@ -1274,11 +1275,16 @@ async function imageEditorAutoCutout(){
   inputContext.drawImage(state.workCanvas,0,0,inputWidth,inputHeight);
   const landmarker=await loadCharacterPoseLandmarker();
   toast('Auto Cutout · đang nhận diện tư thế và mặt nạ nhân vật…');
-  const result=landmarker.detect(inputCanvas),landmarks=result.landmarks?.[0],mask=result.segmentationMasks?.[0];
-  if(!landmarks||landmarks.length<29)throw new Error('Không nhận diện được dáng người. Ảnh cần thấy rõ một nhân vật toàn thân.');
-  if(!mask)throw new Error('Mô hình không trả về mặt nạ nhân vật. Hãy tải lại trang và thử lại.');
-  const maskWidth=mask.width,maskHeight=mask.height,maskData=new Float32Array(mask.getAsFloat32Array());
-  if(!maskWidth||!maskHeight||maskData.length!==maskWidth*maskHeight)throw new Error('Mặt nạ AI trả về không hợp lệ.');
+  const result=landmarker.detect(inputCanvas);
+  let landmarks,maskWidth,maskHeight,maskData;
+  try{
+   landmarks=result.landmarks?.[0]?.map(point=>({...point}));
+   const mask=result.segmentationMasks?.[0];
+   if(!landmarks||landmarks.length<29)throw new Error('Không nhận diện được dáng người. Ảnh cần thấy rõ một nhân vật toàn thân.');
+   if(!mask)throw new Error('Mô hình không trả về mặt nạ nhân vật. Hãy tải lại trang và thử lại.');
+   maskWidth=mask.width;maskHeight=mask.height;maskData=new Float32Array(mask.getAsFloat32Array());
+   if(!maskWidth||!maskHeight||maskData.length!==maskWidth*maskHeight)throw new Error('Mặt nạ AI trả về không hợp lệ.');
+  }finally{result.close?.()}
   const outputScale=Math.min(1,1536/Math.max(state.width,state.height)),outputWidth=Math.max(1,Math.round(state.width*outputScale)),outputHeight=Math.max(1,Math.round(state.height*outputScale));
   const built=characterCutoutBuildParts(state,landmarks,maskData,maskWidth,maskHeight,outputWidth,outputHeight);
   const imageParts=await Promise.all(built.parts.map(part=>new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve({...part,image});image.onerror=()=>reject(new Error('Không tải được PNG của '+part.name));image.src=part.dataUrl})));
