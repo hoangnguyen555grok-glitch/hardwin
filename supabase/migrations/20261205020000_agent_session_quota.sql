@@ -98,7 +98,7 @@ begin
       if agent_session.step_count >= 32 then
         return pg_catalog.jsonb_build_object('allowed', false, 'code', 'SESSION_STEP_LIMIT');
       end if;
-      session_already_counted := pg_catalog.greatest(agent_session.created_at, agent_session.last_activity_at) >= month_start;
+      session_already_counted := greatest(agent_session.created_at, agent_session.last_activity_at) >= month_start;
     end if;
   end if;
 
@@ -130,7 +130,7 @@ begin
     union
     select session_id as request_key
     from private.ai_agent_sessions
-    where user_id = p_user_id and pg_catalog.greatest(created_at, last_activity_at) >= month_start
+    where user_id = p_user_id and greatest(created_at, last_activity_at) >= month_start
   ) counted_requests;
 
     select coalesce(sum(input_tokens + output_tokens), 0)
