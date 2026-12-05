@@ -1177,6 +1177,17 @@ function characterCutoutSampleMask(data,maskWidth,maskHeight,u,v){
  const a=data[y0*maskWidth+x0],b=data[y0*maskWidth+x1],c=data[y1*maskWidth+x0],d=data[y1*maskWidth+x1];
  return (a*(1-tx)+b*tx)*(1-ty)+(c*(1-tx)+d*tx)*ty;
 }
+function characterCutoutRebaseLayerState(state,template,crop,fullWidth,fullHeight){
+ const displayWidth=Number(state.width??template.width)||1,displayHeight=Number(state.height??template.height)||1;
+ const scale=Math.max(.0001,Number(state.scale)||1),rotation=(Number(state.rotation)||0)*Math.PI/180,cos=Math.cos(rotation)*scale,sin=Math.sin(rotation)*scale;
+ const signX=state.flipX?-1:1,signY=state.flipY?-1:1,a=cos*signX,b=sin*signX,c=-sin*signY,d=cos*signY;
+ const pivotX=Number(template.pivotX)||0,pivotY=Number(template.pivotY)||0;
+ const localX=(crop.x+crop.width/2-fullWidth/2)*displayWidth/fullWidth,localY=(crop.y+crop.height/2-fullHeight/2)*displayHeight/fullHeight;
+ state.x=(Number(state.x)||0)+pivotX-a*pivotX-c*pivotY+a*localX+c*localY;
+ state.y=(Number(state.y)||0)+pivotY-b*pivotX-d*pivotY+b*localX+d*localY;
+ state.width=displayWidth*crop.width/fullWidth;state.height=displayHeight*crop.height/fullHeight;
+ return state;
+}
 function characterCutoutBuildParts(state,landmarks,maskData,maskWidth,maskHeight,outputWidth,outputHeight){
  const required=[0,11,12,13,14,15,16,23,24,25,26,27,28];
  const points={};
@@ -1199,25 +1210,25 @@ function characterCutoutBuildParts(state,landmarks,maskData,maskWidth,maskHeight
  const rightHand=characterCutoutAverage([18,20,22].map(index=>characterCutoutPoint(landmarks,index,outputWidth,outputHeight,.05)));
  const extrapolate=(from,to,factor)=>({x:to.x+(to.x-from.x)*factor,y:to.y+(to.y-from.y)*factor});
  const parts=[
-  {key:'leftLeg',name:'Left Leg',draw(context){
+  {key:'leftLeg',name:'Left Leg',pivotPoint:points[23],draw(context){
    const hip=points[23],knee=points[25],ankle=points[27],foot=footL||extrapolate(knee,ankle,.42);
    const thigh=Math.max(12,Math.min(shoulderWidth*.24,hipWidth*.48)),calf=Math.max(10,thigh*.76),footWidth=Math.max(8,calf*.7);
    characterCutoutDrawSegment(context,hip,knee,thigh,thigh*.82);characterCutoutDrawSegment(context,knee,ankle,thigh*.82,calf);characterCutoutDrawSegment(context,ankle,foot,calf,footWidth);
   }},
-  {key:'rightLeg',name:'Right Leg',draw(context){
+  {key:'rightLeg',name:'Right Leg',pivotPoint:points[24],draw(context){
    const hip=points[24],knee=points[26],ankle=points[28],foot=footR||extrapolate(knee,ankle,.42);
    const thigh=Math.max(12,Math.min(shoulderWidth*.24,hipWidth*.48)),calf=Math.max(10,thigh*.76),footWidth=Math.max(8,calf*.7);
    characterCutoutDrawSegment(context,hip,knee,thigh,thigh*.82);characterCutoutDrawSegment(context,knee,ankle,thigh*.82,calf);characterCutoutDrawSegment(context,ankle,foot,calf,footWidth);
   }},
-  {key:'leftArm',name:'Left Arm',draw(context){
+  {key:'leftArm',name:'Left Arm',pivotPoint:points[11],draw(context){
    const shoulder=points[11],elbow=points[13],wrist=points[15],hand=leftHand||extrapolate(elbow,wrist,.3),upper=Math.max(10,shoulderWidth*.17),lower=Math.max(8,shoulderWidth*.135);
    characterCutoutDrawSegment(context,shoulder,elbow,upper,upper*.82);characterCutoutDrawSegment(context,elbow,wrist,upper*.82,lower);characterCutoutDrawSegment(context,wrist,hand,lower,lower*.82);
   }},
-  {key:'rightArm',name:'Right Arm',draw(context){
+  {key:'rightArm',name:'Right Arm',pivotPoint:points[12],draw(context){
    const shoulder=points[12],elbow=points[14],wrist=points[16],hand=rightHand||extrapolate(elbow,wrist,.3),upper=Math.max(10,shoulderWidth*.17),lower=Math.max(8,shoulderWidth*.135);
    characterCutoutDrawSegment(context,shoulder,elbow,upper,upper*.82);characterCutoutDrawSegment(context,elbow,wrist,upper*.82,lower);characterCutoutDrawSegment(context,wrist,hand,lower,lower*.82);
   }},
-  {key:'torso',name:'Torso',draw(context){
+  {key:'torso',name:'Torso',pivotPoint:shoulderMid,draw(context){
    const center={x:(shoulderMid.x+hipMid.x)/2,y:(shoulderMid.y+hipMid.y)/2};
    const expand=(point,amount)=>{const dx=point.x-center.x,dy=point.y-center.y,length=Math.hypot(dx,dy)||1;return {x:point.x+dx/length*amount,y:point.y+dy/length*amount}};
    const shoulderExtra=shoulderWidth*.12,hipExtra=Math.max(hipWidth*.12,shoulderWidth*.045);
@@ -1226,7 +1237,7 @@ function characterCutoutBuildParts(state,landmarks,maskData,maskWidth,maskHeight
    characterCutoutDrawSegment(context,neckTop,shoulderMid,shoulderWidth*.26,shoulderWidth*.34);
    characterCutoutDrawSegment(context,points[11],points[12],shoulderWidth*.19,shoulderWidth*.19);
   }},
-  {key:'head',name:'Head',draw(context){
+  {key:'head',name:'Head',pivotPoint:{x:headCenter.x,y:headCenter.y+headRadiusY*.74},draw(context){
    context.fillStyle='#fff';context.beginPath();context.ellipse(headCenter.x,headCenter.y,headRadiusX,headRadiusY,0,0,Math.PI*2);context.fill();
    const neckTop={x:headCenter.x,y:headCenter.y+headRadiusY*.72};
    characterCutoutDrawSegment(context,neckTop,shoulderMid,shoulderWidth*.23,shoulderWidth*.22);
@@ -1252,11 +1263,14 @@ function characterCutoutBuildParts(state,landmarks,maskData,maskWidth,maskHeight
   const partContext=partCanvas.getContext('2d');partContext.drawImage(outputCanvas,0,0);
   partContext.globalCompositeOperation='destination-in';partContext.drawImage(matteCanvas,0,0);
   partContext.globalCompositeOperation='destination-in';partContext.drawImage(regionCanvas,0,0);
-  const pixels=partContext.getImageData(0,0,outputWidth,outputHeight).data;let visible=0;
-  for(let index=3;index<pixels.length;index+=4)if(pixels[index]>12)visible++;
-  if(visible<Math.max(30,outputWidth*outputHeight*.0003))throw new Error('Không tạo được phần '+part.name+'; hãy dùng ảnh thấy rõ các chi.');
-  let dataUrl;try{dataUrl=partCanvas.toDataURL('image/png')}catch(error){throw new Error('Không thể xuất phần '+part.name+' thành PNG: '+(error?.message||'Canvas export failed'))}
-  generated.push({...part,dataUrl,visiblePixels:visible});
+  const pixels=partContext.getImageData(0,0,outputWidth,outputHeight).data;let visible=0,minX=outputWidth,minY=outputHeight,maxX=-1,maxY=-1;
+  for(let y=0;y<outputHeight;y++)for(let x=0;x<outputWidth;x++){const alpha=pixels[(y*outputWidth+x)*4+3];if(alpha>12){visible++;minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y)}}
+  if(visible<Math.max(30,outputWidth*outputHeight*.0003)||maxX<minX||maxY<minY)throw new Error('Không tạo được phần '+part.name+'; hãy dùng ảnh thấy rõ các chi.');
+  const padding=Math.max(3,Math.min(12,Math.round(Math.min(outputWidth,outputHeight)*.006))),cropX=Math.max(0,minX-padding),cropY=Math.max(0,minY-padding),cropRight=Math.min(outputWidth,maxX+padding+1),cropBottom=Math.min(outputHeight,maxY+padding+1),crop={x:cropX,y:cropY,width:cropRight-cropX,height:cropBottom-cropY};
+  const croppedCanvas=document.createElement('canvas');croppedCanvas.width=crop.width;croppedCanvas.height=crop.height;
+  const croppedContext=croppedCanvas.getContext('2d');croppedContext.drawImage(partCanvas,crop.x,crop.y,crop.width,crop.height,0,0,crop.width,crop.height);
+  let dataUrl;try{dataUrl=croppedCanvas.toDataURL('image/png')}catch(error){throw new Error('Không thể xuất phần '+part.name+' thành PNG: '+(error?.message||'Canvas export failed'))}
+  generated.push({...part,dataUrl,crop,visiblePixels:visible});
  }
  return {parts:generated,foregroundPixels};
 }
@@ -1295,10 +1309,14 @@ async function imageEditorAutoCutout(){
   sourceObject.visible=false;sourceObject.name=(sourceObject.name||'Character')+' · source backup';sourceObject.cutoutSourceBackup=true;
   const partIds=[];
   imageParts.forEach(part=>{
-   const assetId='img-'+uid(),partName='Character · '+part.name,asset={id:assetId,name:partName,dataUrl:part.dataUrl,width:outputWidth,height:outputHeight,size:Math.round(part.dataUrl.length*.75),kind:'character-part',characterId,characterPart:part.key,characterImport:{...(template.characterImport||{}),autoCutout:cutoutMeta}};
+   const assetId='img-'+uid(),partName='Character · '+part.name,asset={id:assetId,name:partName,dataUrl:part.dataUrl,width:part.crop.width,height:part.crop.height,size:Math.round(part.dataUrl.length*.75),kind:'character-part',characterId,characterPart:part.key,characterImport:{...(template.characterImport||{}),autoCutout:cutoutMeta,crop:part.crop}};
    resourceLibrary.images.push(asset);
-   const layer={...template,id:uid(),name:partName,type:'image',src:partName,img:part.image,dataUrl:part.dataUrl,assetId,visible:true,locked:false,isCharacter:true,filmRole:'character',characterId,characterPart:part.key,characterGroupId:groupId,characterImport:{...(template.characterImport||{}),autoCutout:cutoutMeta},groupId,charRoot:part.key==='torso',keys:template.keys.map(key=>({...key,state:{...(key.state||{})}}))};
+   const rebasedBase=characterCutoutRebaseLayerState({...template},template,part.crop,outputWidth,outputHeight);
+   const rebasedKeys=template.keys.map(key=>({...key,state:characterCutoutRebaseLayerState({...template,...(key.state||{})},template,part.crop,outputWidth,outputHeight)}));
+   const layer={...rebasedBase,id:uid(),name:partName,type:'image',src:partName,img:part.image,dataUrl:part.dataUrl,assetId,width:rebasedBase.width,height:rebasedBase.height,pivotX:0,pivotY:0,visible:true,locked:false,isCharacter:true,filmRole:'character',characterId,characterPart:part.key,characterGroupId:groupId,characterImport:{...(template.characterImport||{}),autoCutout:cutoutMeta,crop:part.crop},groupId,charRoot:part.key==='torso',keys:rebasedKeys};
    objects().push(layer);partIds.push(layer.id);
+   const pivotScaleX=(Number(template.width)||1)/outputWidth,pivotScaleY=(Number(template.height)||1)/outputHeight;
+   setObjectPivot(layer,(part.pivotPoint.x-(part.crop.x+part.crop.width/2))*pivotScaleX,(part.pivotPoint.y-(part.crop.y+part.crop.height/2))*pivotScaleY);
   });
   bridgeSortFilmObjects();selectedId=partIds.find((id,index)=>imageParts[index].key==='torso')||partIds[0];selectedIds=partIds;
   renderResourceLibrary();renderAll();recordHistory();closeImageEditor();
