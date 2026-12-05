@@ -1520,7 +1520,7 @@ async function imageEditorAutoCutout(){
   const sourceObject=state.object,template={...sourceObject,keys:(sourceObject.keys||[]).map(key=>({...key,state:{...(key.state||{})}}))};
   const characterId=sourceObject.characterId||'char-'+uid(),groupId='char-'+uid(),timestamp=new Date().toISOString();
   const cutoutMeta={method:'mediapipe-pose-landmarker-lite',version:1,createdAt:timestamp,sourceWidth:state.width,sourceHeight:state.height,processedWidth:outputWidth,processedHeight:outputHeight,poseLandmarks:landmarks.slice(0,33).map(point=>({x:point.x,y:point.y,z:Number(point.z)||0,visibility:Number(point.visibility??1)})),parts:imageParts.map(part=>part.key)};
-  sourceObject.visible=false;sourceObject.name=(sourceObject.name||'Character')+' · source backup';sourceObject.cutoutSourceBackup=true;
+  sourceObject.visible=false;sourceObject.name=(sourceObject.name||'Character')+' · source backup';sourceObject.characterId=characterId;sourceObject.characterGroupId=groupId;sourceObject.isCharacter=true;sourceObject.filmRole='character';sourceObject.characterImport={...(sourceObject.characterImport||{}),autoCutout:cutoutMeta};sourceObject.cutoutSourceBackup=true;
   const partIds=[];
   imageParts.forEach(part=>{
    const assetId='img-'+uid(),partName='Character · '+part.name,asset={id:assetId,name:partName,dataUrl:part.dataUrl,width:part.crop.width,height:part.crop.height,size:Math.round(part.dataUrl.length*.75),kind:'character-part',characterId,characterPart:part.key,characterImport:{...(template.characterImport||{}),autoCutout:cutoutMeta,crop:part.crop}};
