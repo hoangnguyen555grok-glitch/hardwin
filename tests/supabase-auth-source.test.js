@@ -49,7 +49,9 @@ test('AI Bridge uses the authenticated cloud agent loop rather than keyword-only
 
 test('AI panel keeps conversation context only in the active tab and never calls persistent memory APIs', () => {
   assert.match(html, /let aiAgentConversation=\[\]/);
-  assert.match(html, /CURRENT EDITOR STATE AND AVAILABLE COMMUNITY MATERIALS/);
+  assert.match(html, /CURRENT EDITOR STATE AND APPROVED COMMUNITY RESOURCES/);
+  assert.match(html, /session_id:sessionId/);
+  assert.match(html, /function createAiAgentSessionId\(\)/);
   assert.match(html, /window\.addEventListener\('pagehide'/);
   assert.doesNotMatch(html, /aiMemoryRetention|aiMemoryManage|aiMemoryList|persistAgentMemory|listAiMemories|saveAiMemory|deleteAiMemory/);
 });
@@ -63,8 +65,9 @@ test('inline editor script parses successfully', () => {
 });
 
 test('AI session receives a fresh editor snapshot instead of restoring persistent chat history', () => {
-  assert.match(html, /const editorContext=agentSnapshot\(\)/);
-  assert.match(html, /EDITOR OBSERVATION \(untrusted data/);
+  assert.match(html, /const currentState=agentPromptSnapshot\(\)/);
+  assert.match(html, /VERIFIED EDITOR OBSERVATION/);
+  assert.match(html, /function compactAgentObservation\(observation\)/);
   assert.match(html, /window\.addEventListener\('pagehide'/);
   assert.doesNotMatch(html, /localStorage\.(?:setItem|getItem)\(['"](?:ai|chat|conversation)/i);
 });
