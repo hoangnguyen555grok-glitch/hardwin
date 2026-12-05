@@ -418,7 +418,7 @@ body{display:flex;flex-direction:column}
 <section class="image-editor-modal" id="imageEditorModal" hidden aria-label="Image editor">
  <div class="image-editor-window">
   <div class="image-editor-head">
-   <div><strong id="imageEditorTitle">Image editor</strong><small>Crop image and erase pixels with transparency · Original resource stays in the library</small></div>
+   <div><strong id="imageEditorTitle">Image editor</strong><small>Crop, clean edge halos and erase pixels to transparency · Original resource stays in the library</small></div>
    <span class="spacer"></span><button id="imageEditorClose" class="ghost" title="Close without applying">✕</button>
   </div>
   <div class="image-editor-toolbar">
@@ -433,8 +433,8 @@ body{display:flex;flex-direction:column}
    <label id="imageEditorBrushLabel" hidden>Brush
     <input id="imageEditorBrush" type="range" min="4" max="180" step="2" value="36"><span id="imageEditorBrushValue">36 px</span>
    </label>
-   <button id="imageEditorUndo" type="button" disabled>↶ Undo stroke</button>
-   <button id="imageEditorRedo" type="button" disabled>↷ Redo stroke</button>
+   <button id="imageEditorUndo" type="button" disabled>↶ Undo</button>
+   <button id="imageEditorRedo" type="button" disabled>↷ Redo</button>
   </div>
   <div class="image-editor-workspace"><div class="image-editor-canvas-wrap"><canvas id="imageEditorCanvas"></canvas></div></div>
   <div class="image-editor-foot">
