@@ -925,7 +925,7 @@ function drawObject(o,f=frame,editing=true,ghostAlpha=1,stateOverride=null,depth
  if(o.type==='rect'){ctx.fillStyle=o.color;ctx.fillRect(-w/2,-h/2,w,h);if(!maskSource){ctx.fillStyle='#ffffff22';ctx.fillRect(-w/2,-h/2,w,Math.max(8,h*.12))}}
  else if(o.type==='circle'){ctx.fillStyle=o.color;ctx.beginPath();ctx.arc(0,0,w/2,0,Math.PI*2);ctx.fill();if(!maskSource){ctx.fillStyle='#ffffff30';ctx.beginPath();ctx.arc(-w*.13,-h*.15,w*.16,0,Math.PI*2);ctx.fill()}}
  else if(o.type==='text'){ctx.fillStyle=o.color;ctx.font='700 '+(s.fontSize??o.fontSize)+'px '+(s.fontFamily??o.fontFamily??'Inter,system-ui,sans-serif');ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(o.text,0,0,w*1.5)}
- else if(o.type==='image'&&o.img&&o.img.complete){ctx.drawImage(o.img,-w/2,-h/2,w,h)}
+ else if(o.type==='image'&&o.img&&o.img.complete){if(!drawCharacterSkinnedMesh(o,s,w,h,f,siblings))ctx.drawImage(o.img,-w/2,-h/2,w,h)}
  else if(o.type==='path'&&Array.isArray(s.points||o.points)&&(s.points||o.points).length){const pts=s.points||o.points;ctx.strokeStyle=o.color||'#18243a';ctx.lineWidth=s.strokeWidth||o.strokeWidth||8;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(a.outX||a.outY||b.inX||b.inY)ctx.bezierCurveTo(a.x+(a.outX||0),a.y+(a.outY||0),b.x+(b.inX||0),b.y+(b.inY||0),b.x,b.y);else ctx.lineTo(b.x,b.y)}if((s.pathClosed??o.closed)||maskSource){const a=pts[pts.length-1],b=pts[0];if(a.outX||a.outY||b.inX||b.inY)ctx.bezierCurveTo(a.x+(a.outX||0),a.y+(a.outY||0),b.x+(b.inX||0),b.y+(b.inY||0),b.x,b.y);ctx.closePath();ctx.fillStyle=o.fillColor||o.color||'#24354a';ctx.fill()}ctx.stroke()}
  if(editing&&toolMode==='editPoints'&&o.type==='path'&&selectedIds.includes(o.id)){const pts=s.points||o.points;ctx.save();ctx.globalCompositeOperation='source-over';ctx.filter='none';ctx.globalAlpha=1;ctx.fillStyle='#ffffff';ctx.strokeStyle='#246ee8';ctx.lineWidth=2/Math.max(.1,s.scale);pts.forEach((p,i)=>{if(p.outX||p.outY){ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+p.outX,p.y+p.outY);ctx.stroke();ctx.beginPath();ctx.arc(p.x+p.outX,p.y+p.outY,4/Math.max(.1,s.scale),0,Math.PI*2);ctx.fill();ctx.stroke()}if(p.inX||p.inY){ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+p.inX,p.y+p.inY);ctx.stroke();ctx.beginPath();ctx.arc(p.x+p.inX,p.y+p.inY,4/Math.max(.1,s.scale),0,Math.PI*2);ctx.fill();ctx.stroke()}ctx.beginPath();ctx.arc(p.x,p.y,selectedPathPoint?.id===o.id&&selectedPathPoint.index===i?8/Math.max(.1,s.scale):5/Math.max(.1,s.scale),0,Math.PI*2);ctx.fillStyle=selectedPathPoint?.id===o.id&&selectedPathPoint.index===i?'#f5a623':'#ffffff';ctx.fill();ctx.stroke()});ctx.restore()}
  if(editing&&selectedIds.includes(o.id)&&o.type!=='bone'){ctx.globalCompositeOperation='source-over';ctx.filter='none';ctx.shadowBlur=0;ctx.shadowColor='transparent';ctx.globalAlpha=1;ctx.strokeStyle='#246ee8';ctx.lineWidth=2/s.scale;ctx.setLineDash([8,5]);ctx.strokeRect(-w/2-5,-h/2-5,w+10,h+10);ctx.setLineDash([]);ctx.fillStyle='#fff';ctx.strokeStyle='#246ee8';ctx.lineWidth=2/s.scale;ctx.beginPath();ctx.arc(w/2+5,h/2+5,7/s.scale,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.strokeStyle='#246ee8';ctx.beginPath();ctx.moveTo(0,-h/2-5);ctx.lineTo(0,-h/2-30);ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,-h/2-30,6/s.scale,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.strokeStyle='#f5a623';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(px,py);ctx.stroke();ctx.fillStyle='#f5a623';ctx.beginPath();ctx.arc(px,py,7/Math.max(.1,s.scale),0,Math.PI*2);ctx.fill()}
@@ -1301,6 +1301,181 @@ function characterCutoutBuildParts(state,landmarks,maskData,maskWidth,maskHeight
  }
  return {parts:generated,foregroundPixels};
 }
+
+function characterCutoutFindContext(requireRig=false){
+ const all=objects(),selected=selectedObjects(),selectedCharacters=selected.filter(item=>item.characterId).map(item=>item.characterId);
+ let characterId=selectedCharacters[0]||null;
+ if(!characterId){
+  const ids=[...new Set(all.filter(item=>item.characterId&&item.characterPart).map(item=>item.characterId))];
+  if(ids.length===1)characterId=ids[0];
+  else if(ids.length>1)throw new Error('Chọn một layer thuộc đúng nhân vật cần thao tác.');
+ }
+ if(!characterId)throw new Error('Chọn layer nhân vật đã Auto Cutout trước.');
+ const parts=all.filter(item=>item.characterId===characterId&&item.characterPart);
+ const source=all.find(item=>item.characterId===characterId&&item.cutoutSourceBackup);
+ if(parts.length!==6||!source)throw new Error('Không tìm thấy đủ 6 phần và ảnh nguồn dự phòng của nhân vật.');
+ const meta=parts[0].characterImport?.autoCutout;
+ if(!Array.isArray(meta?.poseLandmarks)||meta.poseLandmarks.length<29)throw new Error('Nhân vật này chưa lưu dữ liệu pose. Hãy chạy Auto Cutout trên bản mới.');
+ const rig=parts.find(item=>item.characterRig)?.characterRig||source.characterRig||null;
+ if(requireRig&&!rig)throw new Error('Hãy chạy Auto Skeleton trước.');
+ return {all,characterId,parts,source,meta,rig};
+}
+function characterCutoutLandmarkWorld(context,index){
+ const landmark=context.meta.poseLandmarks[index];
+ if(!landmark||!Number.isFinite(landmark.x)||!Number.isFinite(landmark.y))return null;
+ const state=stateAt(context.source,frame),width=Number(state.width??context.source.width)||1,height=Number(state.height??context.source.height)||1;
+ return matrixPoint(objectWorldMatrix(context.source,frame,context.all),(landmark.x-.5)*width,(landmark.y-.5)*height);
+}
+function characterCutoutMidpoint(a,b){return {x:(a.x+b.x)/2,y:(a.y+b.y)/2}}
+function characterCutoutCreateBone(name,start,end,parent,characterId,rigId){
+ const length=characterCutoutDistance(start,end);if(!Number.isFinite(length)||length<8)throw new Error('Không thể tạo xương '+name+' vì khớp quá gần nhau.');
+ const worldAngle=Math.atan2(end.y-start.y,end.x-start.x),parentMatrix=parent?objectWorldMatrix(parent,frame,objects()):null,parentAngle=parent?Math.atan2(parentMatrix.b,parentMatrix.a):0;
+ let rotation=(worldAngle-parentAngle)*180/Math.PI;while(rotation>180)rotation-=360;while(rotation< -180)rotation+=360;
+ const bone={id:uid(),name:'Rig · '+name,type:'bone',x:parent?(Number(parent.width)||1):start.x,y:parent?0:start.y,width:length,height:18,scale:1,rotation,opacity:1,easing:'linear',motionBend:0,parallax:1,closed:false,brightness:100,contrast:100,saturation:100,blur:0,glow:0,blendMode:'source-over',color:'#e4b45e',keys:[],visible:true,locked:false,inFrame:0,outFrame:MAX,parentId:parent?.id||null,pivotX:0,pivotY:0,characterId,characterRigId:rigId,characterBoneName:name};
+ bone.keys=[{frame:0,state:baseState(bone),easing:'linear'}];bone.restRotation=rotation;objects().push(bone);return bone;
+}
+function createCharacterAutoSkeleton(){
+ let context;
+ try{context=characterCutoutFindContext(false)}catch(error){toast(error.message);return false}
+ if(context.rig?.bones&&Object.values(context.rig.bones).every(id=>context.all.some(item=>item.id===id&&item.type==='bone'))){toast('Nhân vật đã có Auto Skeleton. Dùng IK Control để kéo khớp.');return false}
+ const p=index=>characterCutoutLandmarkWorld(context,index);
+ const required=[0,11,12,13,14,15,16,23,24,25,26,27,28],points={};
+ required.forEach(index=>{points[index]=p(index)});
+ const missing=required.filter(index=>!points[index]);if(missing.length){toast('Thiếu điểm khớp để dựng skeleton: '+missing.join(', '));return false}
+ const shoulder=characterCutoutMidpoint(points[11],points[12]),hips=characterCutoutMidpoint(points[23],points[24]);
+ const earL=p(7)||points[0],earR=p(8)||points[0],headBase=characterCutoutMidpoint(earL,earR);
+ const eyeL=p(2),eyeR=p(5),eyeMid=eyeL&&eyeR?characterCutoutMidpoint(eyeL,eyeR):points[0];
+ const headHeight=Math.max(24,characterCutoutDistance(headBase,points[0])*1.55,characterCutoutDistance(eyeMid,points[0])*1.6);
+ const headTop={x:headBase.x,y:headBase.y-headHeight*.85};
+ const ankleL=points[27],ankleR=points[28],footL=p(31)||p(29)||{x:ankleL.x+20,y:ankleL.y+4},footR=p(32)||p(30)||{x:ankleR.x+20,y:ankleR.y+4};
+ const rigId='rig-'+uid(),bones={};
+ try{
+  bones.spine=characterCutoutCreateBone('Spine',hips,shoulder,null,context.characterId,rigId);
+  bones.neck=characterCutoutCreateBone('Neck',shoulder,headBase,bones.spine,context.characterId,rigId);
+  bones.head=characterCutoutCreateBone('Head',headBase,headTop,bones.neck,context.characterId,rigId);
+  bones.leftUpperArm=characterCutoutCreateBone('Left Upper Arm',points[11],points[13],null,context.characterId,rigId);
+  bones.leftForearm=characterCutoutCreateBone('Left Forearm',points[13],points[15],bones.leftUpperArm,context.characterId,rigId);
+  bones.rightUpperArm=characterCutoutCreateBone('Right Upper Arm',points[12],points[14],null,context.characterId,rigId);
+  bones.rightForearm=characterCutoutCreateBone('Right Forearm',points[14],points[16],bones.rightUpperArm,context.characterId,rigId);
+  bones.leftThigh=characterCutoutCreateBone('Left Thigh',points[23],points[25],null,context.characterId,rigId);
+  bones.leftShin=characterCutoutCreateBone('Left Shin',points[25],ankleL,bones.leftThigh,context.characterId,rigId);
+  bones.rightThigh=characterCutoutCreateBone('Right Thigh',points[24],points[26],null,context.characterId,rigId);
+  bones.rightShin=characterCutoutCreateBone('Right Shin',points[26],ankleR,bones.rightThigh,context.characterId,rigId);
+ }catch(error){
+  const ids=new Set(Object.values(bones).map(bone=>bone.id));const remaining=objects().filter(item=>!ids.has(item.id));
+  objects().splice(0,objects().length,...remaining);toast('Auto Skeleton chưa hoàn tất · '+error.message);return false;
+ }
+ const rig={id:rigId,characterId:context.characterId,createdAt:new Date().toISOString(),bones:Object.fromEntries(Object.entries(bones).map(([name,bone])=>[name,bone.id])),partBindings:{head:['head','neck'],torso:['spine','neck'],leftArm:['leftUpperArm','leftForearm'],rightArm:['rightUpperArm','rightForearm'],leftLeg:['leftThigh','leftShin'],rightLeg:['rightThigh','rightShin']}};
+ context.parts.forEach(part=>{part.characterRig=rig;part.meshSkinning=null});
+ context.source.characterRig=rig;
+ selectedIds=Object.values(bones).map(bone=>bone.id);selectedId=bones.spine.id;renderAll();recordHistory();toast('Auto Skeleton hoàn tất · 11 xương, 5 chuỗi IK đã sẵn sàng');return true;
+}
+function characterCutoutDistanceToSegment(point,start,end){
+ const dx=end.x-start.x,dy=end.y-start.y,length=dx*dx+dy*dy||1,t=characterCutoutClamp(((point.x-start.x)*dx+(point.y-start.y)*dy)/length),x=start.x+t*dx,y=start.y+t*dy;return Math.hypot(point.x-x,point.y-y);
+}
+function characterCutoutMatrixPlain(matrix){return {a:matrix.a,b:matrix.b,c:matrix.c,d:matrix.d,e:matrix.e,f:matrix.f}}
+function createCharacterMeshSkinning(){
+ let context;
+ try{context=characterCutoutFindContext(true)}catch(error){toast(error.message);return false}
+ const {all,parts,rig}=context,created=[];
+ for(const part of parts){
+  const boneNames=rig.partBindings?.[part.characterPart]||[],boneIds=boneNames.map(name=>rig.bones[name]).filter(Boolean),bones=boneIds.map(id=>all.find(item=>item.id===id&&item.type==='bone')).filter(Boolean);
+  if(!bones.length){toast('Không tìm thấy xương gắn với '+part.name);return false}
+  const objectMatrix=objectWorldMatrix(part,frame,all),boneBindings=bones.map(bone=>({id:bone.id,inverseBindMatrix:characterCutoutMatrixPlain(invertMatrix(objectWorldMatrix(bone,frame,all)))}));
+  const segments=bones.map(bone=>({bone,start:objectWorldMatrix(bone,frame,all),end:boneTipWorld(bone,frame)}));
+  const st=stateAt(part,frame),width=Number(st.width??part.width)||1,height=Number(st.height??part.height)||1,columns=7,rows=9,vertices=[];
+  for(let row=0;row<rows;row++)for(let column=0;column<columns;column++){
+   const u=column/(columns-1),v=row/(rows-1),local={x:(u-.5)*width,y:(v-.5)*height},world=matrixPoint(objectMatrix,local.x,local.y);
+   const ranked=segments.map((segment,index)=>({index,distance:characterCutoutDistanceToSegment(world,{x:segment.start.e,y:segment.start.f},segment.end)})).sort((a,b)=>a.distance-b.distance).slice(0,Math.min(2,segments.length));
+   let total=0;const raw=ranked.map(entry=>1/Math.max(1,entry.distance*entry.distance+18));raw.forEach(value=>total+=value);
+   const weights=ranked.map((entry,index)=>({boneIndex:entry.index,weight:raw[index]/total}));
+   vertices.push({u,v,bindWorld:world,weights});
+  }
+  part.meshSkinning={version:1,columns,rows,createdAt:new Date().toISOString(),bindFrame:frame,bindObjectMatrix:characterCutoutMatrixPlain(objectMatrix),boneBindings,vertices,enabled:true};
+  created.push(part);
+ }
+ renderAll();recordHistory();toast('Mesh & Skinning hoàn tất · đã tạo lưới '+created.length+' layer, mỗi lưới '+(7*9)+' điểm và gắn trọng số xương');return true;
+}
+function drawImageMeshTriangle(context,image,source,destination){
+ const [p0,p1,p2]=source,[q0,q1,q2]=destination,den=(p1.x-p0.x)*(p2.y-p0.y)-(p2.x-p0.x)*(p1.y-p0.y);
+ if(Math.abs(den)<1e-6)return;
+ const a=((q1.x-q0.x)*(p2.y-p0.y)-(q2.x-q0.x)*(p1.y-p0.y))/den;
+ const c=((p1.x-p0.x)*(q2.x-q0.x)-(p2.x-p0.x)*(q1.x-q0.x))/den;
+ const e=q0.x-a*p0.x-c*p0.y;
+ const b=((q1.y-q0.y)*(p2.y-p0.y)-(q2.y-q0.y)*(p1.y-p0.y))/den;
+ const d=((p1.x-p0.x)*(q2.y-q0.y)-(p2.x-p0.x)*(q1.y-q0.y))/den;
+ const f=q0.y-b*p0.x-d*p0.y;
+ context.save();context.beginPath();context.moveTo(q0.x,q0.y);context.lineTo(q1.x,q1.y);context.lineTo(q2.x,q2.y);context.closePath();context.clip();context.transform(a,b,c,d,e,f);context.drawImage(image,0,0);context.restore();
+}
+function drawCharacterSkinnedMesh(layer,state,width,height,f,siblings){
+ const mesh=layer.meshSkinning;if(!mesh?.enabled||!Array.isArray(mesh.vertices)||!Array.isArray(mesh.boneBindings))return false;
+ const currentObject=objectWorldMatrix(layer,f,siblings),inverseCurrent=invertMatrix(currentObject),bindObject=mesh.bindObjectMatrix;
+ if(!bindObject)return false;
+ const objectDelta=multiplyMatrix(currentObject,invertMatrix(bindObject)),bindingMatrices=mesh.boneBindings.map(binding=>({inverse:binding.inverseBindMatrix,current:(()=>{const bone=siblings.find(item=>item.id===binding.id&&item.type==='bone');return bone?objectWorldMatrix(bone,f,siblings):null})()}));
+ const cols=mesh.columns|0,rows=mesh.rows|0;if(cols<2||rows<2||mesh.vertices.length!==cols*rows)return false;
+ const destinations=mesh.vertices.map(vertex=>{
+  let x=0,y=0,total=0;
+  for(const weight of vertex.weights||[]){
+   const binding=bindingMatrices[weight.boneIndex];if(!binding?.current||!binding.inverse)continue;
+   const local=matrixPoint(binding.inverse,vertex.bindWorld.x,vertex.bindWorld.y),posed=matrixPoint(binding.current,local.x,local.y),amount=Math.max(0,Number(weight.weight)||0);
+   x+=posed.x*amount;y+=posed.y*amount;total+=amount;
+  }
+  if(total<1e-6)return {x:(vertex.u-.5)*width,y:(vertex.v-.5)*height};
+  const skinned={x:x/total,y:y/total},adjusted=matrixPoint(objectDelta,skinned.x,skinned.y);
+  return matrixPoint(inverseCurrent,adjusted.x,adjusted.y);
+ });
+ const source=(u,v)=>({x:u*(layer.img.naturalWidth||layer.img.width),y:v*(layer.img.naturalHeight||layer.img.height)});
+ for(let row=0;row<rows-1;row++)for(let column=0;column<cols-1;column++){
+  const a=row*cols+column,b=a+1,c=a+cols+1,d=a+cols;
+  const va=mesh.vertices[a],vb=mesh.vertices[b],vc=mesh.vertices[c],vd=mesh.vertices[d];
+  const da=destinations[a],db=destinations[b],dc=destinations[c],dd=destinations[d];
+  drawImageMeshTriangle(ctx,layer.img,[source(va.u,va.v),source(vb.u,vb.v),source(vc.u,vc.v)],[da,db,dc]);
+  drawImageMeshTriangle(ctx,layer.img,[source(va.u,va.v),source(vc.u,vc.v),source(vd.u,vd.v)],[da,dc,dd]);
+ }
+ return true;
+}
+function activateCharacterIK(){
+ try{
+  const context=characterCutoutFindContext(true),ids=Object.values(context.rig.bones),found=ids.some(id=>context.all.some(item=>item.id===id&&item.type==='bone'));
+  if(!found)throw new Error('Skeleton chưa có xương trong cảnh.');
+  setTool('ik');toast('IK Control sẵn sàng · kéo nút cuối của xương tay hoặc chân để điều khiển.');
+ }catch(error){toast(error.message)}
+}
+function addCharacterRigKeyframe(){
+ try{
+  const context=characterCutoutFindContext(true),bones=Object.values(context.rig.bones).map(id=>context.all.find(item=>item.id===id)).filter(Boolean);
+  bones.forEach(bone=>writeBoneState(bone,{}));renderAll();recordHistory();toast('Đã ghi pose của '+bones.length+' xương vào frame '+frame);
+ }catch(error){toast(error.message)}
+}
+function applyCharacterMotionPreset(preset){
+ let context;
+ try{context=characterCutoutFindContext(true)}catch(error){toast(error.message);return false}
+ const map=context.rig.bones,bones=Object.fromEntries(Object.entries(map).map(([name,id])=>[name,context.all.find(item=>item.id===id)]));
+ const presets={
+  stand:{frames:[0,12,24],values:{spine:[0,2,0],neck:[0,-1,0],head:[0,1,0]}},
+  walk:{frames:[0,6,12,18,24],values:{leftThigh:[22,0,-22,0,22],rightThigh:[-22,0,22,0,-22],leftShin:[-3,10,0,10,-3],rightShin:[0,10,-3,10,0],leftUpperArm:[-18,0,18,0,-18],rightUpperArm:[18,0,-18,0,18],leftForearm:[5,8,5,8,5],rightForearm:[5,8,5,8,5],spine:[0,2,0,-2,0]}},
+  run:{frames:[0,4,8,12,16],values:{leftThigh:[38,-8,-38,8,38],rightThigh:[-38,8,38,-8,-38],leftShin:[-5,28,4,28,-5],rightShin:[4,28,-5,28,4],leftUpperArm:[-32,22,32,-22,-32],rightUpperArm:[32,-22,-32,22,32],leftForearm:[35,50,35,50,35],rightForearm:[35,50,35,50,35],spine:[-5,-2,5,2,-5]}},
+  jump:{frames:[0,6,12,18,24,30],values:{leftThigh:[8,-18,-12,0,8,8],rightThigh:[-8,18,12,0,-8,-8],leftShin:[0,28,12,0,-5,0],rightShin:[0,28,12,0,-5,0],leftUpperArm:[-15,-55,-70,-40,-15,-15],rightUpperArm:[15,55,70,40,15,15],leftForearm:[10,25,20,5,0,10],rightForearm:[10,25,20,5,0,10],spine:[0,-12,-5,8,2,0]}},
+  wave:{frames:[0,8,16,24,32,40],values:{rightUpperArm:[-18,-62,-78,-60,-78,-18],rightForearm:[18,-12,34,-12,34,18],leftUpperArm:[0,0,0,0,0,0],spine:[0,1,0,-1,0,0]}}
+ };
+ const spec=presets[preset];if(!spec){toast('Không nhận diện preset chuyển động');return false}
+ const duration=spec.frames[spec.frames.length-1],start=frame+duration>MAX?0:frame;
+ for(const [name,bone] of Object.entries(bones)){
+  if(!bone)continue;const rotations=spec.values[name]||[];
+  spec.frames.forEach((offset,index)=>{
+   const at=start+offset,state={...stateAt(bone,at)},delta=Number(rotations[index]??0);
+   state.rotation=(Number(bone.restRotation??bone.rotation)||0)+delta;
+   const existing=bone.keys.find(key=>key.frame===at);
+   if(existing)existing.state=state;else bone.keys.push({frame:at,state,easing:'easeInOut'});
+  });
+  bone.keys.sort((a,b)=>a.frame-b.frame);
+ }
+ frame=start;renderAll();recordHistory();$('motionPresetDialog').close();toast('Đã tạo preset '+preset+' · '+spec.frames.length+' keyframes trên timeline');return true;
+}
+function openCharacterMotionPresets(){
+ try{characterCutoutFindContext(true);$('motionPresetDialog').showModal()}catch(error){toast(error.message)}
+}
+
 async function imageEditorAutoCutout(){
  const state=imageEditorState;if(!state||state.processing)return;
  if(state.object?.type!=='image'){toast('Chọn một layer ảnh trước');return}
@@ -1998,9 +2173,17 @@ canvas.addEventListener('wheel',e=>{
  cameraHistoryTimer=setTimeout(()=>{cameraHistoryTimer=null;recordHistory()},180);
 },{passive:false});
 function addShape(type){makeObject(type)}
-function setTool(mode){toolMode=mode;ikDrag=null;const modes={addSelect:'select',addRect:'rect',addCircle:'circle',addPencil:'pencil',addLine:'line',addPolygon:'polygon',addStar:'star',addBone:'bone',ikTool:'ik',addPen:'pen',editPoints:'editPoints'};Object.entries(modes).forEach(([id,m])=>$(id).classList.toggle('active',m===mode));canvas.style.cursor=mode==='select'?'default':'crosshair';if($('stageHint'))$('stageHint').textContent=mode==='editPoints'?'Edit path points · Vector paths morph across keyframes; different point counts are resampled':mode==='bone'?'Bone tool · Drag from a joint to create a connected bone':mode==='ik'?'IK tool · Drag the end joint of a connected chain (any number of bones)':mode==='pen'?'Pen tool · Click to add anchors, drag to set Bézier handles, click the first point to close':cameraMode?'Camera mode · Drag to pan · Wheel to zoom · Shift+wheel to rotate':'Select and drag objects · Add keyframes to animate'}
+function setTool(mode){toolMode=mode;ikDrag=null;const modes={addSelect:'select',addRect:'rect',addCircle:'circle',addPencil:'pencil',addLine:'line',addPolygon:'polygon',addStar:'star',addBone:'bone',ikTool:'ik',ikControl:'ik',addPen:'pen',editPoints:'editPoints'};Object.entries(modes).forEach(([id,m])=>$(id).classList.toggle('active',m===mode));canvas.style.cursor=mode==='select'?'default':'crosshair';if($('stageHint'))$('stageHint').textContent=mode==='editPoints'?'Edit path points · Vector paths morph across keyframes; different point counts are resampled':mode==='bone'?'Bone tool · Drag from a joint to create a connected bone':mode==='ik'?'IK tool · Drag the end joint of a connected chain (any number of bones)':mode==='pen'?'Pen tool · Click to add anchors, drag to set Bézier handles, click the first point to close':cameraMode?'Camera mode · Drag to pan · Wheel to zoom · Shift+wheel to rotate':'Select and drag objects · Add keyframes to animate'}
 function moveLayer(direction){const arr=objects(),i=arr.findIndex(o=>o.id===selectedId);if(i<0)return;const j=direction>0?Math.min(arr.length-1,i+1):Math.max(0,i-1);if(i===j)return;[arr[i],arr[j]]=[arr[j],arr[i]];renderAll()}
 $('addSelect').onclick=()=>setTool('select');$('addRect').onclick=()=>setTool(toolMode==='rect'?'select':'rect');$('addCircle').onclick=()=>setTool(toolMode==='circle'?'select':'circle');$('addText').onclick=()=>{setTool('select');makeObject('text',{name:'Text layer'})};$('uploadImage').onclick=()=>$('imageInput').click();$('importCharacter').onclick=()=>$('characterInput').click();$('addPencil').onclick=()=>setTool(toolMode==='pencil'?'select':'pencil');$('addPen').onclick=()=>setTool(toolMode==='pen'?'select':'pen');$('editPoints').onclick=()=>setTool(toolMode==='editPoints'?'select':'editPoints');$('addLine').onclick=()=>setTool(toolMode==='line'?'select':'line');$('addPolygon').onclick=()=>setTool(toolMode==='polygon'?'select':'polygon');$('addStar').onclick=()=>setTool(toolMode==='star'?'select':'star');$('addBone').onclick=()=>setTool(toolMode==='bone'?'select':'bone');$('ikTool').onclick=()=>setTool(toolMode==='ik'?'select':'ik');
+$('autoSkeleton').onclick=createCharacterAutoSkeleton;
+$('meshSkinning').onclick=createCharacterMeshSkinning;
+$('ikControl').onclick=activateCharacterIK;
+$('motionPresets').onclick=openCharacterMotionPresets;
+$('rigKeyframe').onclick=addCharacterRigKeyframe;
+$('rigExport').onclick=()=>exportVideo(false);
+$('closeMotionPresets').onclick=()=>$('motionPresetDialog').close();
+$('motionPresetDialog').querySelectorAll('[data-motion-preset]').forEach(button=>button.onclick=()=>applyCharacterMotionPreset(button.dataset.motionPreset));
 $('imageInput').onchange=e=>{const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{const dataUrl=reader.result,img=new Image();img.onload=()=>{const asset={id:'img-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),name:file.name,dataUrl,width:img.width,height:img.height,size:file.size};resourceLibrary.images.push(asset);const scale=Math.min(520/img.width,420/img.height,1);makeObject('image',{name:file.name,width:img.width*scale,height:img.height*scale,src:file.name,img,dataUrl,assetId:asset.id});renderResourceLibrary()};img.onerror=()=>toast('Image could not be loaded');img.src=dataUrl};reader.onerror=()=>toast('Image could not be read');reader.readAsDataURL(file);e.target.value=''};
 function inspectCharacterPngTransparency(img){const maxSize=160,ratio=Math.min(1,maxSize/Math.max(img.width,img.height)),width=Math.max(1,Math.round(img.width*ratio)),height=Math.max(1,Math.round(img.height*ratio)),sample=document.createElement('canvas');sample.width=width;sample.height=height;const sampleCtx=sample.getContext('2d',{willReadFrequently:true});sampleCtx.clearRect(0,0,width,height);sampleCtx.drawImage(img,0,0,width,height);const pixels=sampleCtx.getImageData(0,0,width,height).data;let transparent=0,partial=0;for(let i=3;i<pixels.length;i+=4){if(pixels[i]===0)transparent++;else if(pixels[i]<255)partial++}const total=width*height;return {hasTransparency:transparent>0,transparentPixelRatio:total?transparent/total:0,partialAlphaPixelRatio:total?partial/total:0,sampleWidth:width,sampleHeight:height}}
 $('characterInput').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;if(file.type!=='image/png'&&!/\.png$/i.test(file.name)){toast('Character import chỉ nhận ảnh PNG');return}try{const signature=new Uint8Array(await file.slice(0,8).arrayBuffer()),pngSignature=[137,80,78,71,13,10,26,10];if(!pngSignature.every((value,index)=>signature[index]===value)){toast('Tệp này không phải PNG hợp lệ');return}const reader=new FileReader();reader.onload=()=>{const dataUrl=reader.result,img=new Image();img.onload=()=>{try{const alpha=inspectCharacterPngTransparency(img),characterId='char-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),characterImport={version:1,originalFileName:file.name,mimeType:'image/png',width:img.width,height:img.height,hasTransparency:alpha.hasTransparency,transparentPixelRatio:alpha.transparentPixelRatio,partialAlphaPixelRatio:alpha.partialAlphaPixelRatio,inspectedAt:new Date().toISOString()},asset={id:characterId,name:file.name,dataUrl,width:img.width,height:img.height,size:file.size,kind:'character',characterId,characterImport};resourceLibrary.images.push(asset);const scale=Math.min(360/img.width,560/img.height,1),layer=makeObject('image',{name:'Character · '+file.name,width:img.width*scale,height:img.height*scale,src:file.name,img,dataUrl,assetId:asset.id,isCharacter:true,filmRole:'character',characterId,characterImport});bridgeSortFilmObjects();selectOne(layer.id);renderResourceLibrary();renderAll();recordHistory();toast(alpha.hasTransparency?'Character imported · Film role set to Character':'Character imported · Film role set to Character; background cleanup may be needed')}catch(err){console.error(err);toast('Could not inspect this PNG for transparency')}};img.onerror=()=>toast('PNG image could not be decoded');img.src=dataUrl};reader.onerror=()=>toast('PNG file could not be read');reader.readAsDataURL(new Blob([file],{type:'image/png'}))}catch(err){console.error(err);toast('Could not read the PNG file')}};
