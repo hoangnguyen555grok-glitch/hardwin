@@ -52,6 +52,7 @@ declare
   used_tokens bigint := 0;
   pending_tokens bigint := 0;
   session_already_counted boolean := false;
+  agent_session_found boolean := false;
   request_key uuid;
 begin
   if p_user_id is null or p_request_id is null or p_reserved_tokens is null
@@ -84,36 +85,38 @@ begin
   where user_id = p_user_id and created_at < pg_catalog.now() - interval '90 days';
 
   if p_session_id is not null then
-    insert into private.ai_agent_sessions (user_id, session_id)
-    values (p_user_id, p_session_id)
-    on conflict (user_id, session_id) do nothing;
-
     select * into agent_session
     from private.ai_agent_sessions
     where user_id = p_user_id and session_id = p_session_id
     for update;
+    agent_session_found := found;
 
-    if agent_session.expires_at <= pg_catalog.now() then
-      return pg_catalog.jsonb_build_object('allowed', false, 'code', 'SESSION_EXPIRED');
-    end if;
-    if agent_session.step_count >= 32 then
-      return pg_catalog.jsonb_build_object('allowed', false, 'code', 'SESSION_STEP_LIMIT');
+    if agent_session_found then
+      if agent_session.expires_at <= pg_catalog.now() then
+        return pg_catalog.jsonb_build_object('allowed', false, 'code', 'SESSION_EXPIRED');
+      end if;
+      if agent_session.step_count >= 32 then
+        return pg_catalog.jsonb_build_object('allowed', false, 'code', 'SESSION_STEP_LIMIT');
+      end if;
+      session_already_counted := agent_session.created_at >= month_start;
     end if;
   end if;
 
   request_key := coalesce(p_session_id, p_request_id);
 
-  select exists (
-    select 1 from public.usage_ledger
-    where user_id = p_user_id
-      and created_at >= month_start
-      and coalesce(session_id, request_id) = request_key
-    union all
-    select 1 from private.ai_request_reservations
-    where user_id = p_user_id
-      and created_at >= month_start
-      and coalesce(session_id, request_id) = request_key
-  ) into session_already_counted;
+  if not session_already_counted then
+    select exists (
+      select 1 from public.usage_ledger
+      where user_id = p_user_id
+        and created_at >= month_start
+        and coalesce(session_id, request_id) = request_key
+      union all
+      select 1 from private.ai_request_reservations
+      where user_id = p_user_id
+        and created_at >= month_start
+        and coalesce(session_id, request_id) = request_key
+    ) into session_already_counted;
+  end if;
 
   select count(*) into requests_in_use
   from (
@@ -124,9 +127,13 @@ begin
     select coalesce(session_id, request_id) as request_key
     from private.ai_request_reservations
     where user_id = p_user_id and created_at >= month_start
+    union
+    select session_id as request_key
+    from private.ai_agent_sessions
+    where user_id = p_user_id and created_at >= month_start
   ) counted_requests;
 
-  select coalesce(sum(input_tokens + output_tokens), 0)
+    select coalesce(sum(input_tokens + output_tokens), 0)
   into used_tokens
   from public.usage_ledger
   where user_id = p_user_id and created_at >= month_start;
@@ -152,6 +159,24 @@ begin
       'tokens_requested', p_reserved_tokens,
       'token_limit', entitlement.monthly_ai_token_limit
     );
+  end if;
+
+  if p_session_id is not null and not agent_session_found then
+    insert into private.ai_agent_sessions (user_id, session_id)
+    values (p_user_id, p_session_id)
+    on conflict (user_id, session_id) do nothing;
+
+    select * into agent_session
+    from private.ai_agent_sessions
+    where user_id = p_user_id and session_id = p_session_id
+    for update;
+
+    if agent_session.expires_at <= pg_catalog.now() then
+      return pg_catalog.jsonb_build_object('allowed', false, 'code', 'SESSION_EXPIRED');
+    end if;
+    if agent_session.step_count >= 32 then
+      return pg_catalog.jsonb_build_object('allowed', false, 'code', 'SESSION_STEP_LIMIT');
+    end if;
   end if;
 
   insert into private.ai_request_reservations (
