@@ -925,7 +925,7 @@ function drawObject(o,f=frame,editing=true,ghostAlpha=1,stateOverride=null,depth
  if(o.type==='rect'){ctx.fillStyle=o.color;ctx.fillRect(-w/2,-h/2,w,h);if(!maskSource){ctx.fillStyle='#ffffff22';ctx.fillRect(-w/2,-h/2,w,Math.max(8,h*.12))}}
  else if(o.type==='circle'){ctx.fillStyle=o.color;ctx.beginPath();ctx.arc(0,0,w/2,0,Math.PI*2);ctx.fill();if(!maskSource){ctx.fillStyle='#ffffff30';ctx.beginPath();ctx.arc(-w*.13,-h*.15,w*.16,0,Math.PI*2);ctx.fill()}}
  else if(o.type==='text'){ctx.fillStyle=o.color;ctx.font='700 '+(s.fontSize??o.fontSize)+'px '+(s.fontFamily??o.fontFamily??'Inter,system-ui,sans-serif');ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(o.text,0,0,w*1.5)}
- else if(o.type==='image'&&o.img&&o.img.complete){if(!drawCharacterSkinnedMesh(o,s,w,h,f,siblings))ctx.drawImage(o.img,-w/2,-h/2,w,h)}
+ else if(o.type==='image'&&o.img&&o.img.complete){if(!drawCharacterSkinnedMesh(o,s,w,h,f,siblings,editing))ctx.drawImage(o.img,-w/2,-h/2,w,h)}
  else if(o.type==='path'&&Array.isArray(s.points||o.points)&&(s.points||o.points).length){const pts=s.points||o.points;ctx.strokeStyle=o.color||'#18243a';ctx.lineWidth=s.strokeWidth||o.strokeWidth||8;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(a.outX||a.outY||b.inX||b.inY)ctx.bezierCurveTo(a.x+(a.outX||0),a.y+(a.outY||0),b.x+(b.inX||0),b.y+(b.inY||0),b.x,b.y);else ctx.lineTo(b.x,b.y)}if((s.pathClosed??o.closed)||maskSource){const a=pts[pts.length-1],b=pts[0];if(a.outX||a.outY||b.inX||b.inY)ctx.bezierCurveTo(a.x+(a.outX||0),a.y+(a.outY||0),b.x+(b.inX||0),b.y+(b.inY||0),b.x,b.y);ctx.closePath();ctx.fillStyle=o.fillColor||o.color||'#24354a';ctx.fill()}ctx.stroke()}
  if(editing&&toolMode==='editPoints'&&o.type==='path'&&selectedIds.includes(o.id)){const pts=s.points||o.points;ctx.save();ctx.globalCompositeOperation='source-over';ctx.filter='none';ctx.globalAlpha=1;ctx.fillStyle='#ffffff';ctx.strokeStyle='#246ee8';ctx.lineWidth=2/Math.max(.1,s.scale);pts.forEach((p,i)=>{if(p.outX||p.outY){ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+p.outX,p.y+p.outY);ctx.stroke();ctx.beginPath();ctx.arc(p.x+p.outX,p.y+p.outY,4/Math.max(.1,s.scale),0,Math.PI*2);ctx.fill();ctx.stroke()}if(p.inX||p.inY){ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+p.inX,p.y+p.inY);ctx.stroke();ctx.beginPath();ctx.arc(p.x+p.inX,p.y+p.inY,4/Math.max(.1,s.scale),0,Math.PI*2);ctx.fill();ctx.stroke()}ctx.beginPath();ctx.arc(p.x,p.y,selectedPathPoint?.id===o.id&&selectedPathPoint.index===i?8/Math.max(.1,s.scale):5/Math.max(.1,s.scale),0,Math.PI*2);ctx.fillStyle=selectedPathPoint?.id===o.id&&selectedPathPoint.index===i?'#f5a623':'#ffffff';ctx.fill();ctx.stroke()});ctx.restore()}
  if(editing&&selectedIds.includes(o.id)&&o.type!=='bone'){ctx.globalCompositeOperation='source-over';ctx.filter='none';ctx.shadowBlur=0;ctx.shadowColor='transparent';ctx.globalAlpha=1;ctx.strokeStyle='#246ee8';ctx.lineWidth=2/s.scale;ctx.setLineDash([8,5]);ctx.strokeRect(-w/2-5,-h/2-5,w+10,h+10);ctx.setLineDash([]);ctx.fillStyle='#fff';ctx.strokeStyle='#246ee8';ctx.lineWidth=2/s.scale;ctx.beginPath();ctx.arc(w/2+5,h/2+5,7/s.scale,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.strokeStyle='#246ee8';ctx.beginPath();ctx.moveTo(0,-h/2-5);ctx.lineTo(0,-h/2-30);ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,-h/2-30,6/s.scale,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.strokeStyle='#f5a623';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(px,py);ctx.stroke();ctx.fillStyle='#f5a623';ctx.beginPath();ctx.arc(px,py,7/Math.max(.1,s.scale),0,Math.PI*2);ctx.fill()}
@@ -1407,7 +1407,7 @@ function drawImageMeshTriangle(context,image,source,destination){
  const f=q0.y-b*p0.x-d*p0.y;
  context.save();context.beginPath();context.moveTo(q0.x,q0.y);context.lineTo(q1.x,q1.y);context.lineTo(q2.x,q2.y);context.closePath();context.clip();context.transform(a,b,c,d,e,f);context.drawImage(image,0,0);context.restore();
 }
-function drawCharacterSkinnedMesh(layer,state,width,height,f,siblings){
+function drawCharacterSkinnedMesh(layer,state,width,height,f,siblings,editing){
  const mesh=layer.meshSkinning;if(!mesh?.enabled||!Array.isArray(mesh.vertices)||!Array.isArray(mesh.boneBindings))return false;
  const currentObject=objectWorldMatrix(layer,f,siblings),inverseCurrent=invertMatrix(currentObject),bindObject=mesh.bindObjectMatrix;
  if(!bindObject)return false;
@@ -1431,6 +1431,12 @@ function drawCharacterSkinnedMesh(layer,state,width,height,f,siblings){
   const da=destinations[a],db=destinations[b],dc=destinations[c],dd=destinations[d];
   drawImageMeshTriangle(ctx,layer.img,[source(va.u,va.v),source(vb.u,vb.v),source(vc.u,vc.v)],[da,db,dc]);
   drawImageMeshTriangle(ctx,layer.img,[source(va.u,va.v),source(vc.u,vc.v),source(vd.u,vd.v)],[da,dc,dd]);
+ }
+ if(editing&&selectedIds.includes(layer.id)){
+  ctx.save();ctx.globalCompositeOperation='source-over';ctx.globalAlpha=.8;ctx.filter='none';ctx.shadowBlur=0;ctx.strokeStyle='#43d7ca';ctx.lineWidth=1.2/Math.max(.2,Number(state.scale)||1);
+  for(let row=0;row<rows;row++){ctx.beginPath();for(let column=0;column<cols;column++){const point=destinations[row*cols+column];if(column===0)ctx.moveTo(point.x,point.y);else ctx.lineTo(point.x,point.y)}ctx.stroke()}
+  for(let column=0;column<cols;column++){ctx.beginPath();for(let row=0;row<rows;row++){const point=destinations[row*cols+column];if(row===0)ctx.moveTo(point.x,point.y);else ctx.lineTo(point.x,point.y)}ctx.stroke()}
+  ctx.restore();
  }
  return true;
 }
