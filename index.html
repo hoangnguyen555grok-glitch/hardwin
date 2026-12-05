@@ -1311,7 +1311,12 @@ function characterCutoutFindContext(requireRig=false){
   else if(ids.length>1)throw new Error('Chọn một layer thuộc đúng nhân vật cần thao tác.');
  }
  if(!characterId)throw new Error('Chọn layer nhân vật đã Auto Cutout trước.');
- const parts=all.filter(item=>item.characterId===characterId&&item.characterPart);
+ const selectedPart=selected.find(item=>item.characterPart&&(item.characterGroupId||item.groupId));
+ const rigHint=selected.find(item=>item.characterRigId)?.characterRigId||null;
+ let groupId=selectedPart?.characterGroupId||selectedPart?.groupId||null;
+ if(!groupId&&rigHint){const rigPart=all.find(item=>item.characterId===characterId&&item.characterPart&&item.characterRig?.id===rigHint);groupId=rigPart?.characterGroupId||rigPart?.groupId||null}
+ if(!groupId){const groupIds=[...new Set(all.filter(item=>item.characterId===characterId&&item.characterPart).map(item=>item.characterGroupId||item.groupId).filter(Boolean))];if(groupIds.length===1)groupId=groupIds[0];else if(groupIds.length>1)throw new Error('Chọn một nhóm nhân vật cụ thể để tiếp tục.')}
+ const parts=all.filter(item=>item.characterId===characterId&&item.characterPart&&(item.characterGroupId||item.groupId)===groupId);
  const source=all.find(item=>item.characterId===characterId&&item.cutoutSourceBackup);
  if(parts.length!==6||!source)throw new Error('Không tìm thấy đủ 6 phần và ảnh nguồn dự phòng của nhân vật.');
  const meta=parts[0].characterImport?.autoCutout;
@@ -1365,9 +1370,9 @@ function createCharacterAutoSkeleton(){
   const ids=new Set(Object.values(bones).map(bone=>bone.id));const remaining=objects().filter(item=>!ids.has(item.id));
   objects().splice(0,objects().length,...remaining);toast('Auto Skeleton chưa hoàn tất · '+error.message);return false;
  }
- const rig={id:rigId,characterId:context.characterId,createdAt:new Date().toISOString(),bones:Object.fromEntries(Object.entries(bones).map(([name,bone])=>[name,bone.id])),partBindings:{head:['head','neck'],torso:['spine','neck'],leftArm:['leftUpperArm','leftForearm'],rightArm:['rightUpperArm','rightForearm'],leftLeg:['leftThigh','leftShin'],rightLeg:['rightThigh','rightShin']}};
- context.parts.forEach(part=>{part.characterRig=rig;part.meshSkinning=null});
- context.source.characterRig=rig;
+ const rig={id:rigId,characterId:context.characterId,characterGroupId:context.groupId,createdAt:new Date().toISOString(),bones:Object.fromEntries(Object.entries(bones).map(([name,bone])=>[name,bone.id])),partBindings:{head:['head','neck'],torso:['spine','neck'],leftArm:['leftUpperArm','leftForearm'],rightArm:['rightUpperArm','rightForearm'],leftLeg:['leftThigh','leftShin'],rightLeg:['rightThigh','rightShin']}};
+ context.parts.forEach(part=>{part.characterRig=rig;part.characterRigId=rigId;part.meshSkinning=null});
+ context.source.characterRig=rig;context.source.characterRigId=rigId;
  selectedIds=Object.values(bones).map(bone=>bone.id);selectedId=bones.spine.id;renderAll();recordHistory();toast('Auto Skeleton hoàn tất · 11 xương, 5 chuỗi IK đã sẵn sàng');return true;
 }
 function characterCutoutDistanceToSegment(point,start,end){
