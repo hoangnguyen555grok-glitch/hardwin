@@ -425,6 +425,7 @@ body{display:flex;flex-direction:column}
    <button id="imageEditorCropMode" class="active" type="button">▣ Crop</button>
    <button id="imageEditorEraseMode" type="button">⌫ Eraser</button>
    <button id="imageEditorCleanEdges" type="button" title="Làm sạch màu viền ở pixel bán trong suốt; giữ nguyên alpha">✧ Remove Edge</button>
+   <button id="imageEditorAutoCutout" class="primary" type="button" title="Tách nhân vật toàn thân thành đầu, thân, hai tay và hai chân">✂ Auto Cutout</button>
    <label id="imageEditorRatioLabel">Crop ratio
     <select id="imageEditorRatio"><option value="free">Free</option><option value="original">Original</option><option value="1">1:1</option><option value="1.3333333333">4:3</option><option value="1.7777777778">16:9</option><option value="0.5625">9:16</option></select>
    </label>
@@ -509,6 +510,7 @@ async function loadCommunityAssetCatalog(){
 }
 
 let imageEditorState=null;
+let characterPoseLandmarkerPromise=null;
 let resourceLibrary={images:[],fonts:[]},fontLoadPromises=new Map();
 let scenes=[{name:'Scene 01',objects:[],camera:defaultCamera()}],sceneIndex=0,selectedId=null,selectedIds=[],nextGroupId=1,frame=0,playing=false,raf=0,lastTick=0,loopPlayback=true,nextId=1,drag=null,transformDrag=null;
 let toolMode='select',drawing=null,keyDrag=null,pointDrag=null,selectedPathPoint=null,ikDrag=null,penHandleDrag=null,cameraMode=false,cameraDrag=null,cameraHistoryTimer=null,frameByFrame=false,symbolLibrary=[],nextSymbolId=1,symbolEditId=null,symbolEditStack=[],exposureOpen=false,exposurePageStart=0,exposureAnchor=null,exposureRange=null,exposureRangeClipboard=null,history=[],historyIndex=-1,restoringHistory=false,appReady=false,autosaveTimer=null,autosaveRestorePromise=Promise.resolve(),onionSkin=false,onionPrevCount=1,onionNextCount=1,onionPrevOpacity=.18,onionNextOpacity=.10,onionSelectedOnly=false,celEdgeDrag=null,audioPlayers=new Map();
@@ -1128,6 +1130,182 @@ function imageEditorRebuild(){
  context.clearRect(0,0,state.width,state.height);context.globalCompositeOperation='source-over';context.drawImage(state.sourceImage,0,0,state.width,state.height);
  state.actions.forEach(action=>{if(action.type==='stroke')imageEditorPaintStroke(context,action.stroke);else if(action.type==='edge')imageEditorDefringe(context,state.width,state.height,action.strength,action.radius)});
 }
+
+async function loadCharacterPoseLandmarker(){
+ if(!characterPoseLandmarkerPromise){
+  characterPoseLandmarkerPromise=(async()=>{
+   const mp=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/vision_bundle.mjs');
+   const wasmRoot='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm';
+   const vision=await mp.FilesetResolver.forVisionTasks(wasmRoot);
+   const modelUrl='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+   try{
+    return await mp.PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:modelUrl,delegate:'GPU'},runningMode:'IMAGE',numPoses:1,minPoseDetectionConfidence:.45,minPosePresenceConfidence:.4,minTrackingConfidence:.4,outputSegmentationMasks:true});
+   }catch(gpuError){
+    return await mp.PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:modelUrl},runningMode:'IMAGE',numPoses:1,minPoseDetectionConfidence:.45,minPosePresenceConfidence:.4,minTrackingConfidence:.4,outputSegmentationMasks:true});
+   }
+  })().catch(error=>{characterPoseLandmarkerPromise=null;throw error});
+ }
+ return characterPoseLandmarkerPromise;
+}
+function characterCutoutClamp(value,min=0,max=1){return Math.max(min,Math.min(max,value))}
+function characterCutoutPoint(landmarks,index,width,height,minVisibility=.12){
+ const point=landmarks[index];if(!point||!Number.isFinite(point.x)||!Number.isFinite(point.y))return null;
+ if(Number.isFinite(point.visibility)&&point.visibility<minVisibility)return null;
+ return {x:characterCutoutClamp(point.x,0,1)*width,y:characterCutoutClamp(point.y,0,1)*height};
+}
+function characterCutoutDistance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function characterCutoutDrawSegment(context,a,b,widthA,widthB){
+ if(!a||!b)return;
+ const width=Math.max(2,(widthA+widthB)/2);
+ context.lineCap='round';context.lineJoin='round';context.strokeStyle='#fff';context.fillStyle='#fff';context.lineWidth=width;
+ context.beginPath();context.moveTo(a.x,a.y);context.lineTo(b.x,b.y);context.stroke();
+ context.beginPath();context.arc(a.x,a.y,Math.max(1,widthA/2),0,Math.PI*2);context.fill();
+ context.beginPath();context.arc(b.x,b.y,Math.max(1,widthB/2),0,Math.PI*2);context.fill();
+}
+function characterCutoutDrawPolygon(context,points){
+ if(points.some(point=>!point))return;
+ context.fillStyle='#fff';context.beginPath();context.moveTo(points[0].x,points[0].y);
+ for(let i=1;i<points.length;i++)context.lineTo(points[i].x,points[i].y);
+ context.closePath();context.fill();
+}
+function characterCutoutAverage(points){
+ const valid=points.filter(Boolean);if(!valid.length)return null;
+ return {x:valid.reduce((sum,p)=>sum+p.x,0)/valid.length,y:valid.reduce((sum,p)=>sum+p.y,0)/valid.length};
+}
+function characterCutoutSampleMask(data,maskWidth,maskHeight,u,v){
+ const x=characterCutoutClamp(u,0,1)*(maskWidth-1),y=characterCutoutClamp(v,0,1)*(maskHeight-1),x0=Math.floor(x),y0=Math.floor(y),x1=Math.min(maskWidth-1,x0+1),y1=Math.min(maskHeight-1,y0+1),tx=x-x0,ty=y-y0;
+ const a=data[y0*maskWidth+x0],b=data[y0*maskWidth+x1],c=data[y1*maskWidth+x0],d=data[y1*maskWidth+x1];
+ return (a*(1-tx)+b*tx)*(1-ty)+(c*(1-tx)+d*tx)*ty;
+}
+function characterCutoutBuildParts(state,landmarks,maskData,maskWidth,maskHeight,outputWidth,outputHeight){
+ const required=[0,11,12,13,14,15,16,23,24,25,26,27,28];
+ const points={};
+ required.forEach(index=>{points[index]=characterCutoutPoint(landmarks,index,outputWidth,outputHeight)});
+ const missing=required.filter(index=>!points[index]);
+ if(missing.length)throw new Error('Không nhận diện đủ các khớp toàn thân (mã '+missing.join(', ')+'). Hãy dùng ảnh thấy rõ đầu, hai tay và hai chân.');
+ const shoulderWidth=characterCutoutDistance(points[11],points[12]),hipWidth=characterCutoutDistance(points[23],points[24]),torsoHeight=characterCutoutDistance(characterCutoutAverage([points[11],points[12]]),characterCutoutAverage([points[23],points[24]]));
+ if(shoulderWidth<outputWidth*.035||torsoHeight<outputHeight*.08)throw new Error('Nhân vật quá nhỏ hoặc tư thế chưa rõ để tách tự động.');
+ const leftEar=characterCutoutPoint(landmarks,7,outputWidth,outputHeight,.08),rightEar=characterCutoutPoint(landmarks,8,outputWidth,outputHeight,.08);
+ const leftEye=characterCutoutPoint(landmarks,2,outputWidth,outputHeight,.08),rightEye=characterCutoutPoint(landmarks,5,outputWidth,outputHeight,.08);
+ const nose=points[0],earMid=characterCutoutAverage([leftEar,rightEar]),eyeMid=characterCutoutAverage([leftEye,rightEye]),headAnchor=earMid||eyeMid||nose;
+ const headCenter={x:(headAnchor.x+nose.x)/2,y:(headAnchor.y+nose.y)/2};
+ const earWidth=leftEar&&rightEar?characterCutoutDistance(leftEar,rightEar):0;
+ const eyeWidth=leftEye&&rightEye?characterCutoutDistance(leftEye,rightEye):0;
+ const headRadiusX=Math.max(earWidth*.92,eyeWidth*1.55,shoulderWidth*.28,10),headRadiusY=Math.max(headRadiusX*1.16,shoulderWidth*.32,12);
+ const shoulderMid=characterCutoutAverage([points[11],points[12]]),hipMid=characterCutoutAverage([points[23],points[24]]);
+ const footL=characterCutoutAverage([characterCutoutPoint(landmarks,31,outputWidth,outputHeight,.05),characterCutoutPoint(landmarks,29,outputWidth,outputHeight,.05)]);
+ const footR=characterCutoutAverage([characterCutoutPoint(landmarks,32,outputWidth,outputHeight,.05),characterCutoutPoint(landmarks,30,outputWidth,outputHeight,.05)]);
+ const leftHand=characterCutoutAverage([17,19,21].map(index=>characterCutoutPoint(landmarks,index,outputWidth,outputHeight,.05)));
+ const rightHand=characterCutoutAverage([18,20,22].map(index=>characterCutoutPoint(landmarks,index,outputWidth,outputHeight,.05)));
+ const extrapolate=(from,to,factor)=>({x:to.x+(to.x-from.x)*factor,y:to.y+(to.y-from.y)*factor});
+ const parts=[
+  {key:'leftLeg',name:'Left Leg',draw(context){
+   const hip=points[23],knee=points[25],ankle=points[27],foot=footL||extrapolate(knee,ankle,.42);
+   const thigh=Math.max(12,Math.min(shoulderWidth*.24,hipWidth*.48)),calf=Math.max(10,thigh*.76),footWidth=Math.max(8,calf*.7);
+   characterCutoutDrawSegment(context,hip,knee,thigh,thigh*.82);characterCutoutDrawSegment(context,knee,ankle,thigh*.82,calf);characterCutoutDrawSegment(context,ankle,foot,calf,footWidth);
+  }},
+  {key:'rightLeg',name:'Right Leg',draw(context){
+   const hip=points[24],knee=points[26],ankle=points[28],foot=footR||extrapolate(knee,ankle,.42);
+   const thigh=Math.max(12,Math.min(shoulderWidth*.24,hipWidth*.48)),calf=Math.max(10,thigh*.76),footWidth=Math.max(8,calf*.7);
+   characterCutoutDrawSegment(context,hip,knee,thigh,thigh*.82);characterCutoutDrawSegment(context,knee,ankle,thigh*.82,calf);characterCutoutDrawSegment(context,ankle,foot,calf,footWidth);
+  }},
+  {key:'leftArm',name:'Left Arm',draw(context){
+   const shoulder=points[11],elbow=points[13],wrist=points[15],hand=leftHand||extrapolate(elbow,wrist,.3),upper=Math.max(10,shoulderWidth*.17),lower=Math.max(8,shoulderWidth*.135);
+   characterCutoutDrawSegment(context,shoulder,elbow,upper,upper*.82);characterCutoutDrawSegment(context,elbow,wrist,upper*.82,lower);characterCutoutDrawSegment(context,wrist,hand,lower,lower*.82);
+  }},
+  {key:'rightArm',name:'Right Arm',draw(context){
+   const shoulder=points[12],elbow=points[14],wrist=points[16],hand=rightHand||extrapolate(elbow,wrist,.3),upper=Math.max(10,shoulderWidth*.17),lower=Math.max(8,shoulderWidth*.135);
+   characterCutoutDrawSegment(context,shoulder,elbow,upper,upper*.82);characterCutoutDrawSegment(context,elbow,wrist,upper*.82,lower);characterCutoutDrawSegment(context,wrist,hand,lower,lower*.82);
+  }},
+  {key:'torso',name:'Torso',draw(context){
+   const center={x:(shoulderMid.x+hipMid.x)/2,y:(shoulderMid.y+hipMid.y)/2};
+   const expand=(point,amount)=>{const dx=point.x-center.x,dy=point.y-center.y,length=Math.hypot(dx,dy)||1;return {x:point.x+dx/length*amount,y:point.y+dy/length*amount}};
+   const shoulderExtra=shoulderWidth*.12,hipExtra=Math.max(hipWidth*.12,shoulderWidth*.045);
+   characterCutoutDrawPolygon(context,[expand(points[11],shoulderExtra),expand(points[12],shoulderExtra),expand(points[24],hipExtra),expand(points[23],hipExtra)]);
+   const neckTop={x:headCenter.x,y:headCenter.y+headRadiusY*.74};
+   characterCutoutDrawSegment(context,neckTop,shoulderMid,shoulderWidth*.26,shoulderWidth*.34);
+   characterCutoutDrawSegment(context,points[11],points[12],shoulderWidth*.19,shoulderWidth*.19);
+  }},
+  {key:'head',name:'Head',draw(context){
+   context.fillStyle='#fff';context.beginPath();context.ellipse(headCenter.x,headCenter.y,headRadiusX,headRadiusY,0,0,Math.PI*2);context.fill();
+   const neckTop={x:headCenter.x,y:headCenter.y+headRadiusY*.72};
+   characterCutoutDrawSegment(context,neckTop,shoulderMid,shoulderWidth*.23,shoulderWidth*.22);
+  }}
+ ];
+ const matteCanvas=document.createElement('canvas');matteCanvas.width=outputWidth;matteCanvas.height=outputHeight;
+ const matteContext=matteCanvas.getContext('2d');const matteImage=matteContext.createImageData(outputWidth,outputHeight);let foregroundPixels=0;
+ for(let y=0;y<outputHeight;y++)for(let x=0;x<outputWidth;x++){
+  const index=(y*outputWidth+x)*4,probability=characterCutoutSampleMask(maskData,maskWidth,maskHeight,(x+.5)/outputWidth,(y+.5)/outputHeight);
+  const t=characterCutoutClamp((probability-.15)/.68),alpha=t*t*(3-2*t);
+  matteImage.data[index]=255;matteImage.data[index+1]=255;matteImage.data[index+2]=255;matteImage.data[index+3]=Math.round(alpha*255);
+  if(alpha>.35)foregroundPixels++;
+ }
+ if(foregroundPixels<outputWidth*outputHeight*.012)throw new Error('Mặt nạ người quá yếu; hãy thử ảnh rõ toàn thân, nền ít chi tiết hơn.');
+ matteContext.putImageData(matteImage,0,0);
+ const outputCanvas=document.createElement('canvas');outputCanvas.width=outputWidth;outputCanvas.height=outputHeight;
+ const sourceContext=outputCanvas.getContext('2d');sourceContext.drawImage(state.workCanvas,0,0,outputWidth,outputHeight);
+ const generated=[];
+ for(const part of parts){
+  const regionCanvas=document.createElement('canvas');regionCanvas.width=outputWidth;regionCanvas.height=outputHeight;
+  const regionContext=regionCanvas.getContext('2d');part.draw(regionContext);
+  const partCanvas=document.createElement('canvas');partCanvas.width=outputWidth;partCanvas.height=outputHeight;
+  const partContext=partCanvas.getContext('2d');partContext.drawImage(outputCanvas,0,0);
+  partContext.globalCompositeOperation='destination-in';partContext.drawImage(matteCanvas,0,0);
+  partContext.globalCompositeOperation='destination-in';partContext.drawImage(regionCanvas,0,0);
+  const pixels=partContext.getImageData(0,0,outputWidth,outputHeight).data;let visible=0;
+  for(let index=3;index<pixels.length;index+=4)if(pixels[index]>12)visible++;
+  if(visible<Math.max(30,outputWidth*outputHeight*.0003))throw new Error('Không tạo được phần '+part.name+'; hãy dùng ảnh thấy rõ các chi.');
+  let dataUrl;try{dataUrl=partCanvas.toDataURL('image/png')}catch(error){throw new Error('Không thể xuất phần '+part.name+' thành PNG: '+(error?.message||'Canvas export failed'))}
+  generated.push({...part,dataUrl,visiblePixels:visible});
+ }
+ return {parts:generated,foregroundPixels};
+}
+async function imageEditorAutoCutout(){
+ const state=imageEditorState;if(!state||state.processing)return;
+ if(state.object?.type!=='image'){toast('Chọn một layer ảnh trước');return}
+ if(state.width*state.height>12000000){toast('Ảnh quá lớn cho Auto Cutout an toàn · hãy giảm kích thước trước');return}
+ const button=$('imageEditorAutoCutout');if(!button)return;
+ state.processing=true;button.disabled=true;const oldLabel=button.textContent;button.textContent='⏳ Đang tách…';
+ try{
+  toast('Auto Cutout · đang tải mô hình nhận diện người…');
+  const maxInput=1024,inputScale=Math.min(1,maxInput/Math.max(state.width,state.height)),inputWidth=Math.max(1,Math.round(state.width*inputScale)),inputHeight=Math.max(1,Math.round(state.height*inputScale));
+  const inputCanvas=document.createElement('canvas');inputCanvas.width=inputWidth;inputCanvas.height=inputHeight;
+  const inputContext=inputCanvas.getContext('2d');if(!inputContext)throw new Error('Trình duyệt không tạo được canvas xử lý.');
+  inputContext.drawImage(state.workCanvas,0,0,inputWidth,inputHeight);
+  const landmarker=await loadCharacterPoseLandmarker();
+  toast('Auto Cutout · đang nhận diện tư thế và mặt nạ nhân vật…');
+  const result=landmarker.detect(inputCanvas),landmarks=result.landmarks?.[0],mask=result.segmentationMasks?.[0];
+  if(!landmarks||landmarks.length<29)throw new Error('Không nhận diện được dáng người. Ảnh cần thấy rõ một nhân vật toàn thân.');
+  if(!mask)throw new Error('Mô hình không trả về mặt nạ nhân vật. Hãy tải lại trang và thử lại.');
+  const maskWidth=mask.width,maskHeight=mask.height,maskData=new Float32Array(mask.getAsFloat32Array());
+  if(!maskWidth||!maskHeight||maskData.length!==maskWidth*maskHeight)throw new Error('Mặt nạ AI trả về không hợp lệ.');
+  const outputScale=Math.min(1,1536/Math.max(state.width,state.height)),outputWidth=Math.max(1,Math.round(state.width*outputScale)),outputHeight=Math.max(1,Math.round(state.height*outputScale));
+  const built=characterCutoutBuildParts(state,landmarks,maskData,maskWidth,maskHeight,outputWidth,outputHeight);
+  const imageParts=await Promise.all(built.parts.map(part=>new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve({...part,image});image.onerror=()=>reject(new Error('Không tải được PNG của '+part.name));image.src=part.dataUrl})));
+  if(imageEditorState!==state)throw new Error('Image Editor đã đóng trước khi hoàn tất.');
+  const sourceObject=state.object,template={...sourceObject,keys:(sourceObject.keys||[]).map(key=>({...key,state:{...(key.state||{})}}))};
+  const characterId=sourceObject.characterId||'char-'+uid(),groupId='char-'+uid(),timestamp=new Date().toISOString();
+  const cutoutMeta={method:'mediapipe-pose-landmarker-lite',version:1,createdAt:timestamp,sourceWidth:state.width,sourceHeight:state.height,processedWidth:outputWidth,processedHeight:outputHeight,parts:imageParts.map(part=>part.key)};
+  sourceObject.visible=false;sourceObject.name=(sourceObject.name||'Character')+' · source backup';sourceObject.cutoutSourceBackup=true;
+  const partIds=[];
+  imageParts.forEach(part=>{
+   const assetId='img-'+uid(),partName='Character · '+part.name,asset={id:assetId,name:partName,dataUrl:part.dataUrl,width:outputWidth,height:outputHeight,size:Math.round(part.dataUrl.length*.75),kind:'character-part',characterId,characterPart:part.key,characterImport:{...(template.characterImport||{}),autoCutout:cutoutMeta}};
+   resourceLibrary.images.push(asset);
+   const layer={...template,id:uid(),name:partName,type:'image',src:partName,img:part.image,dataUrl:part.dataUrl,assetId,visible:true,locked:false,isCharacter:true,filmRole:'character',characterId,characterPart:part.key,characterGroupId:groupId,characterImport:{...(template.characterImport||{}),autoCutout:cutoutMeta},groupId,charRoot:part.key==='torso',keys:template.keys.map(key=>({...key,state:{...(key.state||{})}}))};
+   objects().push(layer);partIds.push(layer.id);
+  });
+  bridgeSortFilmObjects();selectedId=partIds.find((id,index)=>imageParts[index].key==='torso')||partIds[0];selectedIds=partIds;
+  renderResourceLibrary();renderAll();recordHistory();closeImageEditor();
+  toast('Auto Cutout hoàn tất · đã tạo '+partIds.length+' layer đầu/thân/tay/chân; ảnh gốc được giữ làm bản ẩn');
+ }catch(error){
+  console.error('Character Auto Cutout failed',error);
+  toast('Auto Cutout chưa hoàn tất · '+(error?.message||'Không thể nhận diện nhân vật'));
+ }finally{
+  state.processing=false;
+  if(button.isConnected){button.disabled=false;button.textContent=oldLabel}
+ }
+}
+
 function imageEditorUpdateHistoryButtons(){
  const state=imageEditorState;if(!state)return;
  $('imageEditorUndo').disabled=!state.actions.length;
@@ -1210,6 +1388,7 @@ function imageEditorBind(){
  $('imageEditorCropMode').onclick=()=>imageEditorSetMode('crop');
  $('imageEditorEraseMode').onclick=()=>imageEditorSetMode('eraser');
  $('imageEditorCleanEdges').onclick=imageEditorCleanEdges;
+ $('imageEditorAutoCutout').onclick=()=>imageEditorAutoCutout();
  $('imageEditorBrush').oninput=e=>{if(!imageEditorState)return;imageEditorState.brushSize=Math.max(4,Math.min(180,Number(e.target.value)||36));$('imageEditorBrushValue').textContent=imageEditorState.brushSize+' px';renderImageEditor()};
  $('imageEditorRatio').onchange=()=>{if(imageEditorState)renderImageEditor()};
  $('imageEditorResetCrop').onclick=()=>{if(!imageEditorState)return;imageEditorState.crop={x:0,y:0,w:imageEditorState.width,h:imageEditorState.height};renderImageEditor()};
@@ -1541,7 +1720,7 @@ function renderResourceLibrary(){
  });
 }
 function addImageResourceToStage(asset){
- const img=new Image();img.onload=()=>{const scale=asset.kind==='character'?Math.min(360/img.width,560/img.height,1):Math.min(520/img.width,420/img.height,1),character=asset.kind==='character',extra=character?{name:'Character · '+asset.name,isCharacter:true,filmRole:'character',characterId:asset.characterId||asset.id,characterImport:asset.characterImport||null}:{};makeObject('image',{name:asset.name,width:img.width*scale,height:img.height*scale,src:asset.name,img,dataUrl:asset.dataUrl,assetId:asset.id,externalUrl:asset.externalUrl||undefined,communityAssetId:asset.communityAssetId||undefined,privateMaterialId:asset.privateMaterialId||undefined,...extra});if(character){bridgeSortFilmObjects();renderAll();recordHistory()}}; 
+ const img=new Image();img.onload=()=>{const character=asset.kind==='character'||asset.kind==='character-part',scale=character?Math.min(360/img.width,560/img.height,1):Math.min(520/img.width,420/img.height,1),extra=character?{name:asset.name,isCharacter:true,filmRole:'character',characterId:asset.characterId||asset.id,characterPart:asset.characterPart||undefined,characterImport:asset.characterImport||null}:{};makeObject('image',{name:asset.name,width:img.width*scale,height:img.height*scale,src:asset.name,img,dataUrl:asset.dataUrl,assetId:asset.id,externalUrl:asset.externalUrl||undefined,communityAssetId:asset.communityAssetId||undefined,privateMaterialId:asset.privateMaterialId||undefined,...extra});if(character){bridgeSortFilmObjects();renderAll();recordHistory()}}; 
  img.onerror=()=>toast('Image resource could not be loaded');if(/^https:\/\//i.test(asset.dataUrl||''))img.crossOrigin='anonymous';img.src=asset.dataUrl;
 }
 function applyFontToSelectedText(family){
