@@ -7,7 +7,8 @@ const COMMUNITY_PROVIDERS = Object.freeze({
   openrouter: 'OpenRouter Free',
   groq: 'Groq Free',
   cloudflare: 'Cloudflare Workers AI Free',
-  gemini: 'Gemini Developer API Free'
+  gemini: 'Gemini Developer API Free',
+  doubao: 'Doubao Ark promotional free quota'
 });
 
 function send(res, status, payload) {
