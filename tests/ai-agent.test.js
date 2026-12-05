@@ -112,7 +112,8 @@ test('buildScene accepts bounded shape and text layers with keyframe positions',
   assert.throws(() => sanitizeAgentAction({ tool: 'setFrame', args: { frame: 2.5 } }));
   assert.throws(() => sanitizeAgentAction({ tool: 'buildScene', args: { durationSeconds: 8, elements: [{ type: 'image', x: 1, y: 1, width: 10, height: 10 }] } }));
   assert.throws(() => sanitizeAgentAction({ tool: 'buildScene', args: { durationSeconds: 8, elements: [{ type: 'text', x: 1, y: 1, width: 10, height: 10 }] } }));
-  assert.throws(() => sanitizeAgentAction({ tool: 'buildScene', args: { durationSeconds: 8, elements: Array(25).fill({ type: 'rect', x: 1, y: 1, width: 10, height: 10 }) } }));
+  assert.equal(sanitizeAgentAction({ tool: 'buildScene', args: { durationSeconds: 8, elements: Array(48).fill({ type: 'rect', x: 1, y: 1, width: 10, height: 10 }) } }).args.elements.length, 48);
+  assert.throws(() => sanitizeAgentAction({ tool: 'buildScene', args: { durationSeconds: 8, elements: Array(49).fill({ type: 'rect', x: 1, y: 1, width: 10, height: 10 }) } }));
   assert.throws(() => sanitizeAgentAction({ tool: 'buildScene', args: { durationSeconds: 8, elements: [{ type: 'polygon', x: 1, y: 1, width: 10, height: 10, sides: 4.5 }] } }));
   assert.throws(() => sanitizeAgentAction({ tool: 'buildScene', args: { durationSeconds: 8, elements: [{ type: 'rect', x: 2000, y: 1, width: 10, height: 10 }] } }));
 });
@@ -129,6 +130,24 @@ test('agent parser accepts valid JSON and strips unknown properties and memory f
   assert.equal(parsed.formatValid, true);
   assert.equal(parsed.data.action.args.elements[0].script, undefined);
   assert.equal('memory' in parsed.data, false);
+});
+
+test('agent parser preserves a bounded long-film continuity checkpoint', () => {
+  const parsed = parseAgentOutput(JSON.stringify({
+    message: 'Đã hoàn tất phân cảnh mở đầu.',
+    action: null,
+    done: true,
+    checkpoint: 'Phong cách tiên hiệp; nhân vật chính Hàm; cảnh 1 đã dựng; cảnh 2 tiếp theo.'
+  }));
+  assert.equal(parsed.formatValid, true);
+  assert.equal(parsed.data.checkpoint, 'Phong cách tiên hiệp; nhân vật chính Hàm; cảnh 1 đã dựng; cảnh 2 tiếp theo.');
+  const tooLong = parseAgentOutput(JSON.stringify({
+    message: 'Checkpoint quá dài.',
+    action: null,
+    done: true,
+    checkpoint: 'x'.repeat(2801)
+  }));
+  assert.equal(tooLong.formatValid, false);
 });
 
 test('agent parser refuses unknown tools and malformed output', () => {
