@@ -1,6 +1,6 @@
 # Geed Hardwin — 2D Animation Studio
 
-**Editor v1.27** · Trình biên tập hoạt hình 2D chạy trực tiếp trên trình duyệt.
+**Editor v1.29** · Trình biên tập hoạt hình 2D chạy trực tiếp trên trình duyệt.
 
 ## Công cụ hiện có
 
@@ -176,7 +176,7 @@ Chi tiết: [Kế hoạch Goal 8](docs/GOAL8-CLOUD-AI-PLAN.md) · [Bảo vệ t�
 - **Pixel Eraser:** dùng cọ tròn để xóa pixel thành vùng trong suốt; có thể thay đổi kích thước cọ, Undo/Redo theo từng nét vẽ.
 - **Remove Edge:** khử màu viền ở pixel bán trong suốt bằng cách tham chiếu màu pixel đặc gần nhất; giữ nguyên alpha, hỗ trợ Undo/Redo và không ghi đè ảnh gốc.
 - **Auto Cutout (beta):** dùng MediaPipe Pose Landmarker chạy trong trình duyệt để nhận diện mặt nạ người và các điểm khớp; tạo 6 layer PNG trong suốt được crop sát nội dung gồm đầu, thân, tay trái/phải, chân trái/phải; đặt pivot khởi tạo ở cổ/vai/hông, giữ layer nguồn ở trạng thái ẩn, lưu các layer tách vào Resource Library và gán `filmRole: character`/character group để tiếp tục rig.
-- Auto Cutout tải thư viện WASM và mô hình công khai từ CDN khi người dùng bấm nút; xử lý ảnh trong trình duyệt, không gửi ảnh nguồn lên máy chủ Geed. Hiệu quả tốt nhất với một nhân vật người toàn thân, thấy rõ hai tay/chân; ảnh minh họa cách điệu, tay chân bị che, góc nghiêng hoặc pose phức tạp có thể cần chỉnh thủ công. Đây là tách vùng dựa trên pose, chưa phải phân đoạn giải phẫu chính xác từng pixel hoặc mesh skinning.
+- Auto Cutout tải thư viện WASM và mô hình công khai từ CDN khi người dùng bấm nút; ảnh được xử lý trên thiết bị và không gửi ảnh nguồn lên máy chủ Geed. MediaPipe cho biết dữ liệu đầu vào không được gửi lên máy chủ Google, nhưng có thể gửi số liệu đo hiệu năng/mức sử dụng của SDK. Hiệu quả tốt nhất với một nhân vật người toàn thân, thấy rõ hai tay/chân; ảnh minh họa cách điệu, tay chân bị che, góc nghiêng hoặc pose phức tạp có thể cần chỉnh thủ công. Đây là tách vùng dựa trên pose, chưa phải phân đoạn giải phẫu chính xác từng pixel.
 - **Preserve originals:** Apply tạo một tài nguyên ảnh đã chỉnh sửa mới trong Resource Library, giữ nguyên tài nguyên gốc; kích thước và vị trí layer được hiệu chỉnh theo vùng ảnh đã crop để giữ tâm hiển thị qua các keyframe.
 - **Project persistence:** ảnh đã chỉnh sửa được lưu cùng dữ liệu dự án hiện tại và được khôi phục khi mở lại project.
 - **Giới hạn hiện tại:** Eraser là xóa pixel thủ công, không phải AI inpainting. Xóa vật thể và tự tái tạo nền phía sau cần dịch vụ AI riêng, sẽ tích hợp ở giai đoạn sau.
