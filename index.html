@@ -1320,9 +1320,9 @@ function characterCutoutFindContext(requireRig=false){
  if(requireRig&&!rig)throw new Error('Hãy chạy Auto Skeleton trước.');
  return {all,characterId,parts,source,meta,rig};
 }
-function characterCutoutLandmarkWorld(context,index){
+function characterCutoutLandmarkWorld(context,index,minVisibility=.1){
  const landmark=context.meta.poseLandmarks[index];
- if(!landmark||!Number.isFinite(landmark.x)||!Number.isFinite(landmark.y))return null;
+ if(!landmark||!Number.isFinite(landmark.x)||!Number.isFinite(landmark.y)||(Number.isFinite(landmark.visibility)&&landmark.visibility<minVisibility))return null;
  const state=stateAt(context.source,frame),width=Number(state.width??context.source.width)||1,height=Number(state.height??context.source.height)||1;
  return matrixPoint(objectWorldMatrix(context.source,frame,context.all),(landmark.x-.5)*width,(landmark.y-.5)*height);
 }
@@ -1338,16 +1338,16 @@ function createCharacterAutoSkeleton(){
  let context;
  try{context=characterCutoutFindContext(false)}catch(error){toast(error.message);return false}
  if(context.rig?.bones&&Object.values(context.rig.bones).every(id=>context.all.some(item=>item.id===id&&item.type==='bone'))){toast('Nhân vật đã có Auto Skeleton. Dùng IK Control để kéo khớp.');return false}
- const p=index=>characterCutoutLandmarkWorld(context,index);
+ const p=(index,confidence=.12)=>characterCutoutLandmarkWorld(context,index,confidence);
  const required=[0,11,12,13,14,15,16,23,24,25,26,27,28],points={};
- required.forEach(index=>{points[index]=p(index)});
+ required.forEach(index=>{points[index]=p(index,.12)});
  const missing=required.filter(index=>!points[index]);if(missing.length){toast('Thiếu điểm khớp để dựng skeleton: '+missing.join(', '));return false}
  const shoulder=characterCutoutMidpoint(points[11],points[12]),hips=characterCutoutMidpoint(points[23],points[24]);
- const earL=p(7)||points[0],earR=p(8)||points[0],headBase=characterCutoutMidpoint(earL,earR);
- const eyeL=p(2),eyeR=p(5),eyeMid=eyeL&&eyeR?characterCutoutMidpoint(eyeL,eyeR):points[0];
+ const earL=p(7,.05)||points[0],earR=p(8,.05)||points[0],headBase=characterCutoutMidpoint(earL,earR);
+ const eyeL=p(2,.08),eyeR=p(5,.08),eyeMid=eyeL&&eyeR?characterCutoutMidpoint(eyeL,eyeR):points[0];
  const headHeight=Math.max(24,characterCutoutDistance(headBase,points[0])*1.55,characterCutoutDistance(eyeMid,points[0])*1.6);
  const headTop={x:headBase.x,y:headBase.y-headHeight*.85};
- const ankleL=points[27],ankleR=points[28],footL=p(31)||p(29)||{x:ankleL.x+20,y:ankleL.y+4},footR=p(32)||p(30)||{x:ankleR.x+20,y:ankleR.y+4};
+ const ankleL=points[27],ankleR=points[28],footL=p(31,.04)||p(29,.04)||{x:ankleL.x+20,y:ankleL.y+4},footR=p(32,.04)||p(30,.04)||{x:ankleR.x+20,y:ankleR.y+4};
  const rigId='rig-'+uid(),bones={};
  try{
   bones.spine=characterCutoutCreateBone('Spine',hips,shoulder,null,context.characterId,rigId);
