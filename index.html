@@ -1394,6 +1394,7 @@ function createCharacterMeshSkinning(){
   part.meshSkinning={version:1,columns,rows,createdAt:new Date().toISOString(),bindFrame:frame,bindObjectMatrix:characterCutoutMatrixPlain(objectMatrix),boneBindings,vertices,enabled:true};
   created.push(part);
  }
+ selectedIds=parts.map(part=>part.id);selectedId=parts.find(part=>part.characterPart==='torso')?.id||parts[0]?.id||null;
  renderAll();recordHistory();toast('Mesh & Skinning hoàn tất · đã tạo lưới '+created.length+' layer, mỗi lưới '+(7*9)+' điểm và gắn trọng số xương');return true;
 }
 function drawImageMeshTriangle(context,image,source,destination){
