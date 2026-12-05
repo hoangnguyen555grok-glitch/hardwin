@@ -5,6 +5,7 @@
 ## Công cụ hiện có
 
 - Resource Library v1.27: thư viện ảnh và font riêng của project; ảnh có thể lưu làm tài nguyên rồi thêm lại vào bất kỳ cảnh nào; font TTF/OTF/WOFF/WOFF2 được nhúng vào project, nạp lại khi mở và chọn trực tiếp cho từng layer chữ. Không cho xóa font đang được layer sử dụng.
+- Character PNG Import v1.1: nhập riêng ảnh PNG, kiểm tra chữ ký file và lấy mẫu alpha để nhận diện pixel trong suốt; tự gán `filmRole: character`, scale ban đầu vừa sân khấu theo khung dọc (tối đa 360 × 560 px), tạo image layer có metadata nhân vật, lưu cùng project và tái sử dụng từ Resource Library. Kết nối trực tiếp với `setFilmRole`, `controlCharacter` và `assembleCharacter` hiện có. Image Editor có thêm Remove Edge để khử màu viền bán trong suốt, không xóa nền hoặc tách bộ phận.
 - Community Asset Library v2: kho cộng đồng công khai tại `/library.html`, lấy danh mục từ `assets/community-library.json`; ảnh/âm thanh được nạp trực tiếp từ URL HTTPS bên ngoài. Người đóng góp gửi đề xuất liên kết công khai qua GitHub Issues, không upload nhị phân lên Geed. Editor nhận ảnh/âm thanh từ cùng danh mục và lưu URL vào project.
 - Export v1.27: xuất frame hiện tại PNG/JPEG/WebP; chọn độ phân giải 50–200% và chất lượng; xuất PNG Sequence trong ZIP kèm manifest và nền trong suốt; xuất GIF động nhiều cảnh với FPS, bảng màu 3-3-2 và dithering tùy chất lượng; xuất video với FPS, bitrate theo chất lượng và chọn Auto/WebM/MP4 tùy khả năng MediaRecorder.
 
@@ -173,6 +174,7 @@ Chi tiết: [Kế hoạch Goal 8](docs/GOAL8-CLOUD-AI-PLAN.md) · [Bảo vệ t�
 - **Image Editor:** mở trình chỉnh sửa raster trực tiếp từ Inspector của một layer ảnh; không cần rời Geed Hardwin.
 - **Crop Tool:** kéo vùng cắt tự do hoặc chọn tỷ lệ Original, 1:1, 4:3, 16:9 và 9:16; có Reset crop để quay lại toàn bộ ảnh trước khi áp dụng.
 - **Pixel Eraser:** dùng cọ tròn để xóa pixel thành vùng trong suốt; có thể thay đổi kích thước cọ, Undo/Redo theo từng nét vẽ.
+- **Remove Edge:** khử màu viền ở pixel bán trong suốt bằng cách tham chiếu màu pixel đặc gần nhất; giữ nguyên alpha, hỗ trợ Undo/Redo và không ghi đè ảnh gốc. Không thay thế công cụ tách nền hoặc tự cắt tóc/vật thể.
 - **Preserve originals:** Apply tạo một tài nguyên ảnh đã chỉnh sửa mới trong Resource Library, giữ nguyên tài nguyên gốc; kích thước và vị trí layer được hiệu chỉnh theo vùng ảnh đã crop để giữ tâm hiển thị qua các keyframe.
 - **Project persistence:** ảnh đã chỉnh sửa được lưu cùng dữ liệu dự án hiện tại và được khôi phục khi mở lại project.
 - **Giới hạn hiện tại:** Eraser là xóa pixel thủ công, không phải AI inpainting. Xóa vật thể và tự tái tạo nền phía sau cần dịch vụ AI riêng, sẽ tích hợp ở giai đoạn sau.
