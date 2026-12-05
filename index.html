@@ -315,6 +315,10 @@ body{display:flex;flex-direction:column}
         <button class="tool" id="addPencil"><span class="ico">✎</span>Pencil</button><button class="tool" id="addPen"><span class="ico">⌁</span>Pen</button><button class="tool" id="editPoints" style="grid-column:1/-1">✥ Edit path points</button>
         <button class="tool" id="addLine"><span class="ico">╱</span>Line</button>
         <button class="tool" id="addPolygon"><span class="ico">⬡</span>Polygon</button><button class="tool" id="addStar"><span class="ico">★</span>Star</button><button class="tool" id="addBone"><span class="ico">⌁</span>Bone</button><button class="tool" id="ikTool"><span class="ico">◎</span>IK move</button>
+        <button class="tool character-import" id="autoSkeleton"><span class="ico">🦴</span>Auto Skeleton</button>
+        <button class="tool" id="meshSkinning"><span class="ico">▦</span>Mesh & Skinning</button><button class="tool" id="ikControl"><span class="ico">🕹</span>IK Control</button>
+        <button class="tool character-import" id="motionPresets"><span class="ico">▶</span>Motion Presets</button>
+        <button class="tool" id="rigKeyframe"><span class="ico">◆</span>Rig Key</button><button class="tool" id="rigExport"><span class="ico">⇧</span>Export Video</button>
         <button class="tool" id="addAudio"><span class="ico">♫</span>Audio</button><button class="tool" id="frameModeBtn" style="grid-column:1/-1">Frame-by-frame: OFF</button><button class="tool" id="duplicateFrameBtn" style="grid-column:1/-1" title="Copy visible artwork to the next frame">Duplicate artwork → next frame</button>
       </div>
       <input id="imageInput" type="file" accept="image/*" hidden />
@@ -444,6 +448,19 @@ body{display:flex;flex-direction:column}
   </div>
  </div>
 </section>
+<dialog class="video-preview-dialog" id="motionPresetDialog" aria-labelledby="motionPresetTitle">
+ <div class="video-preview-shell">
+  <header class="video-preview-head"><div class="video-preview-head-copy"><strong id="motionPresetTitle">Character Motion Presets</strong><small>Apply a generated pose cycle to the selected character skeleton</small></div><button id="closeMotionPresets" type="button">✕</button></header>
+  <div class="video-preview-actions" style="padding:14px;grid-template-columns:1fr 1fr">
+   <button data-motion-preset="stand" type="button">🧍 Stand / Idle</button>
+   <button data-motion-preset="walk" type="button">🚶 Walk</button>
+   <button data-motion-preset="run" type="button">🏃 Run</button>
+   <button data-motion-preset="jump" type="button">⬆ Jump</button>
+   <button data-motion-preset="wave" type="button">👋 Wave hand</button>
+  </div>
+  <div class="video-preview-meta" style="padding:0 14px 14px"><span>Creates editable bone keyframes from the current playhead.</span></div>
+ </div>
+</dialog>
 
 
 <dialog class="video-preview-dialog" id="videoPreviewDialog" aria-labelledby="videoPreviewTitle">
@@ -1315,7 +1332,7 @@ async function imageEditorAutoCutout(){
   if(imageEditorState!==state)throw new Error('Image Editor đã đóng trước khi hoàn tất.');
   const sourceObject=state.object,template={...sourceObject,keys:(sourceObject.keys||[]).map(key=>({...key,state:{...(key.state||{})}}))};
   const characterId=sourceObject.characterId||'char-'+uid(),groupId='char-'+uid(),timestamp=new Date().toISOString();
-  const cutoutMeta={method:'mediapipe-pose-landmarker-lite',version:1,createdAt:timestamp,sourceWidth:state.width,sourceHeight:state.height,processedWidth:outputWidth,processedHeight:outputHeight,parts:imageParts.map(part=>part.key)};
+  const cutoutMeta={method:'mediapipe-pose-landmarker-lite',version:1,createdAt:timestamp,sourceWidth:state.width,sourceHeight:state.height,processedWidth:outputWidth,processedHeight:outputHeight,poseLandmarks:landmarks.slice(0,33).map(point=>({x:point.x,y:point.y,z:Number(point.z)||0,visibility:Number(point.visibility??1)})),parts:imageParts.map(part=>part.key)};
   sourceObject.visible=false;sourceObject.name=(sourceObject.name||'Character')+' · source backup';sourceObject.cutoutSourceBackup=true;
   const partIds=[];
   imageParts.forEach(part=>{
