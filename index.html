@@ -2448,7 +2448,7 @@ function bridgeStatus(){
  const all=objects(),sel=selected(),state=sel?currentState(sel):null;
  return {
   app:'Geed Hardwin',version:'v1.34 + AI film tools',scene:scene()?.name||'Scene',sceneIndex,
-  fps:FPS,durationSeconds:DURATION,maxFrame:MAX,currentFrame:frame,playing,width:W,height:H,
+  fps:FPS,durationSeconds:DURATION,maxFrame:MAX,currentFrame:frame,playing,width:W,height:H,sceneCount:scenes.length,totalDurationSeconds:scenes.reduce((sum,item)=>sum+sceneDurationSeconds(item),0),sceneDurations:scenes.slice(0,80).map((item,index)=>({index,name:String(item.name||('Scene '+(index+1))).slice(0,80),durationSeconds:sceneDurationSeconds(item),layerCount:(item.objects||[]).length})),
   playbackOptions:{loopPlayback,frameByFrame,onionSkin,onionPrevCount,onionNextCount,onionPrevOpacity:Math.round(onionPrevOpacity*100),onionNextOpacity:Math.round(onionNextOpacity*100),onionSelectedOnly},
   activeSymbolId:symbolEditId||null,symbols:symbolLibrary.slice(0,100).map(def=>({id:def.id,name:String(def.name||'MovieClip').slice(0,100),duration:Math.max(1,Number(def.duration)||FPS),objectCount:Array.isArray(def.objects)?def.objects.length:0})),
   layerCount:all.length,selectedCount:(selectedIds.length?selectedIds:(selectedId?[selectedId]:[])).length,
@@ -3211,23 +3211,26 @@ function bridgeSetCamera(args={}){
 }
 function bridgeManageScene(args={}){
  const op=args.operation;
- if(op==='create'){scenes.push({name:args.name||'Scene '+String(scenes.length+1).padStart(2,'0'),objects:[],camera:defaultCamera(),workArea:{start:0,end:MAX}});sceneIndex=scenes.length-1;selectOne(null);pause();setFrame(0)}
- else{
+ if(op==='create'){
+  scenes.push({name:args.name||'Scene '+String(scenes.length+1).padStart(2,'0'),durationSeconds:DURATION,objects:[],camera:defaultCamera(),workArea:{start:0,end:MAX}});
+  sceneIndex=scenes.length-1;activateSceneTimeline();selectOne(null);pause();setFrame(0);
+ }else{
   const index=args.sceneIndex;if(!Number.isInteger(index)||index<0||index>=scenes.length)throw new Error('Scene index không tồn tại.');
-  if(op==='select'){sceneIndex=index;selectOne(null);pause();setFrame(0)}
+  if(op==='select'){sceneIndex=index;activateSceneTimeline();selectOne(null);pause();setFrame(0)}
   else if(op==='rename')scenes[index].name=args.name;
   else if(op==='duplicate'){
-   const clone=JSON.parse(JSON.stringify(scenes[index]));clone.name=(clone.name||'Scene')+' copy';
+   const clone=JSON.parse(JSON.stringify(scenes[index]));clone.name=(clone.name||'Scene')+' copy';clone.durationSeconds=sceneDurationSeconds(scenes[index]);
    const idMap=new Map(clone.objects.map(item=>[item.id,uid()]));
    clone.objects=clone.objects.map(item=>{const copy={...item,id:idMap.get(item.id),img:null,parentId:idMap.get(item.parentId)||item.parentId};const stack=rawMaskEntries(item).map(entry=>({...entry,id:idMap.get(entry.id)||entry.id}));if(stack.length)setObjectMaskStack(copy,stack);return copy});
-   scenes.splice(index+1,0,clone);sceneIndex=index+1;selectOne(null);hydrateImages();
+   scenes.splice(index+1,0,clone);sceneIndex=index+1;activateSceneTimeline();selectOne(null);hydrateImages();
   }else if(op==='delete'){
    if(scenes.length<=1)throw new Error('Dự án phải giữ ít nhất một scene.');
    if(!window.confirm('Xóa scene '+(scenes[index].name||index+1)+' cùng toàn bộ layer bên trong?'))return {ok:false,cancelled:true,status:bridgeStatus()};
-   scenes.splice(index,1);sceneIndex=Math.max(0,Math.min(index,scenes.length-1));selectOne(null);pause();setFrame(0);
+   scenes.splice(index,1);sceneIndex=Math.max(0,Math.min(index,scenes.length-1));activateSceneTimeline();selectOne(null);pause();setFrame(0);
   }
  }
- renderAll();recordHistory();return {ok:true,sceneIndex,sceneCount:scenes.length,scene:scene().name,status:bridgeStatus()};
+ renderAll();recordHistory();
+ return {ok:true,sceneIndex,sceneCount:scenes.length,totalDurationSeconds:scenes.reduce((sum,item)=>sum+sceneDurationSeconds(item),0),scene:scene().name,status:bridgeStatus()};
 }
 function bridgeSetWorkArea(args={}){
  if(symbolEditId)throw new Error('Work area chỉ chỉnh ở timeline chính.');
@@ -3363,7 +3366,7 @@ function agentSnapshot(){
  return {
   scene:String(status.scene||'Scene').slice(0,100),
   canvas:{width:Number(status.width)||1280,height:Number(status.height)||720},
-  sceneIndex:Number(status.sceneIndex)||0,fps:Number(status.fps)||24,
+  sceneIndex:Number(status.sceneIndex)||0,sceneCount:Number(status.sceneCount)||1,totalDurationSeconds:Number(status.totalDurationSeconds)||Number(status.durationSeconds)||0,sceneDurations:(Array.isArray(status.sceneDurations)?status.sceneDurations:[]).slice(0,80),fps:Number(status.fps)||24,
   durationSeconds:Number(status.durationSeconds)||0,maxFrame:Number(status.maxFrame)||0,
   currentFrame:Number(status.currentFrame)||0,playing:Boolean(status.playing),
   layerCount:Number(status.layerCount)||0,selectedCount:Number(status.selectedCount)||0,
@@ -3565,7 +3568,7 @@ function validateBrowserAgentAction(action){
   case 'buildScene':{
    const durationSeconds=number('durationSeconds',1,120,true);
    if(!Number.isInteger(durationSeconds))throw new Error('Thời lượng cảnh phải là số nguyên.');
-   if(!Array.isArray(args.elements)||args.elements.length<1||args.elements.length>24)throw new Error('Cảnh cần từ 1 đến 24 lớp.');
+   if(!Array.isArray(args.elements)||args.elements.length<1||args.elements.length>48)throw new Error('Cảnh cần từ 1 đến 48 lớp.');
    const types=['rect','circle','ellipse','triangle','polygon','star','line','text'];
    const sceneElements=args.elements.map(element=>{
     if(!element||typeof element!=='object'||Array.isArray(element)||!types.includes(element.type))throw new Error('Loại lớp cảnh không hợp lệ.');
