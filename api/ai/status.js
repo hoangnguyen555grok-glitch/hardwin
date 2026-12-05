@@ -55,8 +55,8 @@ module.exports = async function handler(req, res) {
     agent_session: {
       request_accounting: 'one request per bounded user prompt',
       token_accounting: 'all provider turns are counted',
-      max_turns: 32,
-      expires_minutes: 30
+      max_turns: 48,
+      expires_minutes: 60
     },
     max_output_tokens: resolveMaxTokens(undefined)
   });
