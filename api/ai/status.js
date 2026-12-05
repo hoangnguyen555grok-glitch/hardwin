@@ -7,7 +7,8 @@ const COMMUNITY_PROVIDERS = Object.freeze({
   openrouter: 'OpenRouter Free',
   groq: 'Groq Free',
   cloudflare: 'Cloudflare Workers AI Free',
-  gemini: 'Gemini Developer API Free'
+  gemini: 'Gemini Developer API Free',
+  doubao: 'Doubao Ark promotional free quota'
 });
 
 function send(res, status, payload) {
@@ -38,7 +39,10 @@ module.exports = async function handler(req, res) {
   }
   if (!user) return send(res, 401, { error: 'Your session is invalid or expired.', code: 'INVALID_SESSION' });
 
-  const allowed = new Set(configuredProviders().filter(name => Object.hasOwn(COMMUNITY_PROVIDERS, name)));
+  const allowed = new Set(configuredProviders().filter(name =>
+    Object.hasOwn(COMMUNITY_PROVIDERS, name) &&
+    (name !== 'doubao' || (process.env.GEED_AI_DOUBAO_FREE_QUOTA_CONFIRMED === 'true' &&
+      process.env.GEED_AI_DOUBAO_BILLING_DISABLED === 'true'))));
   const active = [...new Set(['general', 'creative', 'reasoning', 'coding']
     .flatMap(task => providerOrder(task))
     .filter(name => allowed.has(name)))];

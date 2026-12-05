@@ -20,7 +20,9 @@ const keys = [
   'GEED_AI_CLOUDFLARE_API_KEY','GEED_AI_CLOUDFLARE_MODEL','GEED_AI_CLOUDFLARE_BASE_URL',
   'GEED_AI_CLOUDFLARE_FREE_TIER_CONFIRMED','GEED_AI_CLOUDFLARE_BILLING_DISABLED',
   'GEED_AI_OPENROUTER_API_KEY','GEED_AI_OPENROUTER_MODEL',
-  'GEED_AI_OPENAI_API_KEY','GEED_AI_OPENAI_MODEL','GEED_AI_ALLOW_PAID_PROVIDERS'
+  'GEED_AI_OPENAI_API_KEY','GEED_AI_OPENAI_MODEL','GEED_AI_ALLOW_PAID_PROVIDERS',
+  'GEED_AI_DOUBAO_API_KEY','GEED_AI_DOUBAO_MODEL',
+  'GEED_AI_DOUBAO_FREE_QUOTA_CONFIRMED','GEED_AI_DOUBAO_BILLING_DISABLED'
 ];
 async function withEnv(values, action) {
   const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
@@ -67,7 +69,11 @@ test('AI status reports only active free community providers and never returns c
     GEED_AI_CLOUDFLARE_BILLING_DISABLED: 'true',
     GEED_AI_OPENAI_API_KEY: 'paid-provider-private-test-key',
     GEED_AI_OPENAI_MODEL: 'gpt-paid-test',
-    GEED_AI_ALLOW_PAID_PROVIDERS: 'true'
+    GEED_AI_ALLOW_PAID_PROVIDERS: 'true',
+    GEED_AI_DOUBAO_API_KEY: 'doubao-private-test-key',
+    GEED_AI_DOUBAO_MODEL: 'doubao-test-model',
+    GEED_AI_DOUBAO_FREE_QUOTA_CONFIRMED: 'true',
+    GEED_AI_DOUBAO_BILLING_DISABLED: 'true'
   }, async () => {
     globalThis.fetch = async url => {
       assert.equal(String(url), accountEnv.GEED_SUPABASE_URL + '/auth/v1/user');
@@ -78,9 +84,10 @@ test('AI status reports only active free community providers and never returns c
     assert.equal(res.statusCode, 200);
     assert.deepEqual(res.body.providers, [
       { id: 'openrouter', label: 'OpenRouter Free' },
-      { id: 'cloudflare', label: 'Cloudflare Workers AI Free' }
+      { id: 'cloudflare', label: 'Cloudflare Workers AI Free' },
+      { id: 'doubao', label: 'Doubao Ark promotional free quota' }
     ]);
-    assert.equal(res.body.provider_count, 2);
+    assert.equal(res.body.provider_count, 3);
     assert.equal(res.body.free_only, true);
     assert.equal(res.body.agent_session.max_turns, 32);
     assert.equal(res.body.agent_session.request_accounting, 'one request per bounded user prompt');
