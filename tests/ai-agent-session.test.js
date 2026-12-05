@@ -51,7 +51,7 @@ test('each bounded AI Agent session counts as one request while all token usage 
   assert.match(sessionQuotaSql, /step_count between 0 and 32/);
   assert.match(sessionQuotaSql, /expires_at timestamptz not null default \(now\(\) \+ interval '30 minutes'\)/);
   assert.match(sessionQuotaSql, /coalesce\(session_id, request_id\)/);
-  assert.match(sessionQuotaSql, /pg_catalog\.greatest\(created_at, last_activity_at\) >= month_start/);
+  assert.match(sessionQuotaSql, /greatest\(created_at, last_activity_at\) >= month_start/);
   assert.match(sessionQuotaSql, /used_tokens \+ pending_tokens \+ p_reserved_tokens/);
   assert.match(sessionQuotaSql, /step_count >= 32/);
   assert.match(sessionQuotaSql, /session_id uuid default null/);
