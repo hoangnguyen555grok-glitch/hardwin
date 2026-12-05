@@ -42,7 +42,7 @@ test('long-form films use independent scene timelines and a continuous sequentia
   assert.match(html, /loadAiFilmCheckpoint\(aiAgentUserId\)/);
   assert.match(html, /saveAiFilmCheckpoint\(aiAgentUserId,filmCheckpoint\)/);
   assert.match(html, /for\(let turn=0;turn<32;turn\+\+\)/);
-  assert.match(html, /nhắn “Tiếp tục phim”/);
+  assert.match(html, /Gửi “Tiếp tục phim”/);
   assert.match(html, /compactAgentObservation\(observation\)/);
 });
 
