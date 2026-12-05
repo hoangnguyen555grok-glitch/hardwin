@@ -210,14 +210,20 @@ test('Cloudflare agent requests disable reasoning and require JSON before parsin
   });
   await withEnv(cloudflareEnv, async () => {
     let providerRequest;
+    const sessionId = 'f5b8a842-85bf-4c12-93bd-330bc2b22a8e';
     globalThis.fetch = async (url, options = {}) => {
       const target = String(url);
       if (target.endsWith('/auth/v1/user')) return response(200, { id: 'user-cloudflare-agent' });
-      if (target.endsWith('/rpc/geed_reserve_ai_request')) return response(200, { allowed: true, request_limit: 5, token_limit: 3000 });
+      if (target.endsWith('/rpc/geed_reserve_ai_request')) {
+        const body = JSON.parse(options.body);
+        assert.equal(body.p_session_id, sessionId);
+        return response(200, { allowed: true, requests_used: 1, request_limit: 5, token_limit: 3000 });
+      }
       if (target.endsWith('/rpc/geed_finalize_ai_request')) {
         const body = JSON.parse(options.body);
         assert.equal(body.p_provider, 'cloudflare');
         assert.equal(body.p_model, '@cf/google/gemma-4-26b-a4b-it');
+        assert.equal(body.p_session_id, sessionId);
         return response(200, true);
       }
       if (target.endsWith('/chat/completions')) {
@@ -248,7 +254,7 @@ test('Cloudflare agent requests disable reasoning and require JSON before parsin
     await handler({
       method: 'POST',
       headers: { authorization: 'Bearer valid-supabase-user-token' },
-      body: { mode: 'agent', messages: [{ role: 'user', content: 'Tạo một hình vuông màu xanh ở chính giữa khung hình bằng công cụ vẽ.' }] }
+      body: { mode: 'agent', session_id: sessionId, messages: [{ role: 'user', content: 'Tạo một hình vuông màu xanh ở chính giữa khung hình bằng công cụ vẽ.' }] }
     }, res);
     assert.equal(res.statusCode, 200);
     assert.ok(providerRequest);
@@ -263,6 +269,26 @@ test('Cloudflare agent requests disable reasoning and require JSON before parsin
       }
     });
     assert.equal(res.body.agent.done, false);
+  });
+});
+
+test('agent session IDs must be UUIDs before any quota or provider calls', async () => {
+  await withEnv(baseEnv, async () => {
+    let rpcCalls = 0;
+    globalThis.fetch = async url => {
+      if (String(url).endsWith('/auth/v1/user')) return response(200, { id: 'user-agent-session-invalid' });
+      rpcCalls += 1;
+      throw new Error('quota and provider calls must not run');
+    };
+    const res = responseMock();
+    await handler({
+      method: 'POST',
+      headers: { authorization: 'Bearer valid-supabase-user-token' },
+      body: { mode: 'agent', session_id: 'not-a-uuid', messages: [{ role: 'user', content: 'continue film' }] }
+    }, res);
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.body.code, 'INVALID_SESSION_ID');
+    assert.equal(rpcCalls, 0);
   });
 });
 

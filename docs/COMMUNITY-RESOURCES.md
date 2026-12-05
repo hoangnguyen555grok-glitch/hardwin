@@ -34,6 +34,16 @@ All AI provider credentials remain server-side. A provider is enabled only when 
 
 Pollinations Pay (BYOP) lets an individual user authorize Geed Hardwin to use that user's own Pollinations balance with PKCE OAuth, a model/budget/expiry-limited key and revocation. This could be an optional user-connected generation source later; it must not be silently enabled or presented as unlimited free AI. It also uses a separate Pollinations/GitHub authorization, not the Geed Hardwin Google-only sign-in.
 
+## Verified provider limits — 2026-12-05
+
+- OpenRouter free variants are $0 model pricing but limited to 20 requests/minute and 50 requests/day. The 1,000/day threshold requires buying credits, which Geed does not do. https://openrouter.ai/collections/free-models
+- Cloudflare Workers AI Free includes 10,000 Neurons/day; overage on Workers Paid is billed, so Geed keeps billing disabled for the current lane. https://developers.cloudflare.com/workers-ai/platform/pricing/
+- Groq limits vary by model and organization; verify the exact Free-tier row in the owner's dashboard before enabling its confirmation flags. https://console.groq.com/docs/rate-limits
+- Gemini Free access is model-specific; only models shown as Free in AI Studio may be enabled, and paid-only models/grounding are excluded. https://ai.google.dev/gemini-api/docs/pricing
+- Hugging Face Inference Providers currently lists no included credits for Free users, so it is not considered a free fallback. https://huggingface.co/docs/inference-providers/pricing
+
+As verified in the Vercel production environment on 2026-12-05, the Cloudflare Workers AI lane is configured. OpenRouter, Groq and Gemini credentials are not present in the project environment, so source-code support for those adapters must not be described as live provider capacity. The owner must add server-side keys and make the matching Free-tier/billing-disabled confirmations before those community services can join the pool.
+
 ## Deliberately not selected
 
 - GitHub Models is not a current inference dependency; its service/API was sunset in July 2026.

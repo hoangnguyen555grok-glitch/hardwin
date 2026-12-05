@@ -42,7 +42,8 @@ async function finalizeUsage(config, userId, requestId, data) {
       p_actual_cost_usd: null,
       p_estimated_cost_usd: data.estimatedCost,
       p_cost_status: data.estimatedCost === null ? 'unknown' : 'estimated',
-      p_outcome: data.outcome || 'success'
+      p_outcome: data.outcome || 'success',
+      p_session_id: data.sessionId || null
     }
   });
 }
@@ -74,6 +75,7 @@ module.exports = async function handler(req, res) {
 
   let messages;
   let body;
+  let sessionId = null;
   try {
     body = req.body && typeof req.body === 'object'
       ? req.body
@@ -83,6 +85,12 @@ module.exports = async function handler(req, res) {
       return send(res, 400, { error: 'Unsupported AI mode.', code: 'INVALID_MODE' });
     }
     if (body.mode === 'agent') {
+      if (body.session_id !== undefined && body.session_id !== null) {
+        if (typeof body.session_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.session_id)) {
+          return send(res, 400, { error: 'Invalid AI agent session ID.', code: 'INVALID_SESSION_ID' });
+        }
+        sessionId = body.session_id.toLowerCase();
+      }
       const conversation = normalized.filter(message => message.role !== 'system').slice(-29);
       if (!conversation.some(message => message.role === 'user')) {
         return send(res, 400, { error: 'Agent mode requires a user message.', code: 'INVALID_AGENT_CONVERSATION' });
@@ -113,7 +121,8 @@ module.exports = async function handler(req, res) {
       payload: {
         p_user_id: user.id,
         p_request_id: requestId,
-        p_reserved_tokens: reservedTokens
+        p_reserved_tokens: reservedTokens,
+        p_session_id: agentMode ? sessionId : null
       }
     }));
   } catch {
@@ -123,14 +132,16 @@ module.exports = async function handler(req, res) {
   if (reservation.allowed !== true) {
     const code = reservation.code || 'AI_NOT_ALLOWED';
     const status = ['REQUEST_QUOTA_EXCEEDED', 'TOKEN_QUOTA_EXCEEDED'].includes(code) ? 429
-      : code === 'DUPLICATE_REQUEST' ? 409
+      : ['DUPLICATE_REQUEST', 'SESSION_EXPIRED', 'SESSION_STEP_LIMIT'].includes(code) ? 409
       : 403;
     return send(res, status, {
       error: code === 'AI_DISABLED' || code === 'QUOTA_NOT_CONFIGURED'
         ? 'AI is not enabled for this account yet.'
         : code === 'REQUEST_QUOTA_EXCEEDED' || code === 'TOKEN_QUOTA_EXCEEDED'
           ? 'Your monthly AI allowance has been reached.'
-          : 'Your account is not currently allowed to use AI.',
+          : code === 'SESSION_STEP_LIMIT' || code === 'SESSION_EXPIRED'
+            ? 'This AI work session reached its safe limit. Start a new prompt to continue.'
+            : 'Your account is not currently allowed to use AI.',
       code,
       quota: reservation
     });
@@ -155,7 +166,8 @@ module.exports = async function handler(req, res) {
         // to the account's token quota. The actual provider charge remains unknown.
         outputTokens: outcome === 'uncertain' ? maxTokens : 0,
         estimatedCost: null,
-        outcome
+        outcome,
+        sessionId
       });
       usageRecorded = saved === true;
     } catch { /* keep the reservation until its ten-minute expiry if persistence is unavailable */ }
@@ -182,7 +194,8 @@ module.exports = async function handler(req, res) {
       inputTokens: usage.inputTokens,
       outputTokens: usage.outputTokens,
       estimatedCost,
-      outcome: 'success'
+      outcome: 'success',
+      sessionId
     });
     usageRecorded = saved === true;
   } catch { /* return the completed generation but make the missing ledger write explicit */ }

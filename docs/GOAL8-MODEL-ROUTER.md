@@ -92,6 +92,25 @@ Existing direct provider variables remain available only for an owner-approved p
 - Ambiguous provider timeouts are not retried through another provider, preventing a second possible billable generation.
 - The animation agent uses a narrow editor-tool allow-list. Destructive operations require explicit user confirmation, and each action is checked against the next editor observation before success is reported.
 
+## AI Agent session accounting and token efficiency
+
+A user prompt that drives the bounded editor agent is one monthly AI request, even when the agent needs several model/tool turns. The backend issues a user-scoped session UUID and counts that session once; each model call still reserves and records its real token usage. Each session expires after 30 minutes and is capped at 32 turns. Ordinary chat requests remain one request each. This is quota accounting, not a quota bypass: token limits, provider rate limits, authenticated access and the editor's safety checks remain active.
+
+The browser sends a compact current editor snapshot, the latest verified action observation and a short continuity checkpoint. It no longer resends the full 24-message action history on every model call. This reduces repeated prompt tokens while preserving the task, relevant layer IDs, scene timing, character rig status and available private/community assets. The full conversation remains tab-only; only the explicit bounded film checkpoint is saved locally.
+
+## Current production provider readiness (2026-12-05)
+
+The verified Vercel production environment contains the Cloudflare Workers AI credential, model, account endpoint, Free-tier confirmation and billing-disabled confirmation. No OpenRouter, Groq or Gemini API key/model pair is currently configured in the project environment. Their adapters and Free-only gates are ready, but those providers are not active until the owner adds their own keys and confirms the provider's current Free-tier/billing settings.
+
+Current official public limits relevant to the free pool:
+- OpenRouter free variants are limited to 20 requests/minute and 50 requests/day. The higher 1,000/day threshold requires buying credits; Geed must not purchase credits or route to paid models to reach it. See https://openrouter.ai/collections/free-models.
+- Cloudflare Workers AI Free includes 10,000 Neurons/day. On Workers Paid, use above that allocation is billed; Geed's current Cloudflare provider lane is explicitly configured to fail closed rather than allow paid overage. See https://developers.cloudflare.com/workers-ai/platform/pricing/.
+- Groq rate limits vary by model and organization. Verify the exact Free-tier row in the account dashboard before setting the Free and billing-disabled flags. See https://console.groq.com/docs/rate-limits.
+- Gemini Free access is model-specific. Select only a model shown as Free in the project's current AI Studio limits; do not use paid-only models or separately priced grounding tools. See https://ai.google.dev/gemini-api/docs/pricing.
+- Hugging Face's current Inference Providers pricing page lists no included credits for Free users, so it is deliberately not treated as a free fallback. See https://huggingface.co/docs/inference-providers/pricing.
+
+Never claim that a provider is active from source-code support alone. The runtime status must be derived from server-side provider configuration, without returning secret values.
+
 ## Why we are not adding another gateway stack right now
 
 OpenRouter, Groq, Cloudflare and Gemini already expose hosted inference endpoints that can reuse the existing adapters. The existing adapter can call them directly without adding a persistent Python/Go service. LiteLLM and Bifrost are valuable community projects, but self-hosting either would add another service, deployment, and maintenance burden without solving a current need. The Vercel AI SDK is also a useful open-source option; it can be evaluated later if streaming, structured outputs, or more complex tool orchestration become a concrete requirement. Do not add dependencies just to duplicate the current working path.
