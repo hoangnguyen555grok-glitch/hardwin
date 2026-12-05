@@ -22,7 +22,8 @@ const keys = [
   'GEED_AI_OPENROUTER_API_KEY','GEED_AI_OPENROUTER_MODEL',
   'GEED_AI_OPENAI_API_KEY','GEED_AI_OPENAI_MODEL','GEED_AI_ALLOW_PAID_PROVIDERS',
   'GEED_AI_DOUBAO_API_KEY','GEED_AI_DOUBAO_MODEL',
-  'GEED_AI_DOUBAO_FREE_QUOTA_CONFIRMED','GEED_AI_DOUBAO_BILLING_DISABLED'
+  'GEED_AI_DOUBAO_FREE_QUOTA_CONFIRMED','GEED_AI_DOUBAO_BILLING_DISABLED',
+  'GEED_AI_GEMINI_API_KEY','GEED_AI_GEMINI_MODEL','GEED_AI_GEMINI_FREE_TIER_CONFIRMED','GEED_AI_GEMINI_BILLING_DISABLED'
 ];
 async function withEnv(values, action) {
   const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
@@ -89,10 +90,36 @@ test('AI status reports only active free community providers and never returns c
     ]);
     assert.equal(res.body.provider_count, 3);
     assert.equal(res.body.free_only, true);
-    assert.equal(res.body.agent_session.max_turns, 32);
+    assert.equal(res.body.agent_session.max_turns, 48);
+    assert.equal(res.body.agent_session.expires_minutes, 60);
     assert.equal(res.body.agent_session.request_accounting, 'one request per bounded user prompt');
     assert.equal(JSON.stringify(res.body).includes('private-test-key'), false);
     assert.equal(JSON.stringify(res.body).includes('gpt-paid-test'), false);
     assert.equal(JSON.stringify(res.body).includes('server-only-test-secret'), false);
   });
 });
+
+test('Gemini free lane remains disabled until Free eligibility and billing-disabled flags are both confirmed', async () => {
+  const common = {
+    ...accountEnv,
+    GEED_AI_PROVIDER_ORDER: 'gemini',
+    GEED_AI_GEMINI_API_KEY: 'gemini-private-test-key',
+    GEED_AI_GEMINI_MODEL: 'gemini-3.8-flash',
+    GEED_AI_GEMINI_FREE_TIER_CONFIRMED: 'true'
+  };
+  await withEnv(common, async () => {
+    globalThis.fetch = async () => response(200, { id: 'verified-user' });
+    const res = responseMock();
+    await handler({ method: 'GET', headers: { authorization: 'Bearer verified-session' } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body.providers, []);
+  });
+  await withEnv({ ...common, GEED_AI_GEMINI_BILLING_DISABLED: 'true' }, async () => {
+    globalThis.fetch = async () => response(200, { id: 'verified-user' });
+    const res = responseMock();
+    await handler({ method: 'GET', headers: { authorization: 'Bearer verified-session' } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body.providers, [{ id: 'gemini', label: 'Gemini Developer API Free' }]);
+  });
+});
+
