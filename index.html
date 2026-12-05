@@ -2042,7 +2042,7 @@ function applyProject(data){
  FPS=[12,24,30,60].includes(Number(data.fps))?Number(data.fps):24;DURATION=Math.max(1,Math.min(120,Number(data.duration)||5));MAX=FPS*DURATION;
  scenes=data.scenes.map(sc=>{
   const durationSeconds=Math.max(1,Math.min(120,Number(sc.durationSeconds)||DURATION)),sceneMax=FPS*durationSeconds;
-  return {...sc,durationSeconds,workArea:normalizeWorkArea(sc.workArea,sceneMax),camera:{...defaultCamera(),...(sc.camera||{}),keys:Array.isArray(sc.camera?.keys)?sc.camera.keys:[]},objects:(sc.objects||[]).map(o=>({...o,img:null,parentId:o.parentId||null,pivotX:Number(o.pivotX)||0,pivotY:Number(o.pivotY)||0,inFrame:Number.isFinite(o.inFrame)?Math.max(0,Math.min(sceneMax,o.inFrame)):0,outFrame:Number.isFinite(o.outFrame)?Math.max(0,Math.min(sceneMax,o.outFrame)):sceneMax,keys:Array.isArray(o.keys)?o.keys.map(k=>({...k,state:{...baseState(o),...(k.state||{})},easing:k.easing||o.easing||'linear'})):[]})};
+  return {...sc,durationSeconds,workArea:normalizeWorkArea(sc.workArea,sceneMax),camera:{...defaultCamera(),...(sc.camera||{}),keys:Array.isArray(sc.camera?.keys)?sc.camera.keys:[]},objects:(sc.objects||[]).map(o=>({...o,img:null,parentId:o.parentId||null,pivotX:Number(o.pivotX)||0,pivotY:Number(o.pivotY)||0,inFrame:Number.isFinite(o.inFrame)?Math.max(0,Math.min(sceneMax,o.inFrame)):0,outFrame:Number.isFinite(o.outFrame)?Math.max(0,Math.min(sceneMax,o.outFrame)):sceneMax,keys:Array.isArray(o.keys)?o.keys.map(k=>({...k,state:{...baseState(o),...(k.state||{})},easing:k.easing||o.easing||'linear'})):[]}))};
  });
  for(const sc of scenes)reconcileMaskFlags(sc.objects);
  for(const def of symbolLibrary)reconcileMaskFlags(def.objects||[]);
