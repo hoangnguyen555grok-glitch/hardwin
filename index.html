@@ -1450,14 +1450,15 @@ function activateCharacterIK(){
  try{
   const context=characterCutoutFindContext(true),ids=Object.values(context.rig.bones),found=ids.some(id=>context.all.some(item=>item.id===id&&item.type==='bone'));
   if(!found)throw new Error('Skeleton chưa có xương trong cảnh.');
-  setTool('ik');toast('IK Control sẵn sàng · kéo nút cuối của xương tay hoặc chân để điều khiển.');
- }catch(error){toast(error.message)}
+  setTool('ik');toast('IK Control sẵn sàng · kéo nút cuối của xương tay hoặc chân để điều khiển.');return true;
+ }catch(error){toast(error.message);return false}
 }
 function addCharacterRigKeyframe(){
  try{
   const context=characterCutoutFindContext(true),bones=Object.values(context.rig.bones).map(id=>context.all.find(item=>item.id===id)).filter(Boolean);
-  bones.forEach(bone=>writeBoneState(bone,{}));renderAll();recordHistory();toast('Đã ghi pose của '+bones.length+' xương vào frame '+frame);
- }catch(error){toast(error.message)}
+  if(!bones.length)throw new Error('Không tìm thấy xương của nhân vật.');
+  bones.forEach(bone=>writeBoneState(bone,{}));renderAll();recordHistory();toast('Đã ghi pose của '+bones.length+' xương vào frame '+frame);return true;
+ }catch(error){toast(error.message);return false}
 }
 function applyCharacterMotionPreset(preset){
  let context;
@@ -1571,24 +1572,27 @@ function renderImageEditor(){
  imageEditorUpdateHistoryButtons();
 }
 function openImageEditor(object){
- if(!object||object.type!=='image')return;
+ if(!object||object.type!=='image')return Promise.resolve(false);
  const sourceUrl=object.dataUrl||object.img?.src;
- if(!sourceUrl){toast('This image has no editable pixel source');return}
+ if(!sourceUrl){toast('This image has no editable pixel source');return Promise.resolve(false)}
  pause();
- const sourceImage=new Image();
- sourceImage.onload=()=>{
-  const width=sourceImage.naturalWidth||sourceImage.width,height=sourceImage.naturalHeight||sourceImage.height;
-  if(!width||!height){toast('Could not read image dimensions');return}
-  const workCanvas=document.createElement('canvas');workCanvas.width=width;workCanvas.height=height;
-  const workContext=workCanvas.getContext('2d',{willReadFrequently:true});if(!workContext){toast('Image editing canvas is not available');return}
-  workContext.drawImage(sourceImage,0,0,width,height);
-  imageEditorState={object,sourceImage,workCanvas,width,height,mode:'crop',brushSize:Number($('imageEditorBrush').value)||36,actions:[],redo:[],crop:{x:0,y:0,w:width,h:height},drag:null,activeStroke:null,cursor:null};
-  $('imageEditorTitle').textContent='Edit image · '+object.name;
-  $('imageEditorModal').hidden=false;
-  imageEditorSetMode('crop');
- };
- sourceImage.onerror=()=>toast('Image could not be opened in the editor');
- sourceImage.src=sourceUrl;
+ return new Promise(resolve=>{
+  const sourceImage=new Image();
+  sourceImage.onload=()=>{
+   const width=sourceImage.naturalWidth||sourceImage.width,height=sourceImage.naturalHeight||sourceImage.height;
+   if(!width||!height){toast('Could not read image dimensions');resolve(false);return}
+   const workCanvas=document.createElement('canvas');workCanvas.width=width;workCanvas.height=height;
+   const workContext=workCanvas.getContext('2d',{willReadFrequently:true});if(!workContext){toast('Image editing canvas is not available');resolve(false);return}
+   workContext.drawImage(sourceImage,0,0,width,height);
+   imageEditorState={object,sourceImage,workCanvas,width,height,mode:'crop',brushSize:Number($('imageEditorBrush').value)||36,actions:[],redo:[],crop:{x:0,y:0,w:width,h:height},drag:null,activeStroke:null,cursor:null};
+   $('imageEditorTitle').textContent='Edit image · '+object.name;
+   $('imageEditorModal').hidden=false;
+   imageEditorSetMode('crop');
+   resolve(true);
+  };
+  sourceImage.onerror=()=>{toast('Image could not be opened in the editor');resolve(false)};
+  sourceImage.src=sourceUrl;
+ });
 }
 function closeImageEditor(){
  imageEditorState=null;$('imageEditorModal').hidden=true;
@@ -2432,6 +2436,8 @@ function bridgeStatus(){
   history:{canUndo:historyIndex>0,canRedo:historyIndex>=0&&historyIndex<history.length-1,index:historyIndex,length:history.length},
   layers:all.map((o,index)=>({id:o.id,name:o.name,type:o.type,visible:o.visible!==false,locked:!!o.locked,groupId:o.groupId||null,filmRole:o.filmRole||null,charRoot:!!o.charRoot,flipX:!!currentState(o).flipX,flipY:!!currentState(o).flipY,color:o.color||null,fillColor:o.fillColor||null,keyframes:(o.keys||[]).map(key=>({frame:key.frame,easing:key.easing||'linear'})).slice(0,120),x:Number(currentState(o).x)||0,y:Number(currentState(o).y)||0,maskStack:rawMaskEntries(o),zIndex:index})),
   bones:all.filter(o=>o.type==='bone').map(o=>({id:o.id,name:o.name,parentId:o.parentId||null,length:Number(currentState(o).width??o.width)||1,rotation:Number(currentState(o).rotation)||0,locked:!!o.locked,keyframes:(o.keys||[]).map(key=>key.frame).slice(0,120)})),
+  characterParts:all.filter(o=>o.isCharacter&&o.characterPart).slice(0,36).map(o=>({id:o.id,name:String(o.name||'').slice(0,80),part:o.characterPart,characterId:o.characterId||null,groupId:o.characterGroupId||o.groupId||null,landmarkCount:o.characterImport?.autoCutout?.poseLandmarks?.length||0,rigId:o.characterRigId||null,meshEnabled:o.meshSkinning?.enabled===true,meshVertices:Array.isArray(o.meshSkinning?.vertices)?o.meshSkinning.vertices.length:0})),
+  characterRigs:[...new Set(all.filter(o=>o.characterRigId).map(o=>o.characterRigId))].slice(0,12).map(rigId=>{const parts=all.filter(o=>o.characterRigId===rigId&&o.characterPart),source=parts.find(o=>o.characterRig?.id===rigId),rig=source?.characterRig,boneIds=Object.values(rig?.bones||{}),bones=all.filter(o=>o.characterRigId===rigId&&o.type==='bone');return {id:rigId,characterId:parts[0]?.characterId||null,groupId:parts[0]?.characterGroupId||null,partCount:parts.length,boneCount:bones.length,meshCount:parts.filter(o=>o.meshSkinning?.enabled===true).length,boneIds}}),
   aiModelConnected:false,mcpConnected:false
  };
 }
@@ -3220,10 +3226,60 @@ async function bridgeExportStill(){if(symbolEditId)throw new Error('Thoát Movie
 async function bridgeExportGif(){if(symbolEditId)throw new Error('Thoát MovieClip edit mode trước khi xuất.');const ok=await exportAnimatedGif();if(!ok)throw new Error('Không thể xuất GIF với cấu hình hiện tại.');return {ok:true,message:'Đã xuất GIF.',status:bridgeStatus()}}
 async function bridgeExportPngSequence(){if(symbolEditId)throw new Error('Thoát MovieClip edit mode trước khi xuất.');const ok=await exportPngSequence();if(!ok)throw new Error('Không thể xuất chuỗi PNG với cấu hình hiện tại.');return {ok:true,message:'Đã xuất chuỗi PNG.',status:bridgeStatus()}}
 
+function bridgeCurrentCharacterRig(){
+ const selectedIdsNow=selectedIds.length?selectedIds:(selectedId?[selectedId]:[]);
+ const current=objects().find(item=>selectedIdsNow.includes(item.id));
+ const rigId=current?.characterRigId||current?.characterRig?.id||null;
+ const status=bridgeStatus();
+ return status.characterRigs.find(rig=>rig.id===rigId)||status.characterRigs[0]||null;
+}
+async function bridgeAutoCutoutCharacter(){
+ const source=selected();
+ if(!source||source.type!=='image')throw new Error('Select one source character image layer before running Auto Cutout.');
+ if(source.characterImport?.autoCutout?.poseLandmarks?.length>=29)throw new Error('This image already has Auto Cutout pose data. Reuse its existing character parts.');
+ const opened=await openImageEditor(source);
+ if(!opened||!imageEditorState||imageEditorState.object!==source)throw new Error('The selected image could not be opened in the Image Editor.');
+ await imageEditorAutoCutout();
+ const metadata=source.characterImport?.autoCutout;
+ if(!metadata||!Array.isArray(metadata.poseLandmarks)||metadata.poseLandmarks.length<29)throw new Error('Auto Cutout did not complete. Choose a clear, single full-body human image and try again.');
+ const parts=objects().filter(item=>item.isCharacter&&item.characterId===source.characterId&&item.characterPart);
+ if(parts.length<6)throw new Error('Auto Cutout created incomplete character parts; inspect the stage before continuing.');
+ return {ok:true,created:{characterId:source.characterId,groupId:source.characterGroupId,count:parts.length},status:bridgeStatus()};
+}
+function bridgeAutoSkeleton(){
+ if(!createCharacterAutoSkeleton())throw new Error('Auto Skeleton could not be created from the available pose landmarks.');
+ const rig=bridgeCurrentCharacterRig();
+ if(!rig||rig.boneCount!==11)throw new Error('Auto Skeleton did not produce the expected 11 bones.');
+ return {ok:true,created:{boneCount:rig.boneCount,rigId:rig.id},status:bridgeStatus()};
+}
+function bridgeMeshSkinning(){
+ if(!createCharacterMeshSkinning())throw new Error('Mesh & Skinning could not be created. Confirm Auto Skeleton exists first.');
+ const rig=bridgeCurrentCharacterRig();
+ if(!rig||rig.meshCount!==6)throw new Error('Mesh & Skinning did not produce meshes for all six parts.');
+ return {ok:true,created:{meshCount:rig.meshCount,vertexCount:rig.meshCount*63},status:bridgeStatus()};
+}
+function bridgeActivateCharacterIK(){
+ if(!activateCharacterIK())throw new Error('IK Control could not be activated. Confirm the character rig exists.');
+ return {ok:true,status:bridgeStatus()};
+}
+function bridgeAddCharacterRigKeyframe(){
+ if(!addCharacterRigKeyframe())throw new Error('The current character pose could not be saved.');
+ return {ok:true,status:bridgeStatus()};
+}
+function bridgeApplyCharacterMotionPreset(args={}){
+ const preset=String(args.preset||'').toLowerCase();
+ const offsets={stand:[0,12,24],walk:[0,6,12,18,24],run:[0,4,8,12,16],jump:[0,6,12,18,24,30],wave:[0,8,16,24,32,40]}[preset];
+ if(!offsets)throw new Error('Unsupported character motion preset.');
+ const startFrame=frame+offsets[offsets.length-1]>MAX?0:frame;
+ if(!applyCharacterMotionPreset(preset))throw new Error('Character motion preset was not applied.');
+ return {ok:true,preset,startFrame,keyframes:offsets.map(offset=>startFrame+offset),status:bridgeStatus()};
+}
+
 window["GeedHardwinBridge"] = Object.freeze({
  getStatus:bridgeStatus,listLayers:()=>bridgeStatus().layers,
  createCircle:bridgeCreateCircle,animateCircle:bridgeAnimateCircle,buildScene:bridgeBuildScene,
  createBone:bridgeCreateBone,rotateBone:bridgeRotateBone,solveBoneIK:bridgeSolveBoneIK,
+ autoCutoutCharacter:bridgeAutoCutoutCharacter,autoSkeleton:bridgeAutoSkeleton,meshSkinning:bridgeMeshSkinning,activateCharacterIK:bridgeActivateCharacterIK,addCharacterRigKeyframe:bridgeAddCharacterRigKeyframe,applyCharacterMotionPreset:bridgeApplyCharacterMotionPreset,
  setFilmRole:bridgeSetFilmRole,sortFilmStack:bridgeSortFilmStack,assembleCharacter:bridgeAssembleCharacter,controlCharacter:bridgeControlCharacter,flipSelected:bridgeFlipSelected,alignSelected:bridgeAlignSelected,addPoseKey:bridgeAddPoseKey,holdFrames:bridgeHoldFrames,applyClassicTween:bridgeApplyClassicTween,setLayerLock:bridgeSetLayerLock,setLayerOrder:bridgeSetLayerOrder,fillSelectedColor:bridgeFillSelectedColor,
  addCommunityAsset:bridgeAddCommunityAsset,animateCommunityImage:bridgeAnimateCommunityImage,
  selectLayer:bridgeSelectLayer,selectLayers:bridgeSelectLayers,addImageResource:bridgeAddImageResource,setLayerMask:bridgeSetLayerMask,removeLayerMask:bridgeRemoveLayerMask,renameLayer:bridgeRenameLayer,setLayerVisibility:bridgeSetLayerVisibility,
@@ -3285,6 +3341,8 @@ function agentSnapshot(){
   layerCount:Number(status.layerCount)||0,selectedCount:Number(status.selectedCount)||0,
   selectedLayers:(Array.isArray(status.selectedLayers)?status.selectedLayers:[]).slice(0,24).map(layer=>({id:String(layer.id||'').slice(0,100),name:String(layer.name||'').slice(0,80),type:String(layer.type||'').slice(0,40),groupId:layer.groupId||null,filmRole:layer.filmRole||null,charRoot:!!layer.charRoot,locked:!!layer.locked,flipX:!!layer.flipX,flipY:!!layer.flipY,keyframes:Array.isArray(layer.keyframes)?layer.keyframes.slice(0,120):[],x:Number(layer.x)||0,y:Number(layer.y)||0})),
   characterGroups:(Array.isArray(status.characterGroups)?status.characterGroups:[]).slice(0,24),
+  characterParts:(Array.isArray(status.characterParts)?status.characterParts:[]).slice(0,36),
+  characterRigs:(Array.isArray(status.characterRigs)?status.characterRigs:[]).slice(0,12),
   selected:status.selected?{id:String(status.selected.id||'').slice(0,100),name:String(status.selected.name||'').slice(0,80),type:String(status.selected.type||'').slice(0,40),symbolId:status.selected.symbolId||null}:null,
   activeSymbolId:status.activeSymbolId||null,symbols:(Array.isArray(status.symbols)?status.symbols:[]).slice(0,100),
   selectedCommunityAssetId:selectedObject?.communityAssetId?String(selectedObject.communityAssetId).slice(0,80):null,
@@ -3312,6 +3370,24 @@ function validateBrowserAgentAction(action){
  const color=(source,key)=>{const value=source[key];if(value===undefined)return undefined;if(typeof value!=='string'||!/^#[0-9a-f]{6}$/i.test(value))throw new Error('Mã màu không hợp lệ: '+key);return value};
  const layerId=value=>{if(typeof value!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(value))throw new Error('Mã layer không hợp lệ.');return value};
  switch(action.tool){
+  case 'autoCutoutCharacter':
+   if(agentSnapshot().selected?.type!=='image')throw new Error('Chọn một layer ảnh nhân vật trước khi tách.');
+   return {tool:action.tool,args:{}};
+  case 'autoSkeleton':
+   if(agentSnapshot().characterParts.filter(part=>part.landmarkCount>=29).length<6)throw new Error('Cần hoàn tất Auto Cutout cho một nhân vật trước.');
+   return {tool:action.tool,args:{}};
+  case 'meshSkinning':
+   if(!agentSnapshot().characterRigs.some(rig=>rig.boneCount>=11))throw new Error('Cần tạo Auto Skeleton trước.');
+   return {tool:action.tool,args:{}};
+  case 'activateCharacterIK':case 'addCharacterRigKeyframe':
+   if(!agentSnapshot().characterRigs.some(rig=>rig.boneCount>=11))throw new Error('Cần tạo Auto Skeleton trước.');
+   return {tool:action.tool,args:{}};
+  case 'applyCharacterMotionPreset':{
+   const preset=text('preset',16)?.toLowerCase();
+   if(!['stand','walk','run','jump','wave'].includes(preset))throw new Error('Motion preset không hợp lệ.');
+   if(!agentSnapshot().characterRigs.some(rig=>rig.boneCount>=11))throw new Error('Cần tạo Auto Skeleton trước.');
+   return {tool:action.tool,args:{preset}};
+  }
   case 'setFilmRole':if(!['background','character','prop','none'].includes(args.role))throw new Error('Vai trò phim không hợp lệ.');return {tool:action.tool,args:{role:args.role}};
   case 'sortFilmStack':case 'assembleCharacter':case 'addPoseKey':return {tool:action.tool,args:{}};
   case 'controlCharacter':{
@@ -3514,6 +3590,12 @@ async function runAgentEditorAction(rawAction){
   case 'createBone':result=window.GeedHardwinBridge.createBone(action.args);break;
   case 'rotateBone':result=window.GeedHardwinBridge.rotateBone(action.args);break;
   case 'solveBoneIK':result=window.GeedHardwinBridge.solveBoneIK(action.args);break;
+  case 'autoCutoutCharacter':result=await window.GeedHardwinBridge.autoCutoutCharacter();break;
+  case 'autoSkeleton':result=window.GeedHardwinBridge.autoSkeleton();break;
+  case 'meshSkinning':result=window.GeedHardwinBridge.meshSkinning();break;
+  case 'activateCharacterIK':result=window.GeedHardwinBridge.activateCharacterIK();break;
+  case 'addCharacterRigKeyframe':result=window.GeedHardwinBridge.addCharacterRigKeyframe();break;
+  case 'applyCharacterMotionPreset':result=window.GeedHardwinBridge.applyCharacterMotionPreset(action.args);break;
   case 'addCommunityAsset':result=await window.GeedHardwinBridge.addCommunityAsset(action.args);break;
   case 'animateCommunityImage':result=window.GeedHardwinBridge.animateCommunityImage(action.args);break;
   case 'addPrivateMaterial':result=await window.GeedHardwinBridge.addPrivateMaterial(action.args);break;
@@ -3565,6 +3647,12 @@ async function runAgentEditorAction(rawAction){
  else if(action.tool==='createBone')verified=after.bones.some(bone=>bone.id===result?.created?.id&&bone.parentId===(action.args.parentId||null));
  else if(action.tool==='rotateBone')verified=after.bones.some(bone=>bone.id===action.args.boneId&&Math.abs(bone.rotation-action.args.rotation)<0.01&&bone.keyframes.includes(before.currentFrame));
  else if(action.tool==='solveBoneIK')verified=Array.isArray(result?.solvedBoneIds)&&result.solvedBoneIds.length>0&&after.bones.filter(bone=>result.solvedBoneIds.includes(bone.id)).every(bone=>bone.keyframes.includes(before.currentFrame));
+ else if(action.tool==='autoCutoutCharacter')verified=result?.ok===true&&after.characterParts.filter(part=>part.groupId===result?.created?.groupId).length>=6&&after.characterParts.filter(part=>part.groupId===result?.created?.groupId).every(part=>part.landmarkCount>=29);
+ else if(action.tool==='autoSkeleton')verified=after.characterRigs.some(rig=>rig.boneCount===11&&rig.partCount>=6);
+ else if(action.tool==='meshSkinning')verified=after.characterRigs.some(rig=>rig.boneCount===11&&rig.meshCount===6);
+ else if(action.tool==='activateCharacterIK')verified=result?.ok===true;
+ else if(action.tool==='addCharacterRigKeyframe')verified=result?.ok===true&&after.characterRigs.some(rig=>rig.boneIds.length===11&&rig.boneIds.every(id=>after.bones.some(bone=>bone.id===id&&bone.keyframes.includes(before.currentFrame))));
+ else if(action.tool==='applyCharacterMotionPreset')verified=result?.ok===true&&after.characterRigs.some(rig=>rig.boneIds.length===11&&rig.boneIds.every(id=>after.bones.some(bone=>bone.id===id&&result.keyframes.every(keyframe=>bone.keyframes.includes(keyframe)))));
  else if(action.tool==='addCommunityAsset')verified=after.layerCount>before.layerCount;
  else if(action.tool==='animateCommunityImage')verified=after.selectedCommunityAssetId===action.args.assetId&&after.selectedLayerKeyCount>=2&&after.selected?.type==='image';
  else if(action.tool==='selectLayer')verified=after.selected?.id===action.args.layerId;

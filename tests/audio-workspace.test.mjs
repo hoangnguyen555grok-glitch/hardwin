@@ -317,7 +317,7 @@ test("generated TTS handoff imports a real audio file into the editor timeline p
   assert.match(editor, /takeGeneratedAudio\(transferId\)/);
   assert.match(editor, /transfer\.items\.add\(file\)/);
   assert.match(editor, /input\.dispatchEvent\(new Event\('change',\{bubbles:true\}\)\)/);
-  assert.match(editor, /makeObject\('audio',\{name:file\.name,dataUrl:reader\.result,audioStartFrame:frame,inFrame:frame,outFrame:MAX,volume:\.8\}\)/);
+  assert.match(editor, /makeObject\('audio',\{name:file\.name,dataUrl:reader\.result,audioStartFrame:frame,audioOffsetFrame:0,inFrame:frame,outFrame:MAX,volume:\.8,fadeInFrames:0,fadeOutFrames:0\}\)/);
   assert.match(editor, /function syncAudioPlayback\(force=false\)/);
   assert.match(editor, /audioPlayers\.forEach\(p=>p\.pause\(\)\)/);
 });

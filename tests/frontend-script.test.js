@@ -12,6 +12,8 @@ test('the inline editor script parses as valid JavaScript', () => {
     .map(match => match[1])
     .filter(source => source.trim());
 
-  assert.equal(scripts.length, 1, 'expected one inline editor script');
-  assert.doesNotThrow(() => new vm.Script(scripts[0], { filename: 'index.html:inline-script' }));
+  assert.ok(scripts.length >= 1, 'expected at least one inline editor script');
+  scripts.forEach((source, index) => {
+    assert.doesNotThrow(() => new vm.Script(source, { filename: 'index.html:inline-script-' + index }));
+  });
 });
