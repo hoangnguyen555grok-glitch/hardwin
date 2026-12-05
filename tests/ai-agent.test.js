@@ -309,6 +309,7 @@ test('inline editor scripts, including the AI bridge, parse as valid JavaScript'
 
 
 test('AI agent exposes the local character cutout, rig, skinning and IK pipeline', () => {
+  assert.ok(AGENT_SYSTEM_PROMPT.length < 12000, 'agent system prompt must fit the router message limit');
   for (const tool of ['autoCutoutCharacter', 'autoSkeleton', 'meshSkinning', 'activateCharacterIK', 'addCharacterRigKeyframe']) {
     assert.deepEqual(sanitizeAgentAction({ tool, args: { ignored: 'discarded' } }), { tool, args: {} });
     assert.ok(AGENT_SYSTEM_PROMPT.includes(tool));
