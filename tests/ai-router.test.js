@@ -125,8 +125,8 @@ test('does not expose configured secrets in provider status', () => {
 test('server-side output token cap cannot be raised by the client', () => {
   assert.equal(resolveMaxTokens(4096, { GEED_AI_MAX_OUTPUT_TOKENS: '300' }), 300);
   assert.equal(resolveMaxTokens(128, { GEED_AI_MAX_OUTPUT_TOKENS: '300' }), 128);
-  assert.equal(resolveMaxTokens(4096, {}), 1200);
-  assert.equal(resolveMaxTokens(4096, { GEED_AI_MAX_OUTPUT_TOKENS: 'not-a-number' }), 1200);
+  assert.equal(resolveMaxTokens(4096, {}), 2200);
+  assert.equal(resolveMaxTokens(4096, { GEED_AI_MAX_OUTPUT_TOKENS: 'not-a-number' }), 2200);
 });
 
 test('stops provider fallback after an ambiguous timeout to avoid duplicate billing', async () => {
