@@ -3329,6 +3329,30 @@ let aiAgentConversation=[];
 let aiAgentUserId=null;
 let agentPrivateMaterialCatalog=[];
 
+let aiProviderStatusSerial=0;
+async function refreshAgentProviderStatus(){
+ const ai=$('aiBridgeAiStatus');
+ if(!ai||!aiAgentUserId||!window.GeedHardwinAuth?.getAccessToken)return;
+ const serial=++aiProviderStatusSerial;
+ try{
+  const token=await window.GeedHardwinAuth.getAccessToken();
+  if(!token||serial!==aiProviderStatusSerial)return;
+  const response=await fetch('/api/ai/status',{method:'GET',headers:{authorization:'Bearer '+token},cache:'no-store'});
+  const data=await response.json().catch(()=>({}));
+  if(serial!==aiProviderStatusSerial||!aiAgentUserId)return;
+  if(!response.ok)throw new Error(data.error||'AI status unavailable');
+  const providers=Array.isArray(data.providers)?data.providers:[];
+  ai.textContent=providers.length
+   ?'Nguồn AI cộng đồng: '+providers.map(provider=>provider.label).join(' · ')
+   :'Chưa có nhà cung cấp AI miễn phí khả dụng';
+  ai.classList.toggle('pending',providers.length===0);
+ }catch(error){
+  if(serial===aiProviderStatusSerial){
+   ai.textContent='Chưa xác định được trạng thái nguồn AI';
+   ai.classList.add('pending');
+  }
+ }
+}
 function updateAgentStatus(authenticated){
  const account=$('aiBridgeAccountStatus'),ai=$('aiBridgeAiStatus');
  if(account){
@@ -3336,9 +3360,11 @@ function updateAgentStatus(authenticated){
   account.classList.toggle('pending',!authenticated);
  }
  if(ai){
-  ai.textContent=authenticated?'AI chờ cấu hình quota':'Cần đăng nhập Google';
+  ai.textContent=authenticated?'Đang kiểm tra nguồn AI cộng đồng…':'Cần đăng nhập Google';
   ai.classList.add('pending');
  }
+ if(authenticated)void refreshAgentProviderStatus();
+ else aiProviderStatusSerial++;
 }
 window.addEventListener('geed-auth-change',event=>{
  const nextUserId=event.detail?.user?.id||null;
