@@ -535,8 +535,10 @@ function syncStudioUI(){
  const scaleSelect=$('exportScale');if(scaleSelect)Array.from(scaleSelect.options).forEach(option=>{const scale=Number(option.value)||1;option.textContent=Math.round(W*scale)+' × '+Math.round(H*scale)});
  const finished=$('finishedVideo');if(finished)finished.style.aspectRatio=W+' / '+H;
 }
-function scaleStageObject(object,oldWidth,oldHeight,newWidth,newHeight,scale){
- const moveX=value=>newWidth/2+(Number(value)-oldWidth/2)*scale,moveY=value=>newHeight/2+(Number(value)-oldHeight/2)*scale;
+function scaleStageObject(object,oldWidth,oldHeight,newWidth,newHeight,scale,localCoordinates=false){
+ const local=localCoordinates||!!object.parentId;
+ const moveX=value=>local?Number(value)*scale:newWidth/2+(Number(value)-oldWidth/2)*scale;
+ const moveY=value=>local?Number(value)*scale:newHeight/2+(Number(value)-oldHeight/2)*scale;
  const scalePoint=point=>{if(!point||typeof point!=='object')return;['x','y','inX','inY','outX','outY'].forEach(key=>{if(Number.isFinite(Number(point[key])))point[key]=Number(point[key])*scale})};
  const scaleState=state=>{if(!state||typeof state!=='object')return;if(Number.isFinite(Number(state.x)))state.x=moveX(state.x);if(Number.isFinite(Number(state.y)))state.y=moveY(state.y);['width','height','fontSize','strokeWidth'].forEach(key=>{if(Number.isFinite(Number(state[key])))state[key]=Number(state[key])*scale});if(Array.isArray(state.points))state.points.forEach(scalePoint)};
  scaleState(object);if(Number.isFinite(Number(object.pivotX)))object.pivotX*=scale;if(Number.isFinite(Number(object.pivotY)))object.pivotY*=scale;if(Array.isArray(object.keys))object.keys.forEach(key=>scaleState(key.state));
@@ -546,7 +548,7 @@ function setStagePreset(preset,record=true){
  if(next.width===W&&next.height===H){stagePreset=preset;syncStudioUI();if(record&&appReady)renderAll();return true}
  pause();const oldWidth=W,oldHeight=H,scale=Math.min(next.width/oldWidth,next.height/oldHeight);
  for(const sc of scenes||[]){(sc.objects||[]).forEach(object=>scaleStageObject(object,oldWidth,oldHeight,next.width,next.height,scale));if(sc.camera){sc.camera.x=(Number(sc.camera.x)||0)*scale;sc.camera.y=(Number(sc.camera.y)||0)*scale;if(Array.isArray(sc.camera.keys))sc.camera.keys.forEach(key=>{if(key.state){key.state.x=(Number(key.state.x)||0)*scale;key.state.y=(Number(key.state.y)||0)*scale}})}}
- for(const symbol of symbolLibrary||[]){if(Number.isFinite(Number(symbol.width)))symbol.width*=scale;if(Number.isFinite(Number(symbol.height)))symbol.height*=scale;(symbol.objects||[]).forEach(object=>scaleStageObject(object,oldWidth,oldHeight,next.width,next.height,scale))}
+ for(const symbol of symbolLibrary||[]){if(Number.isFinite(Number(symbol.width)))symbol.width*=scale;if(Number.isFinite(Number(symbol.height)))symbol.height*=scale;(symbol.objects||[]).forEach(object=>scaleStageObject(object,oldWidth,oldHeight,next.width,next.height,scale,true))}
  W=next.width;H=next.height;stagePreset=preset;syncStudioUI();if(record&&appReady){renderAll();toast('Đã đổi sân khấu · '+next.label+' · nội dung được thu/phóng giữ tỷ lệ')}return true;
 }
 function setStudioMode(mode,record=true){if(!['short','film'].includes(mode))return false;studioMode=mode;setStagePreset(mode==='short'?'portrait':'landscape',false);syncStudioUI();if(record&&appReady){renderAll();toast(mode==='short'?'Short Studio · sân khấu 9:16 · ưu tiên nhịp dựng nhanh':'Film Studio · sân khấu 16:9 · ưu tiên nhiều cảnh và phim dài')}return true;}
