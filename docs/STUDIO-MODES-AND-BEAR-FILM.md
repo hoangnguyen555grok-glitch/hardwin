@@ -4,7 +4,7 @@
 
 This change introduces the first adaptive-studio layer without removing the existing 2D animation editor or changing production directly.
 
-- Short Studio and Film Studio are separate workspace modes using the same project, scene, symbol and asset data.
+- Short Studio and Film Studio are separate workspace modes using the same project, scene, symbol and asset data. Entering Short Studio selects the 9:16 preset; entering Film Studio selects 16:9. Users can then choose another supported aspect ratio.
 - Stage presets: YouTube landscape (1280×720, 16:9), Shorts/TikTok portrait (720×1280, 9:16), square (1080×1080, 1:1), and social portrait (1080×1350, 4:5).
 - Stage dimensions and selected studio mode are saved in project JSON. Older projects without canvas metadata continue to load as 1280×720.
 - Changing to another preset scales existing artwork, keyframe geometry, path anchors, pivots and symbol content uniformly around the center. This preserves proportions and avoids stretching characters. Review and recompose the scene after changing aspect ratio; automatic intelligent reframing is not claimed.
@@ -27,6 +27,7 @@ This change introduces the first adaptive-studio layer without removing the exis
 
 - The two studio modes are a first-pass workspace distinction, not yet separate NLE-grade editing applications.
 - Adaptive stage sizing preserves geometry but does not automatically recompose each shot for portrait framing.
+- The automatic cut-out tool relies on MediaPipe's human-like pose landmarks. Some stylized bear illustrations will not be detected; use pre-separated transparent PNG parts or a manual bone rig in that case. The AI must stop rather than claim a failed detection succeeded.
 - The agent can orchestrate existing editor tools, but it does not yet have a robust visual critique loop that analyses rendered frames and autonomously revises them.
 - Video export still uses browser MediaRecorder. For lengthy, high-resolution projects, a resumable server-side render/mux pipeline is a future milestone.
 - Voice generation, music composition, automatic lip-sync and subtitle timing remain intentionally deferred to a later milestone.
