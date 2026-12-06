@@ -18,6 +18,9 @@ test('studio modes persist stage formats and use scene-specific export frame cou
   assert.match(editor, /sceneMax=Math\.round\(FPS\*sceneDurationSeconds\(scenes\[si\]\)\)/);
   assert.match(editor, /frameCount:Math\.round\(FPS\*sceneDurationSeconds\(sc\)\)\+1/);
   assert.match(editor, /function setStagePreset\(preset,record=true\)/);
+  assert.match(editor, /bearManualRig/);
+  assert.match(editor, /localCoordinates\|\|!!object\.parentId/);
+  assert.match(editor, /scaleStageObject\(object,oldWidth,oldHeight,next\.width,next\.height,scale,true\)/);
 });
 
 test('agent prompt defines tab-only context and a safe batch scene builder', () => {
@@ -26,6 +29,8 @@ test('agent prompt defines tab-only context and a safe batch scene builder', () 
   assert.match(AGENT_SYSTEM_PROMPT, /buildScene/i);
   assert.match(AGENT_SYSTEM_PROMPT, /exact active stage width and height/i);
   assert.match(AGENT_SYSTEM_PROMPT, /bear cut-out animation/i);
+  assert.match(AGENT_SYSTEM_PROMPT, /stylized bears may need transparent PNG part layers or a manual rig/i);
+  assert.ok(AGENT_SYSTEM_PROMPT.length < 12000, 'agent system prompt must fit the router message limit');
   assert.match(AGENT_SYSTEM_PROMPT, /FABRIK inverse-kinematics solver/i);
   assert.match(AGENT_SYSTEM_PROMPT, /createBone/i);
   assert.match(AGENT_SYSTEM_PROMPT, /solveBoneIK/i);
