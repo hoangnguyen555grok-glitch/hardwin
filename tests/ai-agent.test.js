@@ -7,10 +7,25 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { AGENT_SYSTEM_PROMPT, sanitizeAgentAction, parseAgentOutput } = require('../lib/ai-agent');
 
-test('agent prompt defines tab-only context and a safe batch scene builder', () => {
+test('studio modes persist stage formats and use scene-specific export frame counts', () => {
+  const editor = readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(editor, /data-studio-mode="short"/);
+  assert.match(editor, /data-studio-mode="film"/);
+  assert.match(editor, /value="portrait">Shorts \/ TikTok 9:16/);
+  assert.match(editor, /value="square">Square 1:1/);
+  assert.match(editor, /value="social">Portrait 4:5/);
+  assert.match(editor, /version:26,canvas:\{width:W,height:H,preset:stagePreset\},studioMode/);
+  assert.match(editor, /sceneMax=Math\.round\(FPS\*sceneDurationSeconds\(scenes\[si\]\)\)/);
+  assert.match(editor, /frameCount:Math\.round\(FPS\*sceneDurationSeconds\(sc\)\)\+1/);
+  assert.match(editor, /function setStagePreset\(preset,record=true\)/);
+});
+
+test(test('agent prompt defines tab-only context and a safe batch scene builder', () => {
   assert.match(AGENT_SYSTEM_PROMPT, /current browser tab session/i);
   assert.match(AGENT_SYSTEM_PROMPT, /never emit a memory field/i);
   assert.match(AGENT_SYSTEM_PROMPT, /buildScene/i);
+  assert.match(AGENT_SYSTEM_PROMPT, /exact active stage width and height/i);
+  assert.match(AGENT_SYSTEM_PROMPT, /bear cut-out animation/i);
   assert.match(AGENT_SYSTEM_PROMPT, /FABRIK inverse-kinematics solver/i);
   assert.match(AGENT_SYSTEM_PROMPT, /createBone/i);
   assert.match(AGENT_SYSTEM_PROMPT, /solveBoneIK/i);
