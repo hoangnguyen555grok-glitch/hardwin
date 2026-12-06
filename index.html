@@ -245,6 +245,13 @@ body{display:flex;flex-direction:column}
 @media(max-width:1250px){.studio-mode-label{display:none}.topbar{gap:9px}.studio-mode-switch button{padding:6px 7px}}
 @media(max-width:760px){.studio-mode-switch button{font-size:10px}.stage-format-control select{max-width:112px}.stagebar{gap:5px;padding:0 7px}.stagebar .smallmuted{font-size:9px}.stagewrap{padding:6px}}
 
+
+.bear-workshop-card{margin:12px;padding:12px;border:1px solid #4b5f7b;border-radius:11px;background:linear-gradient(145deg,#1b2a3c,#19202b);box-shadow:inset 0 1px #ffffff08}
+.bear-workshop-title{font-size:12px;font-weight:800;color:#eaf2ff;letter-spacing:.2px}
+.bear-workshop-card p{margin:7px 0 10px;color:#9eacc0;font-size:10px;line-height:1.5}
+.bear-workshop-card button{width:100%;padding:8px;font-size:11px}
+.app.short-studio .bear-workshop-card{border-color:#45678e}
+
 </style>
 </head>
 <body>
@@ -345,6 +352,7 @@ body{display:flex;flex-direction:column}
         <button class="tool" id="rigKeyframe"><span class="ico">◆</span>Rig Key</button><button class="tool" id="rigExport"><span class="ico">⇧</span>Export Video</button>
         <button class="tool" id="addAudio"><span class="ico">♫</span>Audio</button><button class="tool" id="frameModeBtn" style="grid-column:1/-1">Frame-by-frame: OFF</button><button class="tool" id="duplicateFrameBtn" style="grid-column:1/-1" title="Copy visible artwork to the next frame">Duplicate artwork → next frame</button>
       </div>
+      <div class="bear-workshop-card"><div class="bear-workshop-title">🐻 Bear Character Workshop</div><p>Import → tách bộ phận → rig → chuyển động tái sử dụng. Giữ ảnh gốc làm bản dự phòng.</p><button type="button" class="primary" id="bearWorkshopStart">✦ AI hướng dẫn tạo nhân vật gấu</button></div>
       <input id="imageInput" type="file" accept="image/*" hidden />
       <input id="characterInput" type="file" accept="image/png,.png" hidden />
       <input id="audioInput" type="file" accept="audio/*" hidden />
@@ -541,7 +549,7 @@ function setStagePreset(preset,record=true){
  for(const symbol of symbolLibrary||[]){if(Number.isFinite(Number(symbol.width)))symbol.width*=scale;if(Number.isFinite(Number(symbol.height)))symbol.height*=scale;(symbol.objects||[]).forEach(object=>scaleStageObject(object,oldWidth,oldHeight,next.width,next.height,scale))}
  W=next.width;H=next.height;stagePreset=preset;syncStudioUI();if(record&&appReady){renderAll();toast('Đã đổi sân khấu · '+next.label+' · nội dung được thu/phóng giữ tỷ lệ')}return true;
 }
-function setStudioMode(mode,record=true){if(!['short','film'].includes(mode))return false;studioMode=mode;syncStudioUI();if(record&&appReady){renderAll();toast(mode==='short'?'Short Studio · ưu tiên video dọc và nhịp dựng nhanh':'Film Studio · ưu tiên nhiều cảnh và phim dài')}return true;}
+function setStudioMode(mode,record=true){if(!['short','film'].includes(mode))return false;studioMode=mode;setStagePreset(mode==='short'?'portrait':'landscape',false);syncStudioUI();if(record&&appReady){renderAll();toast(mode==='short'?'Short Studio · sân khấu 9:16 · ưu tiên nhịp dựng nhanh':'Film Studio · sân khấu 16:9 · ưu tiên nhiều cảnh và phim dài')}return true;}
 
 
 window.GeedHardwinCommunityCatalog=[];
@@ -2311,6 +2319,7 @@ $('renameScene').onclick=()=>{const name=$('sceneRename').value.trim();if(!name)
 $('duplicateScene').onclick=()=>{const clone=JSON.parse(JSON.stringify(scene()));clone.name=scene().name+' copy';const idMap=new Map(clone.objects.map(o=>[o.id,uid()]));clone.objects=clone.objects.map(o=>{const copy={...o,id:idMap.get(o.id),img:null,parentId:idMap.get(o.parentId)||o.parentId};const stack=rawMaskEntries(o).map(entry=>({...entry,id:idMap.get(entry.id)||entry.id}));if(stack.length)setObjectMaskStack(copy,stack);return copy});scenes.splice(sceneIndex+1,0,clone);sceneIndex++;selectOne(null);hydrateImages();renderAll();toast('Scene duplicated')};
 $('deleteScene').onclick=()=>{if(scenes.length<=1){toast('A project must keep at least one scene');return}scenes.splice(sceneIndex,1);sceneIndex=Math.max(0,Math.min(sceneIndex,scenes.length-1));selectOne(null);pause();setFrame(0);renderAll();toast('Scene deleted')};
 document.querySelectorAll('[data-studio-mode]').forEach(button=>button.addEventListener('click',()=>setStudioMode(button.dataset.studioMode)));
+$('bearWorkshopStart').addEventListener('click',()=>{$('aiBridgePanel').hidden=false;$('aiBridgeInput').value='Kiểm tra nhân vật gấu đang chọn và hướng dẫn từng bước để tạo nhân vật hoạt hình có thể rig. Nếu công cụ nhận diện dáng người không phù hợp với ảnh gấu, hãy dừng, giữ nguyên ảnh nguồn và dùng các phần ảnh PNG đã tách hoặc rig thủ công; tuyệt đối không báo thành công giả. Sau đó tạo skeleton/mesh/IK phù hợp và kiểm tra chuyển động đứng, đi, vẫy tay.';$('aiScriptInput').value='Nhân vật gấu hoạt hình chính của series. Giữ nguyên màu lông, tỷ lệ đầu-thân, mõm, mắt, quần áo và phụ kiện giữa tất cả cảnh.';$('aiBridgeInput').focus()});
 $('stagePreset').addEventListener('change',event=>setStagePreset(event.target.value));
 $('clearSelection').onclick=()=>{cameraMode=false;selectOne(null);renderAll()};$('cameraModeBtn').onclick=()=>{cameraMode=!cameraMode;if(cameraMode){selectOne(null);setTool('select')}cameraDrag=null;$('cameraModeBtn').textContent=cameraMode?'Camera ✓':'Camera';$('stageHint').textContent=cameraMode?'Camera mode · Drag to pan · Wheel to zoom · Shift+wheel to rotate':'Select and drag objects · Add keyframes to animate';renderAll();toast(cameraMode?'Camera mode · drag to pan, wheel to zoom, Shift+wheel to rotate':'Object selection mode')};$('fitStage').onclick=()=>toast('Stage is fitted to the workspace');
 $('saveProject').onclick=()=>{const data=projectSnapshot();const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});download(blob,'geed-hardwin-project.json');toast('Project saved with images and timeline')};
