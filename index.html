@@ -535,7 +535,7 @@ function scaleStageObject(object,oldWidth,oldHeight,newWidth,newHeight,scale){
 }
 function setStagePreset(preset,record=true){
  const next=STAGE_PRESETS[preset];if(!next){toast('Stage preset không hợp lệ');return false}
- if(next.width===W&&next.height===H){stagePreset=preset;syncStudioUI();return true}
+ if(next.width===W&&next.height===H){stagePreset=preset;syncStudioUI();if(record&&appReady)renderAll();return true}
  pause();const oldWidth=W,oldHeight=H,scale=Math.min(next.width/oldWidth,next.height/oldHeight);
  for(const sc of scenes||[]){(sc.objects||[]).forEach(object=>scaleStageObject(object,oldWidth,oldHeight,next.width,next.height,scale));if(sc.camera){sc.camera.x=(Number(sc.camera.x)||0)*scale;sc.camera.y=(Number(sc.camera.y)||0)*scale;if(Array.isArray(sc.camera.keys))sc.camera.keys.forEach(key=>{if(key.state){key.state.x=(Number(key.state.x)||0)*scale;key.state.y=(Number(key.state.y)||0)*scale}})}}
  for(const symbol of symbolLibrary||[]){if(Number.isFinite(Number(symbol.width)))symbol.width*=scale;if(Number.isFinite(Number(symbol.height)))symbol.height*=scale;(symbol.objects||[]).forEach(object=>scaleStageObject(object,oldWidth,oldHeight,next.width,next.height,scale))}
@@ -2490,7 +2490,7 @@ async function exportPngSequence(){
    entries.push({name:folder+'/frame-'+String(f+1).padStart(6,'0')+'.png',blob:png,size:png.size,crc});
    done++;button.textContent='PNG '+done+'/'+totalFrames;if(done%3===0)await new Promise(resolve=>setTimeout(resolve,0));
   }
-  }}
+  }
   const manifest={format:'geed-hardwin-png-sequence',version:3,width:surface.canvas.width,height:surface.canvas.height,scale,fps:FPS,frameCountPerScene:null,sceneDurations:scenes.map(item=>sceneDurationSeconds(item)),durationSeconds:scenes.reduce((sum,item)=>sum+sceneDurationSeconds(item),0),background:'transparent',scenes:scenes.map((sc,i)=>({folder:'scene-'+String(i+1).padStart(2,'0'),name:sc.name,frameCount:Math.round(FPS*sceneDurationSeconds(sc))+1,durationSeconds:sceneDurationSeconds(sc)}))};
   const manifestBlob=new Blob([JSON.stringify(manifest,null,2)],{type:'application/json'}),manifestBytes=new Uint8Array(await manifestBlob.arrayBuffer());
   entries.push({name:'manifest.json',blob:manifestBlob,size:manifestBlob.size,crc:zipCrc32(manifestBytes)});
