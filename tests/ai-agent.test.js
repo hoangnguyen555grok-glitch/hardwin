@@ -20,7 +20,7 @@ test('studio modes persist stage formats and use scene-specific export frame cou
   assert.match(editor, /function setStagePreset\(preset,record=true\)/);
 });
 
-test(test('agent prompt defines tab-only context and a safe batch scene builder', () => {
+test('agent prompt defines tab-only context and a safe batch scene builder', () => {
   assert.match(AGENT_SYSTEM_PROMPT, /current browser tab session/i);
   assert.match(AGENT_SYSTEM_PROMPT, /never emit a memory field/i);
   assert.match(AGENT_SYSTEM_PROMPT, /buildScene/i);
