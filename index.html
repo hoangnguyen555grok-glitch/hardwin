@@ -2518,7 +2518,7 @@ $('saveFinishedVideoToNotion').onclick=async()=>{
   const completeResponse=await fetch('/api/materials/video-upload?action=complete&uploadId='+encodeURIComponent(session.uploadId),{
    method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token,accept:'application/json'},
    body:JSON.stringify({
-    filename,contentType:mime,size:blob.size,
+    filename,contentType:mime,size:blob.size,numberOfParts:totalParts,
     durationSeconds:Number.isFinite($('finishedVideo').duration)?$('finishedVideo').duration:null,
     resolution:W+' × '+H
    })
