@@ -31,7 +31,7 @@ test('AI clarification turns preserve the original request and explain account a
 });
 
 test('AI tool progress uses plain Vietnamese labels instead of unexplained internal tool names', () => {
-  assert.match(html, /toolLabels\\[observation\\.tool\\]/);
+  assert.ok(html.includes('toolLabels[observation.tool]'));
   assert.match(html, /dựng cảnh mới/);
   assert.match(html, /điều khiển nhân vật/);
   assert.match(html, /giữ bản gốc/);
