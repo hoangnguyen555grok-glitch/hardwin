@@ -1669,8 +1669,13 @@ function openImageEditor(object){
   sourceImage.src=sourceUrl;
  });
 }
+function releaseCharacterPoseLandmarker(){
+ const pending=characterPoseLandmarkerPromise;characterPoseLandmarkerPromise=null;
+ if(pending)pending.then(landmarker=>landmarker?.close?.()).catch(()=>{});
+}
 function closeImageEditor(){
  imageEditorState=null;$('imageEditorModal').hidden=true;
+ releaseCharacterPoseLandmarker();
 }
 function applyImageEditor(){
  const state=imageEditorState;if(!state)return;
