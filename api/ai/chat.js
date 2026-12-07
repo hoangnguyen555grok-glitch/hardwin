@@ -177,7 +177,7 @@ module.exports = async function handler(req, res) {
     } else {
       const systemIndex = messages.findIndex(message => message.role === 'system');
       if (systemIndex >= 0) {
-        messages[systemIndex] = { ...messages[systemIndex], content: messages[systemIndex].content + '\\n\\n' + context };
+        messages[systemIndex] = { ...messages[systemIndex], content: messages[systemIndex].content + '\n\n' + context };
       } else {
         messages = [{ role: 'system', content: context }, ...messages.slice(-29)];
       }
@@ -240,10 +240,10 @@ module.exports = async function handler(req, res) {
   const agent = agentMode ? parseAgentOutput(result.content, agentCanvas) : null;
   const webSources = sourceFootnotes(webSearch);
   if (agentMode && webSources && agent?.data?.message) {
-    agent.data.message += '\\n\\nNguồn tham khảo trên Internet:\\n' + webSources;
+    agent.data.message += '\n\nNguồn tham khảo trên Internet:\n' + webSources;
   }
   const contentWithSources = !agentMode && webSources
-    ? result.content + '\\n\\nNguồn tham khảo trên Internet:\\n' + webSources
+    ? result.content + '\n\nNguồn tham khảo trên Internet:\n' + webSources
     : result.content;
 
   return send(res, 200, {
