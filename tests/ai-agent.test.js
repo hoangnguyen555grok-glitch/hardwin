@@ -69,8 +69,8 @@ test('agent stage coordinates follow portrait, square and landscape canvases', (
     assert.deepEqual(sanitizeAgentAction({ tool: 'createCircle', args: { x: 680, y: 1200, radius: 180 } }, portrait).args,
     { x: 680, y: 1200, radius: 180 });
   assert.throws(() => sanitizeAgentAction({ tool: 'createCircle', args: { x: 681, y: 500, radius: 30 } }, portrait));
-  assert.deepEqual(sanitizeAgentAction({ tool: 'animateCircle', args: { fromX: 80, toX: 680, y: 1200 } }, portrait).args.y, 1200);
-  assert.throws(() => sanitizeAgentAction({ tool: 'animateCircle', args: { fromX: 80, toX: 680, y: 1221 } }, portrait));
+  assert.deepEqual(sanitizeAgentAction({ tool: 'animateCircle', args: { fromX: 80, toX: 650, y: 1200 } }, portrait).args.y, 1200);
+  assert.throws(() => sanitizeAgentAction({ tool: 'animateCircle', args: { fromX: 80, toX: 650, y: 1221 } }, portrait));
   assert.throws(() => sanitizeAgentAction({ tool: 'inspect' }, { width: 0, height: 720 }));
   assert.deepEqual(sanitizeAgentAction({ tool: 'createBone', args: { x: 1270, y: 710, length: 100 } }),
     { tool: 'createBone', args: { x: 1270, y: 710, length: 100 } });
