@@ -259,6 +259,17 @@ body{display:flex;flex-direction:column}
 .bear-workshop-card button{width:100%;padding:8px;font-size:11px}.bear-workshop-card .bear-manual-action{margin-top:6px;background:#212d3d;border-color:#455b78;color:#e1ebf8}.bear-workshop-footnote{margin-bottom:0!important;color:#8da0b7!important}
 .app.short-studio .bear-workshop-card{border-color:#45678e}
 
+
+/* Resizable editing workspace: give the stage room and let users size the timeline/panels. */
+.app{--left-panel-width:205px;--right-panel-width:225px;--timeline-height:270px;--splitter-size:7px;grid-template-columns:minmax(0,var(--left-panel-width)) var(--splitter-size) minmax(360px,1fr) var(--splitter-size) minmax(0,var(--right-panel-width));grid-template-rows:minmax(180px,1fr) var(--splitter-size) minmax(120px,var(--timeline-height));min-width:900px}
+.app.exposure-open,.app.short-studio,.app.film-studio{grid-template-rows:minmax(180px,1fr) var(--splitter-size) minmax(120px,var(--timeline-height))}
+.app.exposure-open{grid-template-rows:minmax(180px,1fr) var(--splitter-size) minmax(220px,var(--timeline-height))}
+.app .left{grid-column:1;grid-row:1/4;min-width:0}.app .center{grid-column:3;grid-row:1;min-width:0}.app .right{grid-column:5;grid-row:1/4;min-width:0}.app .timeline{grid-column:3;grid-row:3;min-height:0}
+.workspace-splitter{position:relative;z-index:8;background:#252d39;touch-action:none;user-select:none;outline:none}.workspace-splitter:hover,.workspace-splitter:focus-visible,.workspace-splitter.dragging{background:#6798e8}.workspace-splitter.vertical{grid-row:1/4;cursor:col-resize}.workspace-splitter.vertical.left-splitter{grid-column:2}.workspace-splitter.vertical.right-splitter{grid-column:4}.workspace-splitter.horizontal{grid-column:3;grid-row:2;cursor:row-resize}.workspace-splitter:after{content:"";position:absolute;inset:0;margin:auto;background:#a9bbd2;border-radius:4px;opacity:.55}.workspace-splitter.vertical:after{width:2px;height:34px}.workspace-splitter.horizontal:after{width:34px;height:2px}
+.panelhead .panel-collapse{font-size:10px;padding:4px 7px;margin-left:auto}.app.left-collapsed{--left-panel-width:0px}.app.right-collapsed{--right-panel-width:0px}.app.left-collapsed .left,.app.right-collapsed .right{visibility:hidden;overflow:hidden;border:0}.app.left-collapsed .left .panelhead,.app.right-collapsed .right .panelhead{display:none}
+.stagewrap{padding:8px;min-height:0}.canvasframe{width:min(100%,800px);max-height:100%;max-width:100%}.timeline{overflow:hidden}.timelinehead{min-width:0;overflow-x:auto;scrollbar-width:thin}
+@media(max-width:1050px){.app{grid-template-columns:minmax(0,var(--left-panel-width)) var(--splitter-size) minmax(360px,1fr) var(--splitter-size) minmax(0,var(--right-panel-width))}}
+
 </style>
 </head>
 <body>
@@ -522,6 +533,24 @@ body{display:flex;flex-direction:column}
 
 <div class="toast" id="toast"></div>
 <script>
+
+function initWorkspaceResizing(){
+ const app=document.querySelector('.app');if(!app||app.dataset.resizableWorkspace==='ready')return;app.dataset.resizableWorkspace='ready';
+ const read=(key,fallback,min,max)=>{try{const n=Number(localStorage.getItem('geed-workspace-'+key));return Number.isFinite(n)&&n>=min&&n<=max?n:fallback}catch(_){return fallback}};
+ const save=(key,value)=>{try{localStorage.setItem('geed-workspace-'+key,String(Math.round(value)))}catch(_){}};
+ let left=read('left',205,150,360),right=read('right',225,170,360),timeline=read('timeline',270,120,520);
+ const apply=()=>{app.style.setProperty('--left-panel-width',app.classList.contains('left-collapsed')?'0px':left+'px');app.style.setProperty('--right-panel-width',app.classList.contains('right-collapsed')?'0px':right+'px');app.style.setProperty('--timeline-height',timeline+'px')};
+ const makeSplitter=(axis,side)=>{const el=document.createElement('div');el.className='workspace-splitter '+axis+(side?' '+side:'');el.tabIndex=0;el.setAttribute('role','separator');el.setAttribute('aria-orientation',axis==='vertical'?'vertical':'horizontal');el.setAttribute('aria-label',axis==='horizontal'?'Resize timeline height':(side==='left-splitter'?'Resize tools panel':'Resize properties panel'));el.title=axis==='horizontal'?'Kéo để thay đổi chiều cao timeline':'Kéo để thay đổi chiều rộng bảng';
+ let start=0,initial=0;const begin=e=>{if(e.button!==undefined&&e.button!==0)return;e.preventDefault();start=axis==='horizontal'?e.clientY:e.clientX;initial=axis==='horizontal'?timeline:(side==='left-splitter'?left:right);el.classList.add('dragging');el.setPointerCapture?.(e.pointerId)};
+ const move=e=>{if(!el.classList.contains('dragging'))return;const delta=axis==='horizontal'?start-e.clientY:(side==='left-splitter'?e.clientX-start:start-e.clientX);if(axis==='horizontal')timeline=Math.max(120,Math.min(520,initial+delta));else if(side==='left-splitter')left=Math.max(150,Math.min(360,initial+delta));else right=Math.max(170,Math.min(360,initial+delta));apply()};
+ const end=()=>{if(!el.classList.contains('dragging'))return;el.classList.remove('dragging');save(axis==='horizontal'?'timeline':side==='left-splitter'?'left':'right',axis==='horizontal'?timeline:side==='left-splitter'?left:right)};
+ el.addEventListener('pointerdown',begin);el.addEventListener('pointermove',move);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+ el.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const step=e.shiftKey?30:10;if(axis==='horizontal')timeline=Math.max(120,Math.min(520,timeline+(e.key==='ArrowUp'?step:e.key==='ArrowDown'?-step:0)));else if(side==='left-splitter')left=Math.max(150,Math.min(360,left+(e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0)));else right=Math.max(170,Math.min(360,right+(e.key==='ArrowLeft'?step:e.key==='ArrowRight'?-step:0)));apply();save(axis==='horizontal'?'timeline':side==='left-splitter'?'left':'right',axis==='horizontal'?timeline:side==='left-splitter'?left:right)});return el};
+ app.append(makeSplitter('vertical','left-splitter'),makeSplitter('horizontal'),makeSplitter('vertical','right-splitter'));
+ const addCollapse=(panel,side,label)=>{const head=panel?.querySelector('.panelhead');if(!head)return;const btn=document.createElement('button');btn.type='button';btn.className='ghost panel-collapse';btn.textContent='Thu gọn';btn.setAttribute('aria-expanded','true');btn.title='Thu gọn/mở lại bảng '+label;btn.addEventListener('click',()=>{const collapsed=app.classList.toggle(side+'-collapsed');btn.textContent=collapsed?'Mở lại':'Thu gọn';btn.setAttribute('aria-expanded',String(!collapsed));apply()});head.append(btn)};
+ addCollapse(app.querySelector('.left'),'left','công cụ');addCollapse(app.querySelector('.right'),'right','thuộc tính');apply();
+}
+
 (() => {
 let W=1280,H=720;let FPS=24,DURATION=5,MAX=FPS*DURATION;
 const canvas=document.getElementById('stage');let ctx=canvas.getContext('2d');
@@ -530,6 +559,7 @@ const STAGE_PRESETS={landscape:{width:1280,height:720,label:'YouTube · 16:9'},p
 let studioMode='film',stagePreset='landscape';
 function inferStagePreset(width,height){const found=Object.entries(STAGE_PRESETS).find(([,p])=>p.width===width&&p.height===height);return found?found[0]:'custom'}
 function stageAspectLabel(){const gcd=(a,b)=>b?gcd(b,a%b):a;const d=gcd(W,H);return (W/d)+':'+(H/d)}
+initWorkspaceResizing();
 function syncStudioUI(){
  const app=document.querySelector('.app');if(app){app.dataset.studio=studioMode;app.classList.toggle('short-studio',studioMode==='short');app.classList.toggle('film-studio',studioMode==='film')}
  document.querySelectorAll('[data-studio-mode]').forEach(button=>{const active=button.dataset.studioMode===studioMode;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))});
