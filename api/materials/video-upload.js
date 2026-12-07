@@ -3,7 +3,7 @@
 const { getBearerToken, verifySupabaseUser, readConfig } = require('../../lib/supabase-ai-gateway');
 const { validateVideoUpload, buildVideoMaterialPage, CHUNK_BYTES, MAX_VIDEO_BYTES } = require('../../lib/notion-video-upload');
 
-const DATA_SOURCE_ID = String(process.env.GEED_NOTION_DATA_SOURCE_ID || '421d38d6-eafa-8116-8ec2-000bff1b1ed1').trim();
+const DEFAULT_DATA_SOURCE_ID = '421d38d6-eafa-8116-8ec2-000bff1b1ed1';
 const NOTION_VERSION = '2026-03-11';
 const DEFAULT_OWNER_EMAIL = 'hoangnguyen555grok@gmail.com';
 
@@ -16,8 +16,9 @@ function send(res, status, payload) {
 }
 function notionConfig(env = process.env) {
   const token = String(env.GEED_NOTION_API_TOKEN || '').trim();
-  if (!token || !/^[a-f0-9-]{32,36}$/i.test(DATA_SOURCE_ID)) return null;
-  return { token, dataSourceId: DATA_SOURCE_ID };
+  const dataSourceId = String(env.GEED_NOTION_DATA_SOURCE_ID || DEFAULT_DATA_SOURCE_ID).trim();
+  if (!token || !/^[a-f0-9-]{32,36}$/i.test(dataSourceId)) return null;
+  return { token, dataSourceId };
 }
 async function notionJson(config, method, path, body) {
   const response = await fetch('https://api.notion.com/v1' + path, {
@@ -166,7 +167,8 @@ module.exports = async function handler(req, res) {
         contentType: file.contentType,
         userId: user.id,
         durationSeconds: body.durationSeconds,
-        resolution: body.resolution
+        resolution: body.resolution,
+        dataSourceId: config.dataSourceId
       });
       const page = await notionJson(config, 'POST', '/pages', pagePayload);
       return send(res, 201, { saved: true, pageUrl: page.url || null, pageId: page.id || null, filename: file.filename });
@@ -179,4 +181,4 @@ module.exports = async function handler(req, res) {
 };
 
 module.exports.config = { api: { bodyParser: false } };
-module.exports._test = { notionConfig, requestAction, isUuid, notionError, NOTION_VERSION, DEFAULT_OWNER_EMAIL };
+module.exports._test = { notionConfig, requestAction, isUuid, notionError, NOTION_VERSION, DEFAULT_OWNER_EMAIL, DEFAULT_DATA_SOURCE_ID };
