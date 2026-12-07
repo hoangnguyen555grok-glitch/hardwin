@@ -63,7 +63,7 @@ function requestAction(req) {
   return {
     action: String(req.query?.action || url.searchParams.get('action') || ''),
     uploadId: String(req.query?.uploadId || url.searchParams.get('uploadId') || ''),
-    partNumber: Number(req.query?.partNumber || url.searchParams.get('partNumber') || 0)
+    partNumber: Number(req.query?.partNumber || url.searchParams.get('partNumber') || 0),\n    multiPart: String(req.query?.multiPart || url.searchParams.get('multiPart') || '') === '1'
   };
 }
 function isUuid(value) {
@@ -99,7 +99,7 @@ module.exports = async function handler(req, res) {
     return send(res, 403, { error: 'Chức năng lưu video vào Notion trung tâm chỉ dành cho chủ dự án.', code: 'NOTION_OWNER_ONLY' });
   }
 
-  const { action, uploadId, partNumber } = requestAction(req);
+  const { action, uploadId, partNumber, multiPart } = requestAction(req);
   try {
     if (action === 'session') {
       const body = await readJson(req);
@@ -125,7 +125,7 @@ module.exports = async function handler(req, res) {
       if (!bytes.length) return send(res, 400, { error: 'Phần tải lên đang trống.' });
       const form = new FormData();
       form.append('file', new Blob([bytes]), 'video-part.bin');
-      form.append('part_number', String(partNumber));
+      if (multiPart) form.append('part_number', String(partNumber));
       const response = await fetch('https://api.notion.com/v1/file_uploads/' + uploadId + '/send', {
         method: 'POST',
         headers: { authorization: 'Bearer ' + config.token, 'notion-version': NOTION_VERSION },
