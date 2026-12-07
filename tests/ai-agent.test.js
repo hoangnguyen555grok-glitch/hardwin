@@ -29,6 +29,8 @@ test('agent prompt defines tab-only context and a safe batch scene builder', () 
   assert.match(AGENT_SYSTEM_PROMPT, /buildScene/i);
   assert.match(AGENT_SYSTEM_PROMPT, /Do not generate, request or promise AI-created images/i);
   assert.match(AGENT_SYSTEM_PROMPT, /existing Resource Library/i);
+  assert.match(AGENT_SYSTEM_PROMPT, /Production workflow: split supplied scripts into reviewable shots\/scenes/i);
+  assert.match(AGENT_SYSTEM_PROMPT, /controlCharacter args: move/i);
   assert.match(AGENT_SYSTEM_PROMPT, /exact width and height in snapshot\.canvas/i);
   assert.match(AGENT_SYSTEM_PROMPT, /exact active stage width and height/i);
   assert.match(AGENT_SYSTEM_PROMPT, /bear cut-out animation/i);
@@ -64,6 +66,11 @@ test('agent stage coordinates follow portrait, square and landscape canvases', (
   assert.throws(() => sanitizeAgentAction({ tool: 'buildScene', args: { durationSeconds: 2, elements: [{ type: 'rect', x: 721, y: 20, width: 100, height: 100 }] } }, portrait));
   assert.deepEqual(sanitizeAgentAction({ tool: 'animateCommunityImage', args: { assetId: 'bear01', durationSeconds: 3, toX: 700, toY: 1200 } }, portrait).args.toY, 1200);
   assert.throws(() => sanitizeAgentAction({ tool: 'animateCommunityImage', args: { assetId: 'bear01', durationSeconds: 3, toX: 100, toY: 1281 } }, portrait));
+    assert.deepEqual(sanitizeAgentAction({ tool: 'createCircle', args: { x: 680, y: 1200, radius: 180 } }, portrait).args,
+    { x: 680, y: 1200, radius: 180 });
+  assert.throws(() => sanitizeAgentAction({ tool: 'createCircle', args: { x: 681, y: 500, radius: 30 } }, portrait));
+  assert.deepEqual(sanitizeAgentAction({ tool: 'animateCircle', args: { fromX: 80, toX: 680, y: 1200 } }, portrait).args.y, 1200);
+  assert.throws(() => sanitizeAgentAction({ tool: 'animateCircle', args: { fromX: 80, toX: 680, y: 1221 } }, portrait));
   assert.throws(() => sanitizeAgentAction({ tool: 'inspect' }, { width: 0, height: 720 }));
   assert.deepEqual(sanitizeAgentAction({ tool: 'createBone', args: { x: 1270, y: 710, length: 100 } }),
     { tool: 'createBone', args: { x: 1270, y: 710, length: 100 } });
