@@ -46,7 +46,7 @@ test('upload route exposes owner-only policy and request parsing helpers', () =>
   assert.equal(NOTION_VERSION, '2026-03-11');
   assert.equal(DEFAULT_OWNER_EMAIL, 'hoangnguyen555grok@gmail.com');
   assert.equal(notionConfig({ GEED_NOTION_API_TOKEN: 'secret' }).dataSourceId, '421d38d6-eafa-8116-8ec2-000bff1b1ed1');
-  assert.equal(notionConfig({}).token, undefined);
+  assert.equal(notionConfig({}), null);
   assert.equal(isUuid('12345678-1234-1234-1234-123456789abc'), true);
   assert.equal(isUuid('not-an-id'), false);
   assert.equal(requestAction({ url: '/api/materials/video-upload?action=part&uploadId=abc&partNumber=2' }).partNumber, 2);
