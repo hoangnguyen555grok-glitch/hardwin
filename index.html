@@ -261,7 +261,7 @@ body{display:flex;flex-direction:column}
 
 
 /* Resizable editing workspace: give the stage room and let users size the timeline/panels. */
-.app{--left-panel-width:205px;--right-panel-width:225px;--timeline-height:270px;--splitter-size:7px;grid-template-columns:minmax(0,var(--left-panel-width)) var(--splitter-size) minmax(360px,1fr) var(--splitter-size) minmax(0,var(--right-panel-width));grid-template-rows:minmax(180px,1fr) var(--splitter-size) minmax(120px,var(--timeline-height));min-width:900px}
+.app{--left-panel-width:205px;--right-panel-width:225px;--timeline-height:176px;--splitter-size:7px;grid-template-columns:minmax(0,var(--left-panel-width)) var(--splitter-size) minmax(360px,1fr) var(--splitter-size) minmax(0,var(--right-panel-width));grid-template-rows:minmax(180px,1fr) var(--splitter-size) minmax(120px,var(--timeline-height));min-width:900px}
 .app.exposure-open,.app.short-studio,.app.film-studio{grid-template-rows:minmax(180px,1fr) var(--splitter-size) minmax(120px,var(--timeline-height))}
 .app.exposure-open{grid-template-rows:minmax(180px,1fr) var(--splitter-size) minmax(220px,var(--timeline-height))}
 .app .left{grid-column:1;grid-row:1/4;min-width:0}.app .center{grid-column:3;grid-row:1;min-width:0}.app .right{grid-column:5;grid-row:1/4;min-width:0}.app .timeline{grid-column:3;grid-row:3;min-height:0}
@@ -271,30 +271,25 @@ body{display:flex;flex-direction:column}
 @media(max-width:1050px){.app{grid-template-columns:minmax(0,var(--left-panel-width)) var(--splitter-size) minmax(360px,1fr) var(--splitter-size) minmax(0,var(--right-panel-width))}}
 
 
-/* Resizable workspace: prioritize the stage and keep editing panels compact. */
-.app{
-  --timeline-height:180px;
-  grid-template-columns:190px minmax(0,1fr) 220px;
-  grid-template-rows:minmax(220px,1fr) var(--timeline-height);
-}
-.app.exposure-open{grid-template-rows:minmax(220px,1fr) var(--timeline-height)}
-.timeline{position:relative;border-top:0}
-.timeline-resize-handle{
-  position:absolute;left:0;right:0;top:-5px;height:10px;z-index:80;
-  cursor:row-resize;touch-action:none;background:transparent;
-}
-.timeline-resize-handle::after{
-  content:"";position:absolute;left:50%;top:4px;transform:translateX(-50%);
-  width:54px;height:3px;border-radius:4px;background:#52647d;opacity:.9;
-  transition:width .15s,background .15s;
-}
-.timeline-resize-handle:hover::after,.timeline-resize-handle.dragging::after{
-  width:92px;background:var(--accent);
-}
-.app.timeline-collapsed{--timeline-height:112px}
-@media(max-width:1050px){
-  .app{grid-template-columns:175px minmax(0,1fr) 195px}
-}
+/* Compact timeline: keep every editing control available while giving the stage priority. */
+.app{--timeline-height:176px}
+.timeline{overflow:hidden}
+.timelinehead{height:38px;min-height:38px;gap:5px;padding:0 8px;overflow-x:auto;scrollbar-width:thin}
+.timelinehead button{font-size:11px;padding:5px 7px;flex:0 0 auto}
+.timelinehead .playbtn{width:28px;height:26px;padding:0}
+.timelinehead .timecode{min-width:66px;font-size:11px}
+.timelinehead .range{min-width:70px}
+.exposure-tools{height:28px;min-height:28px;padding:3px 8px;gap:5px}
+.exposure-tools button{font-size:9px;padding:3px 7px}
+.timelinebody{grid-template-columns:160px minmax(0,1fr)}
+.tracklabel{height:34px;padding:0 8px;font-size:10px}
+.ruler{height:28px}
+.trackrow{height:34px}
+.bottomline{height:22px;min-height:22px;padding:0 9px}
+.exposure-sheet{height:104px;min-height:104px}
+.exposure-grid{grid-auto-rows:22px}
+.exposure-cell{height:22px}
+@media(max-width:1050px){.timelinebody{grid-template-columns:140px minmax(0,1fr)}}
 
 </style>
 </head>
@@ -564,12 +559,12 @@ function initWorkspaceResizing(){
  const app=document.querySelector('.app');if(!app||app.dataset.resizableWorkspace==='ready')return;app.dataset.resizableWorkspace='ready';
  const read=(key,fallback,min,max)=>{try{const n=Number(localStorage.getItem('geed-workspace-'+key));return Number.isFinite(n)&&n>=min&&n<=max?n:fallback}catch(_){return fallback}};
  const save=(key,value)=>{try{localStorage.setItem('geed-workspace-'+key,String(Math.round(value)))}catch(_){}};
- let left=read('left',205,150,360),right=read('right',225,170,360),timeline=read('timeline',270,120,520);
+ let left=read('left',205,150,360),right=read('right',225,170,360),timeline=read('timeline-v2',176,120,520);
  const apply=()=>{app.style.setProperty('--left-panel-width',app.classList.contains('left-collapsed')?'0px':left+'px');app.style.setProperty('--right-panel-width',app.classList.contains('right-collapsed')?'0px':right+'px');app.style.setProperty('--timeline-height',timeline+'px')};
  const makeSplitter=(axis,side)=>{const el=document.createElement('div');el.className='workspace-splitter '+axis+(side?' '+side:'');el.tabIndex=0;el.setAttribute('role','separator');el.setAttribute('aria-orientation',axis==='vertical'?'vertical':'horizontal');el.setAttribute('aria-label',axis==='horizontal'?'Resize timeline height':(side==='left-splitter'?'Resize tools panel':'Resize properties panel'));el.title=axis==='horizontal'?'Kéo để thay đổi chiều cao timeline':'Kéo để thay đổi chiều rộng bảng';
  let start=0,initial=0;const begin=e=>{if(e.button!==undefined&&e.button!==0)return;e.preventDefault();start=axis==='horizontal'?e.clientY:e.clientX;initial=axis==='horizontal'?timeline:(side==='left-splitter'?left:right);el.classList.add('dragging');el.setPointerCapture?.(e.pointerId)};
  const move=e=>{if(!el.classList.contains('dragging'))return;const delta=axis==='horizontal'?start-e.clientY:(side==='left-splitter'?e.clientX-start:start-e.clientX);if(axis==='horizontal')timeline=Math.max(120,Math.min(520,initial+delta));else if(side==='left-splitter')left=Math.max(150,Math.min(360,initial+delta));else right=Math.max(170,Math.min(360,initial+delta));apply()};
- const end=()=>{if(!el.classList.contains('dragging'))return;el.classList.remove('dragging');save(axis==='horizontal'?'timeline':side==='left-splitter'?'left':'right',axis==='horizontal'?timeline:side==='left-splitter'?left:right)};
+ const end=()=>{if(!el.classList.contains('dragging'))return;el.classList.remove('dragging');save(axis==='horizontal'?'timeline-v2':side==='left-splitter'?'left':'right',axis==='horizontal'?timeline:side==='left-splitter'?left:right)};
  el.addEventListener('pointerdown',begin);el.addEventListener('pointermove',move);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
  el.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const step=e.shiftKey?30:10;if(axis==='horizontal')timeline=Math.max(120,Math.min(520,timeline+(e.key==='ArrowUp'?step:e.key==='ArrowDown'?-step:0)));else if(side==='left-splitter')left=Math.max(150,Math.min(360,left+(e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0)));else right=Math.max(170,Math.min(360,right+(e.key==='ArrowLeft'?step:e.key==='ArrowRight'?-step:0)));apply();save(axis==='horizontal'?'timeline':side==='left-splitter'?'left':'right',axis==='horizontal'?timeline:side==='left-splitter'?left:right)});return el};
  app.append(makeSplitter('vertical','left-splitter'),makeSplitter('horizontal'),makeSplitter('vertical','right-splitter'));
@@ -4088,57 +4083,7 @@ window.addEventListener('load',async()=>{
 })();
 </script>
 
-<script>
-/* Drag the horizontal stage/timeline divider up or down. */
-(()=> {
-  const app=document.querySelector('.app');
-  const timeline=document.querySelector('.timeline');
-  if(!app||!timeline||timeline.querySelector('.timeline-resize-handle'))return;
-  const handle=document.createElement('div');
-  handle.className='timeline-resize-handle';
-  handle.setAttribute('role','separator');
-  handle.setAttribute('aria-orientation','horizontal');
-  handle.setAttribute('aria-label','Kéo để thay đổi chiều cao sân khấu và timeline');
-  handle.setAttribute('title','Kéo lên/xuống để mở rộng sân khấu hoặc timeline');
-  timeline.prepend(handle);
-  const min=112;
-  const max=()=>Math.max(170,Math.floor(app.clientHeight*.58));
-  const setHeight=value=>{
-    const h=Math.max(min,Math.min(max(),Math.round(value)));
-    app.style.setProperty('--timeline-height',h+'px');
-    handle.setAttribute('aria-valuenow',String(h));
-  };
-  let startY=0,startHeight=0;
-  handle.addEventListener('pointerdown',e=>{
-    if(e.button!==0)return;
-    startY=e.clientY;
-    startHeight=timeline.getBoundingClientRect().height;
-    handle.classList.add('dragging');
-    handle.setPointerCapture(e.pointerId);
-    e.preventDefault();
-  });
-  handle.addEventListener('pointermove',e=>{
-    if(!handle.hasPointerCapture(e.pointerId))return;
-    setHeight(startHeight-(e.clientY-startY));
-  });
-  const stop=e=>{
-    if(handle.hasPointerCapture(e.pointerId))handle.releasePointerCapture(e.pointerId);
-    handle.classList.remove('dragging');
-  };
-  handle.addEventListener('pointerup',stop);
-  handle.addEventListener('pointercancel',stop);
-  handle.addEventListener('keydown',e=>{
-    if(e.key==='ArrowUp'){setHeight(timeline.getBoundingClientRect().height-16);e.preventDefault()}
-    if(e.key==='ArrowDown'){setHeight(timeline.getBoundingClientRect().height+16);e.preventDefault()}
-    if(e.key==='Home'){setHeight(min);e.preventDefault()}
-    if(e.key==='End'){setHeight(max());e.preventDefault()}
-  });
-  handle.tabIndex=0;
-  handle.setAttribute('aria-valuemin',String(min));
-  handle.setAttribute('aria-valuemax',String(max()));
-  handle.setAttribute('aria-valuenow',String(timeline.getBoundingClientRect().height));
-})();
-</script>
+
 
 </body>
 </html>
