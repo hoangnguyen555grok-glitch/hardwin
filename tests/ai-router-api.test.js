@@ -26,7 +26,7 @@ const envKeys = [
   'GEED_AI_CLOUDFLARE_ACCOUNT_ID',
   'GEED_AI_GEMINI_API_KEY', 'GEED_AI_GEMINI_MODEL',
   'GEED_AI_GEMINI_FREE_TIER_CONFIRMED', 'GEED_AI_GEMINI_BILLING_DISABLED',
-  'GEED_AI_MAX_OUTPUT_TOKENS', 'GEED_AI_TOKEN_PRICES_JSON'
+  'GEED_AI_MAX_OUTPUT_TOKENS', 'GEED_AI_TOKEN_PRICES_JSON', 'TINYFISH_API_KEY'
 ];
 async function withEnv(values, action) {
   const previous = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
@@ -390,5 +390,73 @@ test('chat endpoint rejects unknown modes before calling a provider', async () =
     assert.equal(res.statusCode, 400);
     assert.equal(res.body.code, 'INVALID_MODE');
     assert.equal(providerCalls, 0);
+  });
+});
+
+
+test('AI agent uses TinyFish search and fetch for explicit web research, then cites exact sources', async () => {
+  await withEnv({ ...baseEnv, TINYFISH_API_KEY: 'tinyfish-test-secret' }, async () => {
+    let providerRequest = null;
+    let searchCalls = 0;
+    let fetchCalls = 0;
+    globalThis.fetch = async (url, options = {}) => {
+      const target = String(url);
+      if (target.endsWith('/auth/v1/user')) return response(200, { id: 'user-tinyfish' });
+      if (target.endsWith('/rpc/geed_reserve_ai_request')) {
+        const body = JSON.parse(options.body);
+        assert.ok(body.p_reserved_tokens >= 3700);
+        return response(200, { allowed: true });
+      }
+      if (target.endsWith('/rpc/geed_finalize_ai_request')) return response(200, true);
+      if (target.startsWith('https://api.search.tinyfish.ai?')) {
+        searchCalls += 1;
+        assert.equal(options.headers['X-API-Key'], 'tinyfish-test-secret');
+        assert.match(target, /location=VN/);
+        assert.match(target, /language=vi/);
+        return response(200, { total_results: 1, results: [{
+          position: 1, title: 'Blender Release Notes', site_name: 'blender.org',
+          url: 'https://www.blender.org/download/releases/', snippet: 'Official release information'
+        }] });
+      }
+      if (target === 'https://api.fetch.tinyfish.ai') {
+        fetchCalls += 1;
+        const body = JSON.parse(options.body);
+        assert.deepEqual(body.urls, ['https://www.blender.org/download/releases/']);
+        return response(200, { results: [{
+          url: 'https://www.blender.org/download/releases/',
+          title: 'Blender Release Notes',
+          text: 'The official page lists the latest Blender release.'
+        }], errors: [] });
+      }
+      if (target.endsWith('/chat/completions')) {
+        providerRequest = JSON.parse(options.body);
+        return response(200, {
+          model: 'gpt-test',
+          choices: [{ message: { content: JSON.stringify({
+            message: 'Mình đã tra cứu được thông tin từ trang phát hành chính thức.',
+            action: null,
+            done: true
+          }) } }],
+          usage: { prompt_tokens: 200, completion_tokens: 30 }
+        });
+      }
+      throw new Error('Unexpected URL: ' + target);
+    };
+
+    const res = responseMock();
+    await handler({
+      method: 'POST',
+      headers: { authorization: 'Bearer valid-supabase-user-token' },
+      body: { mode: 'agent', messages: [{ role: 'user', content: 'Tra cứu thông tin mới nhất trên Internet về phiên bản Blender.' }] }
+    }, res);
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(searchCalls, 1);
+    assert.equal(fetchCalls, 1);
+    assert.ok(providerRequest);
+    assert.ok(providerRequest.messages.some(message => message.content.includes('The official page lists the latest Blender release.')));
+    assert.equal(res.body.web_search.used, true);
+    assert.match(res.body.agent.message, /https:\/\/www\.blender\.org\/download\/releases\//);
+    assert.equal(JSON.stringify(res.body).includes('tinyfish-test-secret'), false);
   });
 });
