@@ -63,7 +63,10 @@ function requestAction(req) {
   return {
     action: String(req.query?.action || url.searchParams.get('action') || ''),
     uploadId: String(req.query?.uploadId || url.searchParams.get('uploadId') || ''),
-    partNumber: Number(req.query?.partNumber || url.searchParams.get('partNumber') || 0),\n    multiPart: String(req.query?.multiPart || url.searchParams.get('multiPart') || '') === '1',\n    filename: String(req.query?.filename || url.searchParams.get('filename') || ''),\n    contentType: String(req.query?.contentType || url.searchParams.get('contentType') || '')
+    partNumber: Number(req.query?.partNumber || url.searchParams.get('partNumber') || 0),
+    multiPart: String(req.query?.multiPart || url.searchParams.get('multiPart') || '') === '1',
+    filename: String(req.query?.filename || url.searchParams.get('filename') || ''),
+    contentType: String(req.query?.contentType || url.searchParams.get('contentType') || '')
   };
 }
 function isUuid(value) {
@@ -118,7 +121,9 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === 'part') {
-      if (!isUuid(uploadId) || !Number.isInteger(partNumber) || partNumber < 1 || partNumber > 1000 ||\n          !/^[a-zA-Z0-9][a-zA-Z0-9._-]{1,250}$/.test(filename) ||\n          !['video/mp4', 'video/webm'].includes(contentType)) {
+      if (!isUuid(uploadId) || !Number.isInteger(partNumber) || partNumber < 1 || partNumber > 1000 ||
+          !/^[a-zA-Z0-9][a-zA-Z0-9._-]{1,250}$/.test(filename) ||
+          !['video/mp4', 'video/webm'].includes(contentType)) {
         return send(res, 400, { error: 'Thông tin phần tải lên không hợp lệ.' });
       }
       const bytes = await readBody(req, CHUNK_BYTES);
@@ -146,7 +151,11 @@ module.exports = async function handler(req, res) {
       if (!isUuid(uploadId)) return send(res, 400, { error: 'Mã phiên Notion không hợp lệ.' });
       const body = await readJson(req);
       const file = validateVideoUpload(body);
-      const numberOfParts = Number(body.numberOfParts || 1);\n      if (!Number.isInteger(numberOfParts) || numberOfParts < 1 || numberOfParts > 1000) return send(res, 400, { error: 'Số phần video không hợp lệ.' });\n      const completed = numberOfParts > 1\n        ? await notionJson(config, 'POST', '/file_uploads/' + uploadId + '/complete')\n        : await notionJson(config, 'GET', '/file_uploads/' + uploadId);
+      const numberOfParts = Number(body.numberOfParts || 1);
+      if (!Number.isInteger(numberOfParts) || numberOfParts < 1 || numberOfParts > 1000) return send(res, 400, { error: 'Số phần video không hợp lệ.' });
+      const completed = numberOfParts > 1
+        ? await notionJson(config, 'POST', '/file_uploads/' + uploadId + '/complete')
+        : await notionJson(config, 'GET', '/file_uploads/' + uploadId);
       if (completed.status && completed.status !== 'uploaded') {
         return send(res, 502, { error: 'Notion chưa xác nhận nhận đủ video.', code: 'NOTION_UPLOAD_INCOMPLETE' });
       }
