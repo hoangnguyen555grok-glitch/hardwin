@@ -2506,7 +2506,7 @@ $('saveFinishedVideoToNotion').onclick=async()=>{
   for(let index=0;index<totalParts;index++){
    const start=index*chunkBytes,end=Math.min(blob.size,start+chunkBytes),part=blob.slice(start,end);
    status.textContent='Đang tải video lên Notion: phần '+(index+1)+'/'+totalParts+'…';
-   const partUrl='/api/materials/video-upload?action=part&uploadId='+encodeURIComponent(session.uploadId)+'&partNumber='+(index+1)+'&multiPart='+(totalParts>1?'1':'0');
+   const partUrl='/api/materials/video-upload?action=part&uploadId='+encodeURIComponent(session.uploadId)+'&partNumber='+(index+1)+'&multiPart='+(totalParts>1?'1':'0')+'&filename='+encodeURIComponent(filename)+'&contentType='+encodeURIComponent(mime);
    const partResponse=await fetch(partUrl,{
     method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/octet-stream'},
     body:part
