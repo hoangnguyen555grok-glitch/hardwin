@@ -15,7 +15,7 @@ This change introduces the first adaptive-studio layer without removing the exis
 1. **Create a reusable character bible.** Decide bear silhouette, fur palette, muzzle/eyes, clothing, accessories, body proportions, face variants and personality. Keep the same design across all shots.
 2. **Prepare the source artwork.** Use a clean full-body front/three-quarter character image with a transparent background where possible. Keep an untouched source in the Resource Library.
 3. **Cut out and inspect.** Use the local cut-out tool when the source is suitable. Check head, torso, arms, legs and overlap; stop rather than accepting a broken segmentation.
-4. **Rig and skin.** Create/inspect the skeleton, mesh-skin and IK chain. Verify shoulder, elbow, hip, knee and neck movement. Reuse the existing rig instead of generating a second rig.
+4. **Rig and skin.** Create/inspect the skeleton, mesh-skin and IK chain. The generated spine is the parent of both upper arms and thighs; forearms and shins attach to their upper segments so torso movement carries the limbs. Verify shoulder, elbow, hip, knee and neck movement. Reuse the existing rig instead of generating a second rig.
 5. **Build reusable actions.** Create idle, blink, walk, run, wave, jump, turn and reaction poses. Package repeatable sequences as MovieClip symbols and save variants for facial expressions.
 6. **Create the scene kit.** Make reusable backgrounds, props, foreground layers and camera moves. Assign background/character/prop roles and sort the stack.
 7. **Direct the episode.** Write a premise, beginning, escalation, climax and payoff; split it into shots and scenes with duration, camera framing, character action and reusable assets.
@@ -27,11 +27,12 @@ This change introduces the first adaptive-studio layer without removing the exis
 
 - The two studio modes are a first-pass workspace distinction, not yet separate NLE-grade editing applications.
 - Adaptive stage sizing preserves geometry but does not automatically recompose each shot for portrait framing.
-- The automatic cut-out tool relies on MediaPipe's human-like pose landmarks. Some stylized bear illustrations will not be detected; use pre-separated transparent PNG parts or a manual bone rig in that case. The AI must stop rather than claim a failed detection succeeded.
+- The automatic cut-out tool relies on MediaPipe's human-like pose landmarks and segmentation mask. Some stylized bear illustrations will not be detected; use pre-separated transparent PNG parts or a manual bone rig in that case. The AI must stop rather than claim a failed detection succeeded. A single flat image can receive pan/zoom/rotation, but that is not independent limb animation; articulated movement requires separated parts or a valid cut-out, a connected rig and pose keys.
 - The agent can orchestrate existing editor tools, but it does not yet have a robust visual critique loop that analyses rendered frames and autonomously revises them.
 - Video export still uses browser MediaRecorder. For lengthy, high-resolution projects, a resumable server-side render/mux pipeline is a future milestone.
 - Voice generation, music composition, automatic lip-sync and subtitle timing remain intentionally deferred to a later milestone.
 - New API provider credentials must be stored in encrypted server environment variables. Never commit keys, paste them into chat, expose them in browser code, or print them in logs.
+- Community images and audio are inserted by external URL when the provider allows it; they are not uploaded into the Geed repository or written to the user's computer. The browser still decodes images for display and the project may retain references/metadata. Large cut-out PNG parts and saved project exports can increase browser memory or project-file size, so keep source artwork, create only the needed rig parts and clean unused project assets.
 
 ## Acceptance checks for this milestone
 
