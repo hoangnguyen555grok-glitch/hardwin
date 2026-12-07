@@ -10,7 +10,8 @@ test('Notion video upload enforces supported media, safe names, and size bounds'
     filename: 'episode.mp4', contentType: 'video/mp4', size: 512, numberOfParts: 1
   });
   assert.throws(() => validateVideoUpload({ filename: 'clip.mov', contentType: 'video/quicktime', size: 1024 }), /MP4 hoặc WebM/);
-  assert.throws(() => validateVideoUpload({ filename: '../clip.mp4', contentType: 'video/mp4', size: 1024 }), /Tên tệp/);\n  assert.throws(() => validateVideoUpload({ filename: '..\\clip.mp4', contentType: 'video/mp4', size: 1024 }), /Tên tệp/);
+  assert.throws(() => validateVideoUpload({ filename: '../clip.mp4', contentType: 'video/mp4', size: 1024 }), /Tên tệp/);
+  assert.throws(() => validateVideoUpload({ filename: '..\\clip.mp4', contentType: 'video/mp4', size: 1024 }), /Tên tệp/);
   assert.throws(() => validateVideoUpload({ filename: 'clip.mp4', contentType: 'video/mp4', size: 511 }), /512 byte/);
   assert.throws(() => validateVideoUpload({ filename: 'clip.mp4', contentType: 'video/mp4', size: MAX_VIDEO_BYTES + 1 }), /200 MB/);
 });
