@@ -375,3 +375,11 @@ test('auto-generated character rig parents both arms and legs to the torso spine
   assert.match(html, /Left Thigh',points\[23\],points\[25\],bones\.spine/);
   assert.match(html, /Right Thigh',points\[24\],points\[26\],bones\.spine/);
 });
+
+
+test('on-demand pose model is released when the image editor closes to free browser memory', () => {
+  const html = readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(html, /function loadCharacterPoseLandmarker\(/);
+  assert.match(html, /function releaseCharacterPoseLandmarker\(\)[\s\S]*?landmarker\?\.close\?\.\(\)/);
+  assert.match(html, /function closeImageEditor\(\)[\s\S]*?releaseCharacterPoseLandmarker\(\)/);
+});
