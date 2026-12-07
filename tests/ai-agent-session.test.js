@@ -38,7 +38,7 @@ test('long-form films use independent scene timelines and a continuous sequentia
   assert.match(html, /sceneDurations:scenes\.slice/);
   assert.match(html, /sceneMax=FPS\*sceneDuration/);
   assert.match(html, /function activateSceneTimeline\(\)/);
-  assert.match(html, /version:25/);
+  assert.match(html, /version:26/);
   assert.match(html, /ai-film-checkpoint:/);
   assert.match(html, /loadAiFilmCheckpoint\(aiAgentUserId\)/);
   assert.match(html, /saveAiFilmCheckpoint\(aiAgentUserId,filmCheckpoint\)/);

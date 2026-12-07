@@ -7,10 +7,30 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { AGENT_SYSTEM_PROMPT, sanitizeAgentAction, parseAgentOutput } = require('../lib/ai-agent');
 
+test('studio modes persist stage formats and use scene-specific export frame counts', () => {
+  const editor = readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(editor, /data-studio-mode="short"/);
+  assert.match(editor, /data-studio-mode="film"/);
+  assert.match(editor, /value="portrait">Shorts \/ TikTok 9:16/);
+  assert.match(editor, /value="square">Square 1:1/);
+  assert.match(editor, /value="social">Portrait 4:5/);
+  assert.match(editor, /version:26,canvas:\{width:W,height:H,preset:stagePreset\},studioMode/);
+  assert.match(editor, /sceneMax=Math\.round\(FPS\*sceneDurationSeconds\(scenes\[si\]\)\)/);
+  assert.match(editor, /frameCount:Math\.round\(FPS\*sceneDurationSeconds\(sc\)\)\+1/);
+  assert.match(editor, /function setStagePreset\(preset,record=true\)/);
+  assert.match(editor, /bearManualRig/);
+  assert.match(editor, /localCoordinates\|\|!!object\.parentId/);
+  assert.match(editor, /scaleStageObject\(object,oldWidth,oldHeight,next\.width,next\.height,scale,true\)/);
+});
+
 test('agent prompt defines tab-only context and a safe batch scene builder', () => {
   assert.match(AGENT_SYSTEM_PROMPT, /current browser tab session/i);
   assert.match(AGENT_SYSTEM_PROMPT, /never emit a memory field/i);
   assert.match(AGENT_SYSTEM_PROMPT, /buildScene/i);
+  assert.match(AGENT_SYSTEM_PROMPT, /exact active stage width and height/i);
+  assert.match(AGENT_SYSTEM_PROMPT, /bear cut-out animation/i);
+  assert.match(AGENT_SYSTEM_PROMPT, /stylized bears may need transparent PNG part layers or a manual rig/i);
+  assert.ok(AGENT_SYSTEM_PROMPT.length < 12000, 'agent system prompt must fit the router message limit');
   assert.match(AGENT_SYSTEM_PROMPT, /FABRIK inverse-kinematics solver/i);
   assert.match(AGENT_SYSTEM_PROMPT, /createBone/i);
   assert.match(AGENT_SYSTEM_PROMPT, /solveBoneIK/i);
@@ -335,8 +355,8 @@ test('AI agent exposes the local character cutout, rig, skinning and IK pipeline
   }
 });
 
-test('AI agent accepts only the five supported character motion presets', () => {
-  for (const preset of ['stand', 'walk', 'run', 'jump', 'wave']) {
+test('AI agent accepts only the seven supported character motion presets', () => {
+  for (const preset of ['stand', 'walk', 'run', 'jump', 'wave', 'dance', 'crouch']) {
     assert.deepEqual(
       sanitizeAgentAction({ tool: 'applyCharacterMotionPreset', args: { preset, ignored: true } }),
       { tool: 'applyCharacterMotionPreset', args: { preset } }
@@ -344,4 +364,22 @@ test('AI agent accepts only the five supported character motion presets', () => 
   }
   assert.throws(() => sanitizeAgentAction({ tool: 'applyCharacterMotionPreset', args: { preset: 'teleport' } }));
   assert.throws(() => sanitizeAgentAction({ tool: 'applyCharacterMotionPreset', args: {} }));
+});
+
+
+test('auto-generated character rig parents both arms and legs to the torso spine', () => {
+  const html = readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(html, /const localStart=parent\?matrixPoint\(invertMatrix\(parentMatrix\),start\.x,start\.y\):start/);
+  assert.match(html, /Left Upper Arm',points\[11\],points\[13\],bones\.spine/);
+  assert.match(html, /Right Upper Arm',points\[12\],points\[14\],bones\.spine/);
+  assert.match(html, /Left Thigh',points\[23\],points\[25\],bones\.spine/);
+  assert.match(html, /Right Thigh',points\[24\],points\[26\],bones\.spine/);
+});
+
+
+test('on-demand pose model is released when the image editor closes to free browser memory', () => {
+  const html = readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(html, /function loadCharacterPoseLandmarker\(/);
+  assert.match(html, /function releaseCharacterPoseLandmarker\(\)[\s\S]*?landmarker\?\.close\?\.\(\)/);
+  assert.match(html, /function closeImageEditor\(\)[\s\S]*?releaseCharacterPoseLandmarker\(\)/);
 });
