@@ -73,6 +73,8 @@ jobs:
         run: |
           node --check api/ai/chat.js
           node --check api/materials/index.js
+          node --check api/materials/video-upload.js
+          node --check lib/notion-video-upload.js
           node --check api/community-assets/index.js
           node --check lib/notion-materials.js
           node --input-type=module --check < lib/material-library.js
