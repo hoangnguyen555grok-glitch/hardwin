@@ -49,5 +49,6 @@ test('upload route exposes owner-only policy and request parsing helpers', () =>
   assert.equal(notionConfig({}), null);
   assert.equal(isUuid('12345678-1234-1234-1234-123456789abc'), true);
   assert.equal(isUuid('not-an-id'), false);
-  assert.equal(requestAction({ url: '/api/materials/video-upload?action=part&uploadId=abc&partNumber=2&multiPart=1&filename=clip.mp4&contentType=video%2Fmp4' }).partNumber, 2);\n  assert.equal(requestAction({ url: '/api/materials/video-upload?action=part&uploadId=abc&partNumber=2&multiPart=1&filename=clip.mp4&contentType=video%2Fmp4' }).multiPart, true);
+  assert.equal(requestAction({ url: '/api/materials/video-upload?action=part&uploadId=abc&partNumber=2&multiPart=1&filename=clip.mp4&contentType=video%2Fmp4' }).partNumber, 2);
+  assert.equal(requestAction({ url: '/api/materials/video-upload?action=part&uploadId=abc&partNumber=2&multiPart=1&filename=clip.mp4&contentType=video%2Fmp4' }).multiPart, true);
 });
