@@ -76,6 +76,7 @@ module.exports = async function handler(req, res) {
   let messages;
   let body;
   let sessionId = null;
+  let agentCanvas = { width: 1280, height: 720 };
   try {
     body = req.body && typeof req.body === 'object'
       ? req.body
@@ -85,6 +86,15 @@ module.exports = async function handler(req, res) {
       return send(res, 400, { error: 'Unsupported AI mode.', code: 'INVALID_MODE' });
     }
     if (body.mode === 'agent') {
+      if (body.canvas !== undefined) {
+        const canvas = body.canvas;
+        if (!canvas || typeof canvas !== 'object' || Array.isArray(canvas) ||
+            !Number.isInteger(canvas.width) || canvas.width < 160 || canvas.width > 4096 ||
+            !Number.isInteger(canvas.height) || canvas.height < 160 || canvas.height > 4096) {
+          return send(res, 400, { error: 'Invalid editor stage dimensions.', code: 'INVALID_AGENT_STAGE' });
+        }
+        agentCanvas = { width: canvas.width, height: canvas.height };
+      }
       if (body.session_id !== undefined && body.session_id !== null) {
         if (typeof body.session_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.session_id)) {
           return send(res, 400, { error: 'Invalid AI agent session ID.', code: 'INVALID_SESSION_ID' });
@@ -200,7 +210,7 @@ module.exports = async function handler(req, res) {
     usageRecorded = saved === true;
   } catch { /* return the completed generation but make the missing ledger write explicit */ }
 
-  const agent = agentMode ? parseAgentOutput(result.content) : null;
+  const agent = agentMode ? parseAgentOutput(result.content, agentCanvas) : null;
 
   return send(res, 200, {
     ...result,
