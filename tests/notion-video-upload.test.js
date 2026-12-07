@@ -35,6 +35,10 @@ test('Notion video row attaches the uploaded file and retains searchable metadat
     file_upload: { id: '12345678-1234-1234-1234-123456789abc' },
     name: 'episode-final.mp4'
   });
+  assert.deepEqual(page.properties['Định dạng'].rich_text[0].text.content, 'MP4');
+  assert.equal(page.properties['Độ phân giải'].rich_text[0].text.content, '1280 × 720');
+  assert.equal(page.properties['Ghi chú'].rich_text[0].text.content, 'Video thành phẩm được lưu theo yêu cầu từ Geed Hardwin.');
+  assert.equal(page.properties['Người tạo'].rich_text[0].text.content, '12345678-1234-1234-1234-123456789abc');
   assert.equal(page.properties['Loại'].select.name, 'Video');
   assert.equal(page.properties['Lưu trữ'].select.name, 'Notion');
   assert.equal(page.properties['Dung lượng MB'].number, 12);
