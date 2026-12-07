@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const aiChat = fs.readFileSync(path.join(__dirname, '..', 'api/ai/chat.js'), 'utf8');
 const sessionQuotaSql = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261205020000_agent_session_quota.sql'), 'utf8');
 const extendedSessionQuotaSql = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261205030000_extend_agent_session_limits.sql'), 'utf8');
 
@@ -21,6 +22,9 @@ test('AI conversation context is tab-only and is not persisted by the chat panel
 
 test('AI sends a fresh editor snapshot for every new prompt and a state observation after actions', () => {
   assert.match(html, /const currentState=agentPromptSnapshot\(\)/);
+  assert.match(html, /canvas:currentState\.canvas/);
+  assert.match(aiChat, /INVALID_AGENT_STAGE/);
+  assert.match(aiChat, /parseAgentOutput\(result\.content, agentCanvas\)/);
   assert.match(html, /VERIFIED EDITOR OBSERVATION/);
   assert.match(html, /function compactAgentObservation\(observation\)/);
 });
