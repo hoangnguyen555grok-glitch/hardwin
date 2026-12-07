@@ -492,6 +492,8 @@ body{display:flex;flex-direction:column}
    <button data-motion-preset="run" type="button">🏃 Run</button>
    <button data-motion-preset="jump" type="button">⬆ Jump</button>
    <button data-motion-preset="wave" type="button">👋 Wave hand</button>
+   <button data-motion-preset="dance" type="button">💃 Dance</button>
+   <button data-motion-preset="crouch" type="button">🧎 Crouch</button>
   </div>
   <div class="video-preview-meta" style="padding:0 14px 14px"><span>Creates editable bone keyframes from the current playhead.</span></div>
  </div>
@@ -1540,7 +1542,9 @@ function applyCharacterMotionPreset(preset){
   walk:{frames:[0,6,12,18,24],values:{leftThigh:[22,0,-22,0,22],rightThigh:[-22,0,22,0,-22],leftShin:[-3,10,0,10,-3],rightShin:[0,10,-3,10,0],leftUpperArm:[-18,0,18,0,-18],rightUpperArm:[18,0,-18,0,18],leftForearm:[5,8,5,8,5],rightForearm:[5,8,5,8,5],spine:[0,2,0,-2,0]}},
   run:{frames:[0,4,8,12,16],values:{leftThigh:[38,-8,-38,8,38],rightThigh:[-38,8,38,-8,-38],leftShin:[-5,28,4,28,-5],rightShin:[4,28,-5,28,4],leftUpperArm:[-32,22,32,-22,-32],rightUpperArm:[32,-22,-32,22,32],leftForearm:[35,50,35,50,35],rightForearm:[35,50,35,50,35],spine:[-5,-2,5,2,-5]}},
   jump:{frames:[0,6,12,18,24,30],values:{leftThigh:[8,-18,-12,0,8,8],rightThigh:[-8,18,12,0,-8,-8],leftShin:[0,28,12,0,-5,0],rightShin:[0,28,12,0,-5,0],leftUpperArm:[-15,-55,-70,-40,-15,-15],rightUpperArm:[15,55,70,40,15,15],leftForearm:[10,25,20,5,0,10],rightForearm:[10,25,20,5,0,10],spine:[0,-12,-5,8,2,0]}},
-  wave:{frames:[0,8,16,24,32,40],values:{rightUpperArm:[-18,-62,-78,-60,-78,-18],rightForearm:[18,-12,34,-12,34,18],leftUpperArm:[0,0,0,0,0,0],spine:[0,1,0,-1,0,0]}}
+  wave:{frames:[0,8,16,24,32,40],values:{rightUpperArm:[-18,-62,-78,-60,-78,-18],rightForearm:[18,-12,34,-12,34,18],leftUpperArm:[0,0,0,0,0,0],spine:[0,1,0,-1,0,0]}},
+  dance:{frames:[0,6,12,18,24,30,36,42,48],values:{leftThigh:[16,-8,-16,8,16,-8,-16,8,16],rightThigh:[-16,8,16,-8,-16,8,16,-8,-16],leftShin:[0,8,12,4,0,8,12,4,0],rightShin:[12,4,0,8,12,4,0,8,12],leftUpperArm:[-25,-50,-15,25,50,15,-25,-50,-25],rightUpperArm:[25,15,-25,-50,-15,25,50,15,25],leftForearm:[10,45,15,10,45,15,10,45,10],rightForearm:[45,15,10,45,15,10,45,15,45],spine:[-4,2,4,-2,-4,2,4,-2,-4],neck:[2,-2,1,2,-2,1,2,-2,2],head:[-2,2,-1,-2,2,-1,-2,2,-2]}},
+  crouch:{frames:[0,6,12,18,24],values:{leftThigh:[0,18,38,38,38],rightThigh:[0,-18,-38,-38,-38],leftShin:[0,-18,-38,-38,-38],rightShin:[0,18,38,38,38],leftUpperArm:[-8,-12,-18,-18,-18],rightUpperArm:[8,12,18,18,18],leftForearm:[0,18,38,38,38],rightForearm:[0,18,38,38,38],spine:[0,6,12,12,12],neck:[0,-3,-6,-6,-6],head:[0,3,6,6,6]}}
  };
  const spec=presets[preset];if(!spec){toast('Không nhận diện preset chuyển động');return false}
  const duration=spec.frames[spec.frames.length-1],start=frame+duration>MAX?0:frame;
@@ -3377,7 +3381,7 @@ function bridgeAddCharacterRigKeyframe(){
 }
 function bridgeApplyCharacterMotionPreset(args={}){
  const preset=String(args.preset||'').toLowerCase();
- const offsets={stand:[0,12,24],walk:[0,6,12,18,24],run:[0,4,8,12,16],jump:[0,6,12,18,24,30],wave:[0,8,16,24,32,40]}[preset];
+ const offsets={stand:[0,12,24],walk:[0,6,12,18,24],run:[0,4,8,12,16],jump:[0,6,12,18,24,30],wave:[0,8,16,24,32,40],dance:[0,6,12,18,24,30,36,42,48],crouch:[0,6,12,18,24]}[preset];
  if(!offsets)throw new Error('Unsupported character motion preset.');
  const startFrame=frame+offsets[offsets.length-1]>MAX?0:frame;
  if(!applyCharacterMotionPreset(preset))throw new Error('Character motion preset was not applied.');
