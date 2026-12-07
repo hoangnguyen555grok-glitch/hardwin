@@ -365,3 +365,13 @@ test('AI agent accepts only the five supported character motion presets', () => 
   assert.throws(() => sanitizeAgentAction({ tool: 'applyCharacterMotionPreset', args: { preset: 'teleport' } }));
   assert.throws(() => sanitizeAgentAction({ tool: 'applyCharacterMotionPreset', args: {} }));
 });
+
+
+test('auto-generated character rig parents both arms and legs to the torso spine', () => {
+  const html = readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(html, /const localStart=parent\?matrixPoint\(invertMatrix\(parentMatrix\),start\.x,start\.y\):start/);
+  assert.match(html, /Left Upper Arm',points\[11\],points\[13\],bones\.spine/);
+  assert.match(html, /Right Upper Arm',points\[12\],points\[14\],bones\.spine/);
+  assert.match(html, /Left Thigh',points\[23\],points\[25\],bones\.spine/);
+  assert.match(html, /Right Thigh',points\[24\],points\[26\],bones\.spine/);
+});
