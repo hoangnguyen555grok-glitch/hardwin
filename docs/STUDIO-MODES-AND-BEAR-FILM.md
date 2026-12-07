@@ -32,7 +32,7 @@ This change introduces the first adaptive-studio layer without removing the exis
 - Video export still uses browser MediaRecorder. For lengthy, high-resolution projects, a resumable server-side render/mux pipeline is a future milestone.
 - Voice generation, music composition, automatic lip-sync and subtitle timing remain intentionally deferred to a later milestone.
 - New API provider credentials must be stored in encrypted server environment variables. Never commit keys, paste them into chat, expose them in browser code, or print them in logs.
-- Community images and audio are inserted by external URL when the provider allows it; they are not uploaded into the Geed repository or written to the user's computer. The browser still decodes images for display and the project may retain references/metadata. Large cut-out PNG parts and saved project exports can increase browser memory or project-file size, so keep source artwork, create only the needed rig parts and clean unused project assets.
+- Community images and audio are inserted by external URL when the provider allows it; they are not uploaded into the Geed repository or written to the user's computer. The browser still decodes images for display and the project may retain references/metadata. The MediaPipe pose model is loaded only when Auto Cutout is used and released when the image editor closes. Large cut-out PNG parts and saved project exports can increase browser memory or project-file size, so keep source artwork, create only the needed rig parts and clean unused project assets.
 
 ## Acceptance checks for this milestone
 
