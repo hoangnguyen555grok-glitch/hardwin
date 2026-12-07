@@ -2496,7 +2496,9 @@ $('saveFinishedVideoToNotion').onclick=async()=>{
  const chunkBytes=4*1024*1024,totalParts=Math.ceil(blob.size/chunkBytes);
  button.disabled=true;button.textContent='Đang lưu lên Notion…';link.hidden=true;
  try{
-  const token=await getRunwayTransferAccessToken();
+  if(!window.GeedHardwinAuth||typeof window.GeedHardwinAuth.getAccessToken!=='function')throw new Error('Thành phần đăng nhập chưa sẵn sàng. Hãy tải lại trang.');
+  const token=await window.GeedHardwinAuth.getAccessToken();
+  if(!token)throw new Error('Hãy đăng nhập Google trước khi lưu video lên Notion.');
   const sessionResponse=await fetch('/api/materials/video-upload?action=session',{
    method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token,accept:'application/json'},
    body:JSON.stringify({filename,contentType:mime,size:blob.size})
