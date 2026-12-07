@@ -20,6 +20,23 @@ test('AI conversation context is tab-only and is not persisted by the chat panel
   assert.doesNotMatch(html, /sessionStorage\.(?:setItem|getItem)\(['"]ai/i);
 });
 
+test('AI clarification turns preserve the original request and explain account access failures precisely', () => {
+  assert.match(html, /let aiAgentPendingClarification=null/);
+  assert.match(html, /PHẢN HỒI CHO CÂU HỎI LÀM RÕ TRƯỚC ĐÓ/);
+  assert.match(html, /Mình cần bạn trả lời câu hỏi làm rõ ở trên trước khi thao tác/);
+  assert.match(html, /NO_ENTITLEMENT/);
+  assert.match(html, /AI_DISABLED/);
+  assert.match(html, /QUOTA_NOT_CONFIGURED/);
+  assert.match(html, /Đây là quyền truy cập của tài khoản Geed Hardwin/);
+});
+
+test('AI tool progress uses plain Vietnamese labels instead of unexplained internal tool names', () => {
+  assert.ok(html.includes('toolLabels[observation.tool]'));
+  assert.match(html, /dựng cảnh mới/);
+  assert.match(html, /điều khiển nhân vật/);
+  assert.match(html, /giữ bản gốc/);
+});
+
 test('AI sends a fresh editor snapshot for every new prompt and a state observation after actions', () => {
   assert.match(html, /const currentState=agentPromptSnapshot\(\)/);
   assert.match(html, /canvas:currentState\.canvas/);

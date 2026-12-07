@@ -21,6 +21,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .brand-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,#6da8ff,#a18aff);color:#101725;font-size:15px;box-shadow:0 8px 24px #679cff30}
 .header-label{padding:6px 10px;border:1px solid #7194c733;border-radius:999px;color:#b8d3ff;background:#16253a;font-size:10px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
 .header-spacer{flex:1}
+.header-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .back-link{display:inline-flex;align-items:center;gap:8px;padding:9px 13px;border:1px solid var(--line);border-radius:9px;text-decoration:none;color:#d6e1f0;background:#151c27;font-size:12px;transition:.18s}
 .back-link:hover{border-color:#638dc6;background:#1b2a3e}
 .hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,.75fr);align-items:center;gap:42px;padding:56px 0 38px}
@@ -151,6 +152,7 @@ h1{max-width:680px;margin:15px 0 16px;font-size:clamp(34px,5vw,58px);line-height
   </a>
   <span class="header-label">Community library</span>
   <span class="header-spacer"></span>
+  <nav class="header-nav" aria-label="Điều hướng khu vực"><a class="back-link" href="/materials.html">Thư viện cá nhân</a><a class="back-link" href="/audio.html">Âm thanh</a></nav>
   <a class="back-link" href="/">← Trình biên tập</a>
 </header>
 
