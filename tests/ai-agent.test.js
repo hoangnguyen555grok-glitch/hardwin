@@ -33,8 +33,8 @@ test('agent prompt defines tab-only context and a safe batch scene builder', () 
   assert.match(AGENT_SYSTEM_PROMPT, /controlCharacter args: move/i);
   assert.match(AGENT_SYSTEM_PROMPT, /exact width and height in snapshot\.canvas/i);
   assert.match(AGENT_SYSTEM_PROMPT, /exact active stage width and height/i);
-  assert.match(AGENT_SYSTEM_PROMPT, /bear cut-out animation/i);
-  assert.match(AGENT_SYSTEM_PROMPT, /stylized bears may need transparent PNG part layers or a manual rig/i);
+  assert.match(AGENT_SYSTEM_PROMPT, /Bear cut-out:/i);
+  assert.match(AGENT_SYSTEM_PROMPT, /AutoCutout may fail on stylized bears; use prepared transparent PNG parts or a manual rig/i);
   assert.ok(AGENT_SYSTEM_PROMPT.length < 12000, 'agent system prompt must fit the router message limit');
   assert.match(AGENT_SYSTEM_PROMPT, /FABRIK inverse-kinematics solver/i);
   assert.match(AGENT_SYSTEM_PROMPT, /createBone/i);
@@ -47,8 +47,8 @@ test('agent prompt defines tab-only context and a safe batch scene builder', () 
   assert.match(AGENT_SYSTEM_PROMPT, /setSelectedProperties/);
   assert.match(AGENT_SYSTEM_PROMPT, /manageScene/);
   assert.match(AGENT_SYSTEM_PROMPT, /controlCharacter/);
-  assert.match(AGENT_SYSTEM_PROMPT, /dx:100,dy:0/);
-  assert.match(AGENT_SYSTEM_PROMPT, /groupId is optional/);
+  assert.match(AGENT_SYSTEM_PROMPT, /dx,dy/);
+  assert.match(AGENT_SYSTEM_PROMPT, /Use groupId only from characterGroups/);
   assert.match(AGENT_SYSTEM_PROMPT, /applyClassicTween/);
   assert.match(AGENT_SYSTEM_PROMPT, /flipSelected/);
   assert.match(AGENT_SYSTEM_PROMPT, /privateMaterials/);
