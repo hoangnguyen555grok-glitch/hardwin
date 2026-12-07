@@ -355,8 +355,8 @@ test('AI agent exposes the local character cutout, rig, skinning and IK pipeline
   }
 });
 
-test('AI agent accepts only the five supported character motion presets', () => {
-  for (const preset of ['stand', 'walk', 'run', 'jump', 'wave']) {
+test('AI agent accepts only the seven supported character motion presets', () => {
+  for (const preset of ['stand', 'walk', 'run', 'jump', 'wave', 'dance', 'crouch']) {
     assert.deepEqual(
       sanitizeAgentAction({ tool: 'applyCharacterMotionPreset', args: { preset, ignored: true } }),
       { tool: 'applyCharacterMotionPreset', args: { preset } }
