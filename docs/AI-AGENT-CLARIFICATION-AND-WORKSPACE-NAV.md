@@ -13,3 +13,6 @@
 
 ## Workspace navigation
 Personal materials, the community library and audio workspace link to each other, and each keeps a route back to the editor. These links are responsive and keyboard accessible.
+
+
+The personal materials header uses a labeled navigation landmark for assistive technology; the three workspaces remain linked at desktop and narrow viewport widths.
