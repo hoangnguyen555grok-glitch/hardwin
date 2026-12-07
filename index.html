@@ -180,6 +180,11 @@ dialog.account-dialog::backdrop{background:#070b12c9;backdrop-filter:blur(5px)}
 .video-preview-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#b8c5d7;font-size:11px}
 .video-preview-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 14px;border-top:1px solid #354155;background:#111720}
 .video-preview-actions button{min-width:120px}
+.video-preview-notion-note{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 14px 12px;border-top:1px solid #263244;background:#111720;color:#9eacc0;font-size:11px}
+.video-preview-notion-note a{color:#9cc8ff;text-decoration:none;font-weight:700}
+.video-preview-notion-note a:hover{text-decoration:underline}
+#saveFinishedVideoToNotion{border:1px solid #5a8f78;background:#1c3b32;color:#d8ffed}
+#saveFinishedVideoToNotion:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:700px){.video-preview-dialog{width:calc(100vw - 12px);max-width:calc(100vw - 12px)}.video-preview-content{padding:8px}.video-preview-actions{padding:9px}.video-preview-actions button{flex:1}}
 
 
@@ -557,6 +562,11 @@ body{display:flex;flex-direction:column}
     </div>
     <div class="video-preview-actions">
       <button id="downloadFinishedVideo" type="button">↓ Tải video xuống thiết bị</button>
+      <button id="saveFinishedVideoToNotion" type="button">↑ Xuất lên Notion</button>
+    </div>
+    <div class="video-preview-notion-note" aria-live="polite">
+      <span id="videoPreviewNotionStatus">Bạn có thể lưu bản video này vào Thư viện vật liệu Notion khi cần.</span>
+      <a id="videoPreviewNotionLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Mở video trong Notion ↗</a>
     </div>
   </div>
 </dialog>
@@ -2454,6 +2464,12 @@ function clearFinishedPreview(){
  if(finishedPreviewObjectUrl){URL.revokeObjectURL(finishedPreviewObjectUrl);finishedPreviewObjectUrl=null}
  finishedPreviewBlob=null;
  $('downloadFinishedVideo').disabled=true;
+ const notionButton=$('saveFinishedVideoToNotion');
+ if(notionButton){notionButton.disabled=true;notionButton.textContent='↑ Xuất lên Notion'}
+ const notionStatus=$('videoPreviewNotionStatus');
+ if(notionStatus)notionStatus.textContent='Bạn có thể lưu bản video này vào Thư viện vật liệu Notion khi cần.';
+ const notionLink=$('videoPreviewNotionLink');
+ if(notionLink){notionLink.hidden=true;notionLink.removeAttribute('href')}
 }
 function showFinishedVideoPreview(blob,filename,audioTrackCount){
  clearFinishedPreview();finishedPreviewBlob=blob;finishedPreviewName=filename;
@@ -2462,9 +2478,61 @@ function showFinishedVideoPreview(blob,filename,audioTrackCount){
  $('videoPreviewInfo').textContent=(blob.type.includes('mp4')?'MP4':'WebM')+' · '+(blob.size/1024/1024).toFixed(1)+' MB · '+filename;
  $('videoPreviewAudioInfo').textContent=audioTrackCount>0?'✓ Có '+audioTrackCount+' track âm thanh/giọng nói':'Không phát hiện track âm thanh · video vẫn xem được';
  $('downloadFinishedVideo').disabled=false;
+ $('saveFinishedVideoToNotion').disabled=false;
+ $('videoPreviewNotionStatus').textContent='Lưu bản video vào Thư viện vật liệu Notion trung tâm (chỉ khi bạn bấm nút).';
+ $('videoPreviewNotionLink').hidden=true;
  $('videoPreviewDialog').showModal();
 }
 $('downloadFinishedVideo').onclick=()=>{if(finishedPreviewBlob)download(finishedPreviewBlob,finishedPreviewName)};
+$('saveFinishedVideoToNotion').onclick=async()=>{
+ const button=$('saveFinishedVideoToNotion'),status=$('videoPreviewNotionStatus'),link=$('videoPreviewNotionLink');
+ const blob=finishedPreviewBlob;
+ if(!blob||button.disabled)return;
+ const mime=String(blob.type||'').toLowerCase().includes('mp4')?'video/mp4':String(blob.type||'').toLowerCase().includes('webm')?'video/webm':'';
+ if(!mime){status.textContent='Chỉ có thể lưu video MP4 hoặc WebM. Hãy xuất lại video ở định dạng phù hợp.';return}
+ if(blob.size<512||blob.size>200*1024*1024){status.textContent='Notion upload hiện giới hạn video từ 512 byte đến 200 MB. Video vẫn được giữ trong trình duyệt.';return}
+ const extension=mime==='video/mp4'?'mp4':'webm';
+ const filename=String(finishedPreviewName||('geed-hardwin-video.'+extension)).split(/[\\\\/]/).pop().replace(/[^a-zA-Z0-9._-]/g,'-').slice(0,180);
+ const chunkBytes=4*1024*1024,totalParts=Math.ceil(blob.size/chunkBytes);
+ button.disabled=true;button.textContent='Đang lưu lên Notion…';link.hidden=true;
+ try{
+  const token=await getRunwayTransferAccessToken();
+  const sessionResponse=await fetch('/api/materials/video-upload?action=session',{
+   method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token,accept:'application/json'},
+   body:JSON.stringify({filename,contentType:mime,size:blob.size})
+  });
+  const session=await sessionResponse.json().catch(()=>({}));
+  if(!sessionResponse.ok||!session.uploadId)throw new Error(session.error||'Không tạo được phiên tải video lên Notion.');
+  for(let index=0;index<totalParts;index++){
+   const start=index*chunkBytes,end=Math.min(blob.size,start+chunkBytes),part=blob.slice(start,end);
+   status.textContent='Đang tải video lên Notion: phần '+(index+1)+'/'+totalParts+'…';
+   const partUrl='/api/materials/video-upload?action=part&uploadId='+encodeURIComponent(session.uploadId)+'&partNumber='+(index+1)+'&multiPart='+(totalParts>1?'1':'0');
+   const partResponse=await fetch(partUrl,{
+    method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/octet-stream'},
+    body:part
+   });
+   const partResult=await partResponse.json().catch(()=>({}));
+   if(!partResponse.ok||!partResult.uploaded)throw new Error(partResult.error||'Notion chưa nhận được phần video '+(index+1)+'.');
+  }
+  status.textContent='Đã tải đủ video. Đang hoàn tất và tạo mục trong Thư viện vật liệu…';
+  const completeResponse=await fetch('/api/materials/video-upload?action=complete&uploadId='+encodeURIComponent(session.uploadId),{
+   method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token,accept:'application/json'},
+   body:JSON.stringify({
+    filename,contentType:mime,size:blob.size,
+    durationSeconds:Number.isFinite($('finishedVideo').duration)?$('finishedVideo').duration:null,
+    resolution:W+' × '+H
+   })
+  });
+  const result=await completeResponse.json().catch(()=>({}));
+  if(!completeResponse.ok||!result.saved)throw new Error(result.error||'Notion chưa xác nhận lưu video.');
+  status.textContent='Đã lưu video vào Thư viện vật liệu Notion. Bản xem trước vẫn còn trong trình duyệt.';
+  if(result.pageUrl){link.href=result.pageUrl;link.hidden=false}
+  button.textContent='✓ Đã lưu lên Notion';
+ }catch(error){
+  status.textContent=(error?.message||'Không thể lưu video lên Notion.')+' Video gốc vẫn được giữ trong trình duyệt; bạn có thể thử lại.';
+  button.disabled=false;button.textContent='↑ Thử lưu lại Notion';
+ }
+};
 $('closeVideoPreview').onclick=()=>{$('videoPreviewDialog').close()};
 $('videoPreviewDialog').addEventListener('click',event=>{if(event.target===$('videoPreviewDialog'))$('videoPreviewDialog').close()});
 $('videoPreviewDialog').addEventListener('close',clearFinishedPreview);
