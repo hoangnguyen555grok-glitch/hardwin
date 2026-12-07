@@ -27,6 +27,13 @@ test('AI clarification turns preserve the original request and explain account a
   assert.match(html, /NO_ENTITLEMENT/);
   assert.match(html, /AI_DISABLED/);
   assert.match(html, /QUOTA_NOT_CONFIGURED/);
+  assert.match(html, /NO_ENTITLEMENT/);
+  assert.match(html, /AI_NOT_ALLOWED/);
+  assert.match(html, /ACCOUNT_NOT_ACTIVE/);
+  assert.match(html, /SESSION_EXPIRED/);
+  assert.match(html, /SESSION_STEP_LIMIT/);
+  assert.match(html, /QUOTA_SERVICE_UNAVAILABLE/);
+  assert.match(html, /Dịch vụ kiểm tra quyền và hạn mức AI tạm thời chưa sẵn sàng/);
   assert.match(html, /Đây là quyền truy cập của tài khoản Geed Hardwin/);
 });
 
