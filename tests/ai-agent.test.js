@@ -27,6 +27,9 @@ test('agent prompt defines tab-only context and a safe batch scene builder', () 
   assert.match(AGENT_SYSTEM_PROMPT, /current browser tab session/i);
   assert.match(AGENT_SYSTEM_PROMPT, /never emit a memory field/i);
   assert.match(AGENT_SYSTEM_PROMPT, /buildScene/i);
+  assert.match(AGENT_SYSTEM_PROMPT, /Do not generate, request or promise AI-created images/i);
+  assert.match(AGENT_SYSTEM_PROMPT, /existing Resource Library/i);
+  assert.match(AGENT_SYSTEM_PROMPT, /exact width and height in snapshot\.canvas/i);
   assert.match(AGENT_SYSTEM_PROMPT, /exact active stage width and height/i);
   assert.match(AGENT_SYSTEM_PROMPT, /bear cut-out animation/i);
   assert.match(AGENT_SYSTEM_PROMPT, /stylized bears may need transparent PNG part layers or a manual rig/i);
@@ -49,6 +52,21 @@ test('agent prompt defines tab-only context and a safe batch scene builder', () 
   assert.match(AGENT_SYSTEM_PROMPT, /privateMaterials/);
   assert.match(AGENT_SYSTEM_PROMPT, /Video and font materials remain preview-only/);
   assert.match(AGENT_SYSTEM_PROMPT, /Never output code/i);
+});
+
+test('agent stage coordinates follow portrait, square and landscape canvases', () => {
+  const portrait = { width: 720, height: 1280 };
+  assert.deepEqual(sanitizeAgentAction({ tool: 'createBone', args: { x: 700, y: 1200, length: 100 } }, portrait),
+    { tool: 'createBone', args: { x: 700, y: 1200, length: 100 } });
+  assert.throws(() => sanitizeAgentAction({ tool: 'createBone', args: { x: 721, y: 200, length: 100 } }, portrait));
+  assert.deepEqual(sanitizeAgentAction({ tool: 'buildScene', args: { durationSeconds: 2, elements: [{ type: 'rect', x: 700, y: 1200, width: 720, height: 1280 }] } }, portrait).args.elements[0],
+    { type: 'rect', x: 700, y: 1200, width: 720, height: 1280 });
+  assert.throws(() => sanitizeAgentAction({ tool: 'buildScene', args: { durationSeconds: 2, elements: [{ type: 'rect', x: 721, y: 20, width: 100, height: 100 }] } }, portrait));
+  assert.deepEqual(sanitizeAgentAction({ tool: 'animateCommunityImage', args: { assetId: 'bear01', durationSeconds: 3, toX: 700, toY: 1200 } }, portrait).args.toY, 1200);
+  assert.throws(() => sanitizeAgentAction({ tool: 'animateCommunityImage', args: { assetId: 'bear01', durationSeconds: 3, toX: 100, toY: 1281 } }, portrait));
+  assert.throws(() => sanitizeAgentAction({ tool: 'inspect' }, { width: 0, height: 720 }));
+  assert.deepEqual(sanitizeAgentAction({ tool: 'createBone', args: { x: 1270, y: 710, length: 100 } }),
+    { tool: 'createBone', args: { x: 1270, y: 710, length: 100 } });
 });
 
 test('agent action sanitizer accepts only allow-listed safe tools', () => {
