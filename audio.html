@@ -218,10 +218,10 @@
         <button class="nav-button" type="button" id="backToAudioHubFromVoice">← Tất cả khu vực</button>
         <div>
           <h2 id="voiceTitle">Giọng nói &amp; lời thoại</h2>
-          <p>Tạo giọng đọc tiếng Việt bằng model Piper mã nguồn mở trên máy chủ TTS.ai; không cần tài khoản, API key hay cài model trên máy tính.</p>
+          <p>Tạo lời thoại tiếng Việt bằng các dịch vụ giọng nói trên đám mây; nghe thử rồi chuyển thẳng sang Edit.</p>
         </div>
         <span class="spacer"></span>
-        <span class="pill">Piper tiếng Việt · TTS.ai</span>
+        <span class="pill">Giọng Việt · xử lý trên đám mây</span>
       </div>
 
       <div class="workspace-layout">
@@ -234,14 +234,14 @@
             <span class="panel-icon" aria-hidden="true">✎</span>
           </div>
           <label class="field-label" for="audioSourceText">Văn bản cần đọc</label>
-          <textarea id="audioSourceText" maxlength="500" placeholder="Nhập tối đa 500 ký tự tiếng Việt cho mỗi lượt đọc…"></textarea>
+          <textarea id="audioSourceText" maxlength="5000" placeholder="Nhập văn bản cần chuyển thành lời thoại…"></textarea>
           <div class="voice-toolbar">
-            <span class="field-note" id="audioTextCount">0 / 500</span>
+            <span class="field-note" id="audioTextCount">0 / 5.000</span>
             <span class="spacer"></span>
             <button class="action-button" type="button" id="clearAudioText">Xóa văn bản</button>
             <button class="action-button primary" type="button" id="generateSpeech" disabled>♫ Tạo giọng nói</button>
           </div>
-          <p class="field-note">Giới hạn miễn phí 500 ký tự mỗi lượt; hạn mức ẩn danh công bố là 5.000 ký tự/ngày. Chỉ gửi văn bản khi bạn bấm Tạo giọng nói.</p>
+          <p class="field-note" id="audioCharacterPolicy">Giới hạn tùy nhà cung cấp đang chọn. Chỉ gửi văn bản khi bạn bấm Tạo giọng nói.</p>
         </section>
 
         <section class="panel" aria-labelledby="voiceOutputTitle">
@@ -255,8 +255,8 @@
 
           <label class="field-label" for="audioProvider">Nhà cung cấp giọng nói</label>
           <select class="voice-select" id="audioProvider">
-            <option value="ttsdotai" selected>Piper tiếng Việt · TTS.ai · 5.000 ký tự/ngày miễn phí</option>
-            <option value="azure">Azure Speech F0 · 500.000 ký tự/tháng miễn phí</option>
+            <option value="ttsdotai" selected>Piper tiếng Việt · TTS.ai · 500 ký tự/lượt</option>
+            <option value="azure">Azure Speech F0 · Neural · tối đa 500.000 ký tự/tháng miễn phí</option>
             <option value="fpt">FPT AI Factory · Tiếng Việt</option>
             <option value="google">Google Cloud TTS · Tiếng Việt</option>
           </select>
@@ -287,14 +287,13 @@
             </div>
             <audio id="generatedAudioPlayer" controls preload="metadata"></audio>
             <div class="voice-result-actions">
-              <a class="action-button" id="downloadGeneratedAudio" hidden>↓ Tải file âm thanh</a>
               <button class="action-button primary" type="button" id="sendAudioToEditor" disabled>Đưa vào trình biên tập →</button>
             </div>
-            <p class="field-note">File chỉ được giữ tạm trong trình duyệt để nghe và chuyển sang Edit. Sau khi nhận file, Edit tự tạo Audio track để bạn căn thời gian, cắt và chỉnh âm lượng.</p>
+            <p class="field-note">Âm thanh chỉ được giữ tạm trong trình duyệt để nghe và chuyển sang Edit; tự xóa ngay khi Edit nhận file hoặc sau 15 phút nếu bị bỏ quên. Không lưu vào R2, Supabase hay kho đám mây riêng.</p>
           </div>
         </section>
       </div>
-      <p class="footer-note">TTS.ai công bố hạn mức ẩn danh miễn phí 5.000 ký tự/ngày mỗi IP, tối đa 500 ký tự mỗi lượt và 10 yêu cầu/phút. Âm thanh từ gói miễn phí chỉ dành cho mục đích cá nhân, phi thương mại; không dùng cho video kiếm tiền hoặc công việc thương mại nếu chưa có giấy phép phù hợp. Văn bản được gửi tới máy chủ TTS.ai để tạo giọng. MP3 chỉ được giữ tạm trong trình duyệt rồi chuyển vào Edit; Geed không lưu audio lên R2, Supabase hay kho riêng. Không cần Python, model hoặc máy chủ trên máy tính.</p>
+      <p class="footer-note">TTS.ai Piper giới hạn 500 ký tự mỗi lượt; Azure Speech F0 có hạn mức miễn phí công bố 500.000 ký tự/tháng và tối đa 20 yêu cầu mỗi 60 giây. Âm thanh được trả trực tiếp từ máy chủ về trình duyệt, chỉ giữ tạm để chuyển vào Edit rồi tự xóa; không ghi file âm thanh lên R2, Supabase hay kho đám mây riêng. Không cần cài ứng dụng hoặc tải model về máy tính.</p>
     </section>
 
     <section class="workspace" id="musicWorkspace" hidden aria-labelledby="musicTitle">
