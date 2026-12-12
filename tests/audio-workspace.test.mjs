@@ -16,6 +16,7 @@ const env = {
   AZURE_SPEECH_KEY: "test-azure-secret",
   AZURE_SPEECH_REGION: "southeastasia",
   TTSAI_TTS_ENABLED: "true",
+  EDGE_TTS_ENABLED: "true",
   TURNSTILE_SECRET_KEY: "test-turnstile-secret",
   TTS_RATE_LIMITER: { limit: async () => ({ success: true }) },
   TTSAI_RATE_LIMITER: { limit: async () => ({ success: true }) },
@@ -28,7 +29,7 @@ test("status reports configured cloud providers without exposing credentials", a
   }), env);
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.deepEqual(body.providers, { fpt: true, google: true, azure: true, ttsdotai: true });
+  assert.deepEqual(body.providers, { fpt: true, google: true, azure: true, ttsdotai: true, edge: true, fishaudio: false, elevenlabs: false });
   assert.equal(JSON.stringify(body).includes("test-fpt-secret"), false);
   assert.equal(JSON.stringify(body).includes("test-google-secret"), false);
   assert.equal(JSON.stringify(body).includes("test-azure-secret"), false);
@@ -47,7 +48,7 @@ test("both providers stay locked unless explicit enable flags are set", async ()
     headers: { Origin: origin }
   }), lockedEnv);
   const status = await statusResponse.json();
-  assert.deepEqual(status.providers, { fpt: false, google: false, azure: false, ttsdotai: false });
+  assert.deepEqual(status.providers, { fpt: false, google: false, azure: false, ttsdotai: false, edge: false, fishaudio: false, elevenlabs: false });
 
   const originalFetch = globalThis.fetch;
   let called = false;
@@ -304,11 +305,13 @@ test("voice workspace exposes Azure Vietnamese voices and submits the selected p
   const source = await readFile(new URL("../lib/audio-workspace.mjs", import.meta.url), "utf8");
   assert.match(source, /ttsdotai:\s*\{\s*label: "Piper tiếng Việt · TTS.ai miễn phí"/);
   assert.match(source, /azure:\s*\{\s*label: "Azure Speech F0"/);
+  assert.match(source, /edge:\s*\{\s*label: "Edge TTS cộng đồng · không chính thức"/);
   assert.match(source, /vi_VN-vivos-x_low/);
-  assert.match(source, /MAX_TEXT_LENGTH = 500/);
+  assert.match(source, /PROVIDER_CHARACTER_LIMITS = \{ ttsdotai: 500, azure: 5000, edge: 5000 \}/);
   assert.match(source, /Object\.hasOwn\(PROVIDERS, selected\)/);
   assert.match(source, /provider: selectedProvider/);
   assert.match(source, /ttsdotai: status\.providers\?\.ttsdotai === true/);
+  assert.match(source, /edge: status\.providers\?\.edge === true/);
 });
 
 test("generated TTS handoff imports a real audio file into the editor timeline player", async () => {

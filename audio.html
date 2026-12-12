@@ -256,6 +256,7 @@
           <label class="field-label" for="audioProvider">Nhà cung cấp giọng nói</label>
           <select class="voice-select" id="audioProvider">
             <option value="azure" selected>Azure Speech F0 · Neural · tối đa 500.000 ký tự/tháng miễn phí</option>
+            <option value="edge">Edge TTS cộng đồng · không chính thức · bật khi máy chủ cho phép</option>
             <option value="ttsdotai">Piper tiếng Việt · TTS.ai · dự phòng miễn phí · 500 ký tự/lượt</option>
           </select>
 
@@ -291,7 +292,7 @@
           </div>
         </section>
       </div>
-      <p class="footer-note">Azure Speech F0 có hạn mức miễn phí công bố 500.000 ký tự/tháng và tối đa 20 yêu cầu mỗi 60 giây. Âm thanh được trả trực tiếp từ máy chủ về trình duyệt, chỉ giữ tạm để chuyển vào Edit rồi tự xóa; không ghi file âm thanh lên R2, Supabase hay kho đám mây riêng. Không cần cài ứng dụng hoặc tải model về máy tính.</p>
+      <p class="footer-note">Azure Speech F0 có hạn mức miễn phí công bố 500.000 ký tự/tháng và tối đa 20 yêu cầu mỗi 60 giây. Edge TTS là nguồn cộng đồng dùng giao thức không chính thức của Microsoft, không có SLA hoặc hạn mức bảo đảm và có thể ngừng hoạt động; chỉ gửi nội dung bạn có quyền sử dụng. Edge bị khóa ở máy chủ cho tới khi chủ dự án bật rõ ràng. Âm thanh được trả trực tiếp về trình duyệt, chỉ giữ tạm để chuyển vào Edit rồi tự xóa; không ghi file âm thanh lên R2 hoặc Supabase. Không cần cài ứng dụng hoặc tải model về máy tính.</p>
     </section>
 
     <section class="workspace" id="musicWorkspace" hidden aria-labelledby="musicTitle">
