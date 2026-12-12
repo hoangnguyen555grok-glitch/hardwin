@@ -256,6 +256,7 @@
           <label class="field-label" for="audioProvider">Nhà cung cấp giọng nói</label>
           <select class="voice-select" id="audioProvider">
             <option value="azure" selected>Azure Speech F0 · Neural · tối đa 500.000 ký tự/tháng miễn phí</option>
+            <option value="fishaudio">Fish Audio · Baby Voice · S3 Pro Free · $0 API</option>
             <option value="ttsdotai">Piper tiếng Việt · TTS.ai · dự phòng miễn phí · 500 ký tự/lượt</option>
             <option value="fpt">FPT AI Factory · cần cấu hình API</option>
             <option value="google">Google Cloud TTS · cần cấu hình API và giới hạn chi tiêu</option>
@@ -293,7 +294,7 @@
           </div>
         </section>
       </div>
-      <p class="footer-note">Azure Speech F0 có hạn mức miễn phí công bố 500.000 ký tự/tháng và tối đa 20 yêu cầu mỗi 60 giây. Âm thanh được trả trực tiếp từ máy chủ về trình duyệt, chỉ giữ tạm để chuyển vào Edit rồi tự xóa; không ghi file âm thanh lên R2, Supabase hay kho đám mây riêng. Không cần cài ứng dụng hoặc tải model về máy tính.</p>
+      <p class="footer-note">Azure Speech F0 có hạn mức miễn phí công bố 500.000 ký tự/tháng và tối đa 20 yêu cầu mỗi 60 giây. Fish Audio Baby Voice dùng model API S3 Pro Free có giá $0 theo Fair Use, không công bố quota tháng cố định và không có cam kết SLA. Âm thanh được trả trực tiếp từ máy chủ về trình duyệt, chỉ giữ tạm để chuyển vào Edit rồi tự xóa; không ghi file âm thanh lên R2, Supabase hay kho đám mây riêng. Không cần cài ứng dụng hoặc tải model về máy tính.</p>
     </section>
 
     <section class="workspace" id="musicWorkspace" hidden aria-labelledby="musicTitle">
