@@ -131,3 +131,36 @@ Configuration:
 - Worker variable: `AZURE_SPEECH_REGION` (e.g. `southeastasia`).
 - Create an Azure Speech resource on Free (F0), never S0. The application will not auto-enable this provider.
 - The service is invoked only after a user explicitly selects Azure and presses Generate.
+
+## Giọng cộng đồng và chế độ Tự động
+
+Worker có thêm hai lựa chọn: `community` và `auto`. Cả hai đều khóa mặc định.
+
+### Nguồn `community` (máy chủ tương thích OpenAI TTS)
+
+Bất kỳ máy chủ nào có `POST /v1/audio/speech` đều dùng được, ví dụ VieNeu-TTS (Apache-2.0, CPU, 25 giọng, có Docker API) hoặc VietTTS (mã Apache-2.0 nhưng mô hình/giọng mẫu CC BY-NC, chỉ dùng phi thương mại). Cách rẻ nhất: tự dựng một Hugging Face Space của riêng bạn chạy VieNeu-TTS; không tốn tài nguyên máy người dùng.
+
+| Biến | Ý nghĩa |
+| --- | --- |
+| `COMMUNITY_TTS_ENABLED` | `true` để bật |
+| `COMMUNITY_TTS_URL` | URL `https://` (không nhận localhost, IP, `.local`, tài khoản trong URL). Tự thêm `/v1/audio/speech` |
+| `COMMUNITY_TTS_API_KEY` | Tuỳ chọn, lưu bằng `wrangler secret put` |
+| `COMMUNITY_TTS_MODEL` | Tuỳ chọn, mặc định `tts-1` |
+| `COMMUNITY_TTS_VOICES` | Danh sách giọng, cách nhau bằng dấu phẩy |
+| `COMMUNITY_TTS_DEFAULT_VOICE` | Giọng mặc định |
+
+Tối đa 1.500 ký tự mỗi lượt, chờ tối đa 55 giây (Space ngủ đông khởi động chậm), không theo chuyển hướng, âm thanh tối đa 12 MB.
+
+### Chế độ `auto`
+
+Worker xác minh Turnstile một lần rồi thử lần lượt các nguồn đang bật: `community` → `azure` → `google` → `ttsdotai`. Nguồn lỗi thì chuyển sang nguồn kế tiếp; TTS.ai bị bỏ qua khi văn bản dài hơn 500 ký tự. `fpt` không nằm trong chuỗi tự động vì có thể phát sinh phí. Header `X-TTS-Provider` cho biết nguồn đã dùng.
+
+### `GET /voices`
+
+Trả danh sách giọng: Piper tiếng Việt lấy từ `api.tts.ai/v1/voices/` (cache 1 giờ, xếp medium trước low, quay về danh sách có sẵn nếu API lỗi), Azure, Google và giọng cộng đồng, kèm ghi chú giấy phép.
+
+### Giấy phép
+
+Gói ẩn danh miễn phí của TTS.ai chỉ cho dùng cá nhân, phi thương mại. Nếu muốn kiếm tiền, dùng Azure F0 hoặc máy chủ cộng đồng có giấy phép thương mại (như VieNeu-TTS).
+
+Worker phải được deploy lại thủ công (`wrangler deploy`) để các thay đổi này có hiệu lực.

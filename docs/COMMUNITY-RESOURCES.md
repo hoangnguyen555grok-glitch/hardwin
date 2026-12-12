@@ -47,3 +47,10 @@ Pollinations Pay (BYOP) lets an individual user authorize Geed Hardwin to use th
 2. Keep AI provider configuration free-only until the owner explicitly changes the policy.
 3. Build the AI asset-library workflow around searching, selecting and manipulating user-provided resources rather than generating new images.
 4. Before integrating a new community project, check the exact license, upstream activity, security posture, browser compatibility and whether it can be consumed as a component rather than a whole-app migration.
+
+## Giọng nói tiếng Việt
+
+- VieNeu-TTS (Apache-2.0): mô hình cộng đồng chạy được trên CPU, có sẵn máy chủ tương thích OpenAI. Dùng làm nguồn `community` của Worker.
+- Piper `vi_VN-vais1000-medium` (rhasspy/piper-voices): giọng chất lượng trung bình, qua TTS.ai.
+- VietTTS: mã Apache-2.0 nhưng mô hình CC BY-NC, chỉ dùng phi thương mại.
+- Không dùng token Sec-MS-GEC của Edge TTS: đó là cơ chế kiểm soát truy cập của dịch vụ người tiêu dùng, trái điều khoản Microsoft. Dùng Azure Speech F0 (500.000 ký tự/tháng) cho cùng giọng Hoài My và Nam Minh.

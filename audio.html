@@ -244,7 +244,9 @@
 
           <label class="field-label" for="audioProvider">Nhà cung cấp giọng nói</label>
           <select class="voice-select" id="audioProvider">
-            <option value="ttsdotai" selected>Piper tiếng Việt · TTS.ai · 5.000 ký tự/ngày miễn phí</option>
+            <option value="auto" selected>Tự động · chọn nguồn tốt nhất đang bật</option>
+            <option value="community">Giọng cộng đồng · VieNeu-TTS / VietTTS (tự lưu trữ)</option>
+            <option value="ttsdotai">Piper tiếng Việt · TTS.ai · 5.000 ký tự/ngày miễn phí</option>
             <option value="azure">Azure Speech F0 · 500.000 ký tự/tháng miễn phí</option>
             <option value="fpt">FPT AI Factory · Tiếng Việt</option>
             <option value="google">Google Cloud TTS · Tiếng Việt</option>
@@ -252,8 +254,9 @@
 
           <label class="field-label" for="audioVoice">Chọn giọng đọc</label>
           <select class="voice-select" id="audioVoice">
-            <option value="auto">Tự chọn giọng · FPT.TTS-ultra</option>
+            <option value="auto">Tự chọn giọng tốt nhất</option>
           </select>
+          <p class="field-note" id="audioLicenseNote" role="note"></p>
 
           <label class="field-label" for="audioSpeed">Tốc độ đọc</label>
           <select class="voice-select" id="audioSpeed">
