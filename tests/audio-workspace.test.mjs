@@ -29,7 +29,7 @@ test("status reports configured cloud providers without exposing credentials", a
   }), env);
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.deepEqual(body.providers, { fpt: true, google: true, azure: true, ttsdotai: true, edge: true });
+  assert.deepEqual(body.providers, { fpt: true, google: true, azure: true, ttsdotai: true, edge: true, fishaudio: false, elevenlabs: false });
   assert.equal(JSON.stringify(body).includes("test-fpt-secret"), false);
   assert.equal(JSON.stringify(body).includes("test-google-secret"), false);
   assert.equal(JSON.stringify(body).includes("test-azure-secret"), false);
@@ -48,7 +48,7 @@ test("both providers stay locked unless explicit enable flags are set", async ()
     headers: { Origin: origin }
   }), lockedEnv);
   const status = await statusResponse.json();
-  assert.deepEqual(status.providers, { fpt: false, google: false, azure: false, ttsdotai: false, edge: false });
+  assert.deepEqual(status.providers, { fpt: false, google: false, azure: false, ttsdotai: false, edge: false, fishaudio: false, elevenlabs: false });
 
   const originalFetch = globalThis.fetch;
   let called = false;
