@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   isAllowedNotionFileUrl, canReadMaterial, getNotionImageFile,
-  imageMimeType, MAX_IMAGE_BYTES
+  imageMimeType, MAX_IMAGE_BYTES, DEFAULT_DATA_SOURCE_ID
 } = require('../api/materials/file')._test;
 
 const userId = '12345678-1234-1234-1234-123456789abc';
@@ -20,11 +20,16 @@ test('Notion image proxy only accepts signed files from the Notion secure file b
 });
 
 test('Notion image proxy respects private account ownership and shared creator labels', () => {
-  const page = owner => ({ properties: { 'Người tạo': { rich_text: owner ? [{ plain_text: owner }] : [] } } });
+  const page = (owner, dataSourceId = DEFAULT_DATA_SOURCE_ID) => ({
+    parent: { type: 'data_source_id', data_source_id: dataSourceId },
+    properties: { 'Người tạo': { rich_text: owner ? [{ plain_text: owner }] : [] } }
+  });
   assert.equal(canReadMaterial(page(userId), userId), true);
   assert.equal(canReadMaterial(page('Dola AI'), userId), true);
   assert.equal(canReadMaterial(page(''), userId), true);
   assert.equal(canReadMaterial(page('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'), userId), false);
+  assert.equal(canReadMaterial(page(userId, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'), userId), false);
+  assert.equal(canReadMaterial({ properties: page('').properties }, userId), false);
 });
 
 test('Notion image proxy only returns Notion-hosted file attachments, not arbitrary external URLs', () => {
