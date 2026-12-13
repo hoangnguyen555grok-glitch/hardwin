@@ -3267,6 +3267,34 @@ async function bridgeAddCommunityAsset(args={}){
 }
 
 
+const privateMaterialObjectUrls = new Map();
+
+async function fetchPrivateMaterialImageUrl(materialId){
+ const token=await window.GeedHardwinAuth?.getAccessToken?.();
+ if(!token)throw new Error('Hãy đăng nhập Google để tải ảnh Notion vào Edit.');
+ const response=await fetch('/api/materials/file?id='+encodeURIComponent(materialId),{
+  method:'GET',headers:{authorization:'Bearer '+token},cache:'no-store'
+ });
+ if(!response.ok){
+  const payload=await response.json().catch(()=>({}));
+  throw new Error(payload.error||'Không tải được ảnh gốc từ Notion.');
+ }
+ const blob=await response.blob();
+ if(!/^image\\/(?:jpeg|png|webp|gif|avif|bmp)$/i.test(blob.type)){
+  throw new Error('Tệp Notion này không phải định dạng ảnh được hỗ trợ.');
+ }
+ const previous=privateMaterialObjectUrls.get(materialId);
+ if(previous)URL.revokeObjectURL(previous);
+ const objectUrl=URL.createObjectURL(blob);
+ privateMaterialObjectUrls.set(materialId,objectUrl);
+ return objectUrl;
+}
+
+window.addEventListener('geed-auth-change',()=>{
+ privateMaterialObjectUrls.forEach(url=>URL.revokeObjectURL(url));
+ privateMaterialObjectUrls.clear();
+});
+
 async function fetchPrivateMaterials(){
  const token=await window.GeedHardwinAuth?.getAccessToken?.();
  if(!token)throw new Error('Hãy đăng nhập Google trong Geed để dùng vật liệu cá nhân.');
@@ -3281,24 +3309,32 @@ async function bridgeInsertPrivateMaterial(item){
  if(symbolEditId)throw new Error('Hãy thoát chế độ chỉnh sửa MovieClip trước khi thêm vật liệu.');
  const materialId=String(item?.id||'');
  if(!/^[0-9a-f-]{32,36}$/i.test(materialId))throw new Error('Mã vật liệu cá nhân không hợp lệ.');
- const url=safeCommunityAssetUrl(item.previewUrl||item.fileUrl);
  const name=String(item.name||'Vật liệu cá nhân').slice(0,100);
  if(['Hình ảnh','Texture'].includes(item.type)){
-  const img=new Image();img.crossOrigin='anonymous';
-  await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('Không tải được ảnh. Nguồn Notion cần cho phép CORS từ website Geed Hardwin.'));img.src=url});
+  const isNotionFile=item.storage==='Notion'&&Boolean(item.notionFileName);
+  const url=isNotionFile
+   ?await fetchPrivateMaterialImageUrl(materialId)
+   :safeCommunityAssetUrl(item.previewUrl||item.fileUrl);
+  const img=new Image();
+  if(/^https:\\/\\//i.test(url))img.crossOrigin='anonymous';
+  await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('Không tải được ảnh. Hãy kiểm tra tệp Notion hoặc đường dẫn ảnh bên ngoài.'));img.src=url});
   if(!img.naturalWidth||!img.naturalHeight)throw new Error('Ảnh không có kích thước hợp lệ.');
   const localAssetId='private-'+materialId;
   let resource=(resourceLibrary.images||[]).find(entry=>entry.id===localAssetId);
   if(!resource){
-   resource={id:localAssetId,name,dataUrl:url,externalUrl:url,privateMaterialId:materialId,width:img.naturalWidth,height:img.naturalHeight,size:0};
+   resource={id:localAssetId,name,dataUrl:url,privateMaterialId:materialId,width:img.naturalWidth,height:img.naturalHeight,size:0};
    resourceLibrary.images.push(resource);
-  }else Object.assign(resource,{name,dataUrl:url,externalUrl:url,width:img.naturalWidth,height:img.naturalHeight});
+  }else{
+   Object.assign(resource,{name,dataUrl:url,width:img.naturalWidth,height:img.naturalHeight});
+   delete resource.externalUrl;
+  }
   const scale=Math.min(520/img.naturalWidth,420/img.naturalHeight,1);
-  const created=makeObject('image',{name,width:img.naturalWidth*scale,height:img.naturalHeight*scale,src:name,img,dataUrl:url,externalUrl:url,assetId:localAssetId,privateMaterialId:materialId});
+  const created=makeObject('image',{name,width:img.naturalWidth*scale,height:img.naturalHeight*scale,src:name,img,dataUrl:url,assetId:localAssetId,privateMaterialId:materialId});
   renderResourceLibrary();renderAll();
-  return {ok:true,created:{id:created.id,name:created.name,type:'image',privateMaterialId:materialId},message:'Đã thêm ảnh cá nhân vào timeline và Resource Library của dự án.'};
+  return {ok:true,created:{id:created.id,name:created.name,type:'image',privateMaterialId:materialId},message:'Đã thêm ảnh Notion vào timeline và Resource Library của dự án.'};
  }
  if(['Âm thanh','Nhạc','Giọng đọc','Hiệu ứng âm thanh'].includes(item.type)){
+  const url=safeCommunityAssetUrl(item.previewUrl||item.fileUrl);
   const created=makeObject('audio',{name,dataUrl:url,externalUrl:url,privateMaterialId:materialId,audioStartFrame:frame,inFrame:frame,outFrame:MAX,volume:.8});
   createAudioPlayer(created);renderAll();
   return {ok:true,created:{id:created.id,name:created.name,type:'audio',privateMaterialId:materialId},message:'Đã thêm âm thanh cá nhân vào timeline.'};
@@ -3314,21 +3350,33 @@ async function refreshSavedPrivateMaterialUrls(knownMaterials=null){
  if(!ids.size)return knownMaterials;
  const materials=Array.isArray(knownMaterials)?knownMaterials:await fetchPrivateMaterials();
  const byId=new Map(materials.filter(item=>item&&typeof item.id==='string').map(item=>[item.id,item]));
+ const imageUrls=new Map();
  let updated=0;
- const refresh=target=>{
+ const refresh=async(target,isImage=false)=>{
   if(!target?.privateMaterialId)return;
-  const item=byId.get(String(target.privateMaterialId));
+  const id=String(target.privateMaterialId),item=byId.get(id);
   if(!item)return;
   try{
-   const url=safeCommunityAssetUrl(item.previewUrl||item.fileUrl);
-   target.dataUrl=url;target.externalUrl=url;
+   let url;
+   if(isImage&&item.storage==='Notion'&&item.notionFileName){
+    url=imageUrls.get(id);
+    if(!url){url=await fetchPrivateMaterialImageUrl(id);imageUrls.set(id,url)}
+    target.dataUrl=url;
+    delete target.externalUrl;
+   }else{
+    url=safeCommunityAssetUrl(item.previewUrl||item.fileUrl);
+    target.dataUrl=url;
+    target.externalUrl=url;
+   }
    if(Object.hasOwn(target,'img'))target.img=null;
    updated++;
   }catch(error){console.warn('Private material URL could not be refreshed:',error)}
  };
- for(const asset of resourceLibrary.images||[])refresh(asset);
- for(const sc of scenes)for(const object of sc.objects||[])refresh(object);
- for(const definition of symbolLibrary)for(const object of definition.objects||[])refresh(object);
+ const jobs=[];
+ for(const asset of resourceLibrary.images||[])jobs.push(refresh(asset,true));
+ for(const sc of scenes)for(const object of sc.objects||[])jobs.push(refresh(object,object.type==='image'));
+ for(const definition of symbolLibrary)for(const object of definition.objects||[])jobs.push(refresh(object,object.type==='image'));
+ await Promise.all(jobs);
  if(updated){hydrateImages();renderResourceLibrary();draw();recordHistory()}
  return materials;
 }
