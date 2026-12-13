@@ -48,7 +48,7 @@ function isAllowedMaterialPreviewUrl(raw) {
     !url.username && !url.password && !url.port &&
     (host === 'hoathinhgau.com' || host === 'www.hoathinhgau.com') &&
     path.startsWith('/cdn/images/material/cover-material/') &&
-    /\\.(?:avif|bmp|gif|jpe?g|png|webp)$/i.test(path) &&
+    /\.(?:avif|bmp|gif|jpe?g|png|webp)$/i.test(path) &&
     !url.hash;
 }
 
