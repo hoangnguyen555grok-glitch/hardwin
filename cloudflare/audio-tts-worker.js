@@ -1,6 +1,8 @@
+import { synthesizeEdgeTts, chunkEdgeTtsText } from "./edge-tts-engine.js";
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const GOOGLE_VOICES = new Set(["vi-VN-Standard-A", "vi-VN-Standard-B", "vi-VN-Standard-C", "vi-VN-Standard-D"]);
 const AZURE_VOICES = new Set(["vi-VN-HoaiMyNeural", "vi-VN-NamMinhNeural"]);
+const EDGE_TTS_VOICES = new Set(["vi-VN-HoaiMyNeural", "vi-VN-NamMinhNeural"]);
 const TTSAI_VOICES = new Set(["vi_VN-vivos-x_low"]);
 const ELEVENLABS_VOICES = new Set(["BjSPUmVnSPbJJmGqO5KI", "isrVKAi17hXNfKdoe8ha", "Vr1jwoqy1MDvyAPwDY9C"]);
 const FISH_AUDIO_BABY_VOICE_ID = "01f5309946a64875baec1e2ab21acc1c";
@@ -96,6 +98,21 @@ function decodeBase64(value) {
   return bytes;
 }
 
+
+async function fetchEdgeTts(text, voice, speed, env) {
+  if (env.EDGE_TTS_ENABLED !== "true") throw new Error("Edge TTS cộng đồng chưa được bật.");
+  const selectedVoice = EDGE_TTS_VOICES.has(voice) ? voice : "vi-VN-HoaiMyNeural";
+  const safeSpeed = Math.max(0.75, Math.min(1.25, speed));
+  const rate = String(Math.round((safeSpeed - 1) * 100));
+  const chunks = chunkEdgeTtsText(text, 1000);
+  if (!chunks.length || chunks.length > 12) throw new Error("Văn bản quá dài cho một lượt Edge TTS; hãy chia thành đoạn ngắn hơn.");
+  const response = await synthesizeEdgeTts(chunks, 3, null, selectedVoice, rate, "0", "general",
+    "audio-24khz-48kbitrate-mono-mp3", "audio/mpeg");
+  if (!response.ok) throw new Error("Edge TTS cộng đồng từ chối yêu cầu (HTTP " + response.status + ").");
+  const bytes = await response.arrayBuffer();
+  if (!bytes.byteLength) throw new Error("Edge TTS trả về file âm thanh rỗng.");
+  return new Response(bytes, { status: 200, headers: { "content-type": "audio/mpeg", "cache-control": "no-store" } });
+}
 
 function detectAudioContentType(buffer, declaredType = "") {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
@@ -271,6 +288,7 @@ export default {
           fpt: env.FPT_TTS_ENABLED === "true" && Boolean(env.FPT_TTS_API_KEY && env.FPT_TTS_API_URL && env.FPT_TTS_MODEL),
           google: env.GOOGLE_TTS_ENABLED === "true" && Boolean(env.GOOGLE_TTS_API_KEY),
           azure: env.AZURE_TTS_ENABLED === "true" && Boolean(env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION),
+          edge: env.EDGE_TTS_ENABLED === "true",
           ttsdotai: env.TTSAI_TTS_ENABLED === "true",
           fishaudio: env.FISH_AUDIO_TTS_ENABLED === "true" && Boolean(env.FISH_AUDIO_API_KEY),
           elevenlabs: env.ELEVENLABS_TTS_ENABLED === "true" && Boolean(env.ELEVENLABS_API_KEY)
@@ -315,7 +333,7 @@ export default {
       return withCors(errorResponse("Yêu cầu vượt quá dung lượng cho phép.", 413), origin);
     }
 
-    if (!(env.FPT_TTS_ENABLED === "true" && env.FPT_TTS_API_KEY && env.FPT_TTS_API_URL && env.FPT_TTS_MODEL) && !(env.GOOGLE_TTS_ENABLED === "true" && env.GOOGLE_TTS_API_KEY) && !(env.AZURE_TTS_ENABLED === "true" && env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION) && env.TTSAI_TTS_ENABLED !== "true" && !(env.FISH_AUDIO_TTS_ENABLED === "true" && env.FISH_AUDIO_API_KEY) && !(env.ELEVENLABS_TTS_ENABLED === "true" && env.ELEVENLABS_API_KEY)) {
+    if (!(env.FPT_TTS_ENABLED === "true" && env.FPT_TTS_API_KEY && env.FPT_TTS_API_URL && env.FPT_TTS_MODEL) && !(env.GOOGLE_TTS_ENABLED === "true" && env.GOOGLE_TTS_API_KEY) && !(env.AZURE_TTS_ENABLED === "true" && env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION) && env.TTSAI_TTS_ENABLED !== "true" && env.EDGE_TTS_ENABLED !== "true" && !(env.FISH_AUDIO_TTS_ENABLED === "true" && env.FISH_AUDIO_API_KEY) && !(env.ELEVENLABS_TTS_ENABLED === "true" && env.ELEVENLABS_API_KEY)) {
       return withCors(errorResponse("Chưa bật nhà cung cấp giọng đọc nào trên máy chủ.", 503), origin);
     }
 
@@ -330,13 +348,15 @@ export default {
       if (!body || typeof body !== "object" || Array.isArray(body)) {
         return withCors(errorResponse("Dữ liệu yêu cầu không hợp lệ."), origin);
       }
-      const provider = ["fpt", "google", "azure", "ttsdotai", "fishaudio", "elevenlabs"].includes(body?.provider) ? body.provider : null;
+      const provider = ["fpt", "google", "azure", "edge", "ttsdotai", "fishaudio", "elevenlabs"].includes(body?.provider) ? body.provider : null;
       const text = typeof body?.text === "string" ? body.text.trim() : "";
       const voice = typeof body?.voice === "string" ? body.voice : "";
       const speed = Number.isFinite(Number(body?.speed)) ? Number(body.speed) : 1;
       if (!provider) return withCors(errorResponse("Nhà cung cấp không hợp lệ."), origin);
       if (text.length < 3 || text.length > 5000) return withCors(errorResponse("Văn bản phải từ 3 đến 5.000 ký tự."), origin);
       if (provider === "fpt" && !(env.FPT_TTS_ENABLED === "true" && env.FPT_TTS_API_KEY && env.FPT_TTS_API_URL && env.FPT_TTS_MODEL)) return withCors(errorResponse("FPT AI Factory đang khóa hoặc chưa cấu hình đầy đủ. Chỉ bật khi đã có voucher/hạn mức an toàn.", 503), origin);
+      if (provider === "edge" && env.EDGE_TTS_ENABLED !== "true") return withCors(errorResponse("Edge TTS cộng đồng đang khóa trên máy chủ.", 503), origin);
+      if (provider === "edge" && !EDGE_TTS_VOICES.has(voice)) return withCors(errorResponse("Giọng Edge TTS không hợp lệ."), origin);
       if (provider === "ttsdotai" && env.TTSAI_TTS_ENABLED !== "true") return withCors(errorResponse("TTS.ai Piper đang khóa trên máy chủ.", 503), origin);
       if (provider === "fishaudio" && (env.FISH_AUDIO_TTS_ENABLED !== "true" || !env.FISH_AUDIO_API_KEY)) return withCors(errorResponse("Fish Audio đang tắt hoặc chưa có API key.", 503), origin);
       if (provider === "fishaudio" && voice !== FISH_AUDIO_BABY_VOICE_ID) return withCors(errorResponse("Giọng Baby Voice Fish Audio không hợp lệ."), origin);
@@ -389,6 +409,7 @@ export default {
         : provider === "azure" ? await fetchAzure(text, voice, speed, env)
         : provider === "fishaudio" ? await fetchFishAudio(text, voice, speed, env)
         : provider === "elevenlabs" ? await fetchElevenLabs(text, voice, speed, env)
+        : provider === "edge" ? await fetchEdgeTts(text, voice, speed, env)
         : await fetchTtsAi(text, voice, speed);
       const headers = new Headers(audio.headers);
       headers.set("Access-Control-Allow-Origin", origin);
