@@ -49,6 +49,11 @@ test("browser TTS fetches community model weights without persistent caching or 
   assert.match(runtime, /ort\.webgpu\.min\.js/);
   assert.match(runtime, /"webgpu"/);
   assert.match(runtime, /"wasm"/);
+  assert.match(runtime, /durationPredictor: sessions\[0\]/);
+  assert.match(runtime, /textEncoder: sessions\[1\]/);
+  assert.match(runtime, /vectorEstimator: sessions\[2\]/);
+  assert.match(runtime, /vocoder: sessions\[3\]/);
+  assert.match(runtime, /e5c8c218e93c1d8daa53bfe0e62b8fbc5a5e991d/);
   assert.doesNotMatch(runtime, /geed-audio-tts|api\.tts\.ai|text-to-speech\//);
   assert.doesNotMatch(workspace, /geed-audio-tts|Turnstile|ELEVENLABS|TTS\.ai|Azure Speech/);
   assert.match(workspace, /loadKorvaTts/);
