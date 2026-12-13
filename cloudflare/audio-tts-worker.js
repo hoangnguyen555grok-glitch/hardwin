@@ -2,7 +2,7 @@ const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache
 const GOOGLE_VOICES = new Set(["vi-VN-Standard-A", "vi-VN-Standard-B", "vi-VN-Standard-C", "vi-VN-Standard-D"]);
 const AZURE_VOICES = new Set(["vi-VN-HoaiMyNeural", "vi-VN-NamMinhNeural"]);
 const TTSAI_VOICES = new Set(["vi_VN-vivos-x_low"]);
-const ELEVENLABS_VOICES = new Set(["BjSPUmVnSPbJJmGqO5KI", "isrVKAi17hXNfKdoe8ha"]);
+const ELEVENLABS_VOICES = new Set(["BjSPUmVnSPbJJmGqO5KI", "isrVKAi17hXNfKdoe8ha", "Vr1jwoqy1MDvyAPwDY9C"]);
 const FISH_AUDIO_BABY_VOICE_ID = "01f5309946a64875baec1e2ab21acc1c";
 const MAX_REQUEST_BYTES = 24000;
 const RATE_LIMIT_WINDOW = 60;
@@ -191,13 +191,13 @@ async function fetchFishAudio(text, voice, speed, env) {
 }
 
 async function fetchElevenLabs(text, voice, speed, env) {
-  if (!env.ELEVENLABS_API_KEY) throw new Error("ElevenLabs chưa được cấu hình.");
+  if (env.ELEVENLABS_TTS_ENABLED !== "true" || !env.ELEVENLABS_API_KEY) throw new Error("ElevenLabs chưa được bật hoặc chưa cấu hình.");
   if (!ELEVENLABS_VOICES.has(voice)) throw new Error("Giọng ElevenLabs không hợp lệ.");
-  if (text.length > 500) throw new Error("ElevenLabs giới hạn an toàn 500 ký tự mỗi lượt.");
+  if (text.length > 2000) throw new Error("ElevenLabs giới hạn 2.000 ký tự mỗi lượt để đủ một đoạn thuyết minh khoảng hai phút.");
   const response = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(voice) + "?output_format=mp3_44100_128", {
     method: "POST",
     headers: { "xi-api-key": env.ELEVENLABS_API_KEY, "Content-Type": "application/json", "Accept": "audio/mpeg" },
-    body: JSON.stringify({ text, model_id: "eleven_flash_v2_5", voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: Math.max(0.75, Math.min(1.2, speed)) } })
+    body: JSON.stringify({ text, model_id: "eleven_flash_v2_5", voice_settings: { stability: 0.68, similarity_boost: 0.8, use_speaker_boost: true, speed: Math.max(0.85, Math.min(1.15, speed)) } })
   });
   if (!response.ok) { const detail = await response.text().catch(() => ""); throw new Error("ElevenLabs TTS lỗi HTTP " + response.status + (detail ? ": " + detail.slice(0, 160) : "")); }
   const type = response.headers.get("content-type") || "audio/mpeg";
@@ -273,10 +273,10 @@ export default {
           azure: env.AZURE_TTS_ENABLED === "true" && Boolean(env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION),
           ttsdotai: env.TTSAI_TTS_ENABLED === "true",
           fishaudio: env.FISH_AUDIO_TTS_ENABLED === "true" && Boolean(env.FISH_AUDIO_API_KEY),
-          elevenlabs: Boolean(env.ELEVENLABS_API_KEY)
+          elevenlabs: env.ELEVENLABS_TTS_ENABLED === "true" && Boolean(env.ELEVENLABS_API_KEY)
         },
         maxCharacters: 5000,
-        characterLimits: { ttsdotai: 500, fishaudio: 5000, elevenlabs: 500, azure: 5000, fpt: 5000, google: 5000 },
+        characterLimits: { ttsdotai: 500, fishaudio: 5000, elevenlabs: 2000, azure: 5000, fpt: 5000, google: 5000 },
         ttsAiDailyCharactersPerIp: 5000,
         outputFormat: "mp3-or-wav",
         security: {
@@ -315,7 +315,7 @@ export default {
       return withCors(errorResponse("Yêu cầu vượt quá dung lượng cho phép.", 413), origin);
     }
 
-    if (!(env.FPT_TTS_ENABLED === "true" && env.FPT_TTS_API_KEY && env.FPT_TTS_API_URL && env.FPT_TTS_MODEL) && !(env.GOOGLE_TTS_ENABLED === "true" && env.GOOGLE_TTS_API_KEY) && !(env.AZURE_TTS_ENABLED === "true" && env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION) && env.TTSAI_TTS_ENABLED !== "true" && !(env.FISH_AUDIO_TTS_ENABLED === "true" && env.FISH_AUDIO_API_KEY) && !env.ELEVENLABS_API_KEY) {
+    if (!(env.FPT_TTS_ENABLED === "true" && env.FPT_TTS_API_KEY && env.FPT_TTS_API_URL && env.FPT_TTS_MODEL) && !(env.GOOGLE_TTS_ENABLED === "true" && env.GOOGLE_TTS_API_KEY) && !(env.AZURE_TTS_ENABLED === "true" && env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION) && env.TTSAI_TTS_ENABLED !== "true" && !(env.FISH_AUDIO_TTS_ENABLED === "true" && env.FISH_AUDIO_API_KEY) && !(env.ELEVENLABS_TTS_ENABLED === "true" && env.ELEVENLABS_API_KEY)) {
       return withCors(errorResponse("Chưa bật nhà cung cấp giọng đọc nào trên máy chủ.", 503), origin);
     }
 
@@ -340,8 +340,8 @@ export default {
       if (provider === "ttsdotai" && env.TTSAI_TTS_ENABLED !== "true") return withCors(errorResponse("TTS.ai Piper đang khóa trên máy chủ.", 503), origin);
       if (provider === "fishaudio" && (env.FISH_AUDIO_TTS_ENABLED !== "true" || !env.FISH_AUDIO_API_KEY)) return withCors(errorResponse("Fish Audio đang tắt hoặc chưa có API key.", 503), origin);
       if (provider === "fishaudio" && voice !== FISH_AUDIO_BABY_VOICE_ID) return withCors(errorResponse("Giọng Baby Voice Fish Audio không hợp lệ."), origin);
-      if (provider === "elevenlabs" && !env.ELEVENLABS_API_KEY) return withCors(errorResponse("ElevenLabs chưa được cấu hình.", 503), origin);
-      if (provider === "elevenlabs" && text.length > 500) return withCors(errorResponse("ElevenLabs giới hạn 500 ký tự mỗi lượt để kiểm soát hạn mức.", 413), origin);
+      if (provider === "elevenlabs" && (env.ELEVENLABS_TTS_ENABLED !== "true" || !env.ELEVENLABS_API_KEY)) return withCors(errorResponse("ElevenLabs chưa được bật hoặc chưa cấu hình.", 503), origin);
+      if (provider === "elevenlabs" && text.length > 2000) return withCors(errorResponse("ElevenLabs giới hạn 2.000 ký tự mỗi lượt để kiểm soát hạn mức.", 413), origin);
       if (provider === "elevenlabs" && !ELEVENLABS_VOICES.has(voice)) return withCors(errorResponse("Giọng ElevenLabs không hợp lệ."), origin);
       if (provider === "ttsdotai" && text.length > 500) return withCors(errorResponse("Gói TTS.ai miễn phí ẩn danh giới hạn 500 ký tự mỗi lượt.", 413), origin);
       if (provider === "google" && !(env.GOOGLE_TTS_ENABLED === "true" && env.GOOGLE_TTS_API_KEY)) return withCors(errorResponse("Google TTS đang khóa hoặc chưa cấu hình đầy đủ. Chỉ bật sau khi đặt giới hạn chi tiêu.", 503), origin);
