@@ -1,6 +1,7 @@
 'use strict';
 
 const { getBearerToken, verifySupabaseUser, readConfig } = require('../../lib/supabase-ai-gateway');
+const { getOperatorUser } = require('../../lib/operator-access');
 const { buildMaterialPage, normalizeMaterial, plainText } = require('../../lib/notion-materials');
 
 const DEFAULT_DATA_SOURCE_ID = '421d38d6-eafa-8116-8ec2-000bff1b1ed1';
@@ -10,7 +11,7 @@ function send(res, status, payload) {
   res.statusCode = status;
   res.setHeader('content-type', 'application/json; charset=utf-8');
   res.setHeader('cache-control', 'no-store');
-  res.setHeader('vary', 'Authorization');
+  res.setHeader('vary', 'Authorization, Cookie');
   res.end(JSON.stringify(payload));
 }
 function notionConfig(env = process.env) {
@@ -40,6 +41,8 @@ async function notionRequest(config, method, path, body) {
   return payload;
 }
 async function currentUser(req) {
+  const operator = getOperatorUser(req);
+  if (operator) return operator;
   const config = readConfig();
   if (!config) return null;
   const token = getBearerToken(req);
