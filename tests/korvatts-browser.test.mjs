@@ -64,7 +64,7 @@ test("browser TTS fetches community model weights without persistent caching or 
   assert.match(workspace, /storeGeneratedAudio\(activeAudioBlob, activeFilename\)/);
 });
 
-test("the voice workspace exposes only the on-device Vietnamese female voice", async () => {
+test("the voice workspace exposes the on-device female voice and optional Piper fallback", async () => {
   const html = await readFile(new URL("../audio.html", import.meta.url), "utf8");
   assert.match(html, /Giọng nói Geed · Phương Linh/);
   assert.match(html, /KorvaTTS · giọng nữ/);
