@@ -3300,20 +3300,29 @@ async function fetchPrivateMaterials(){
  return payload.items;
 }
 
+function isPrivateMaterialImage(item){
+ if(['Âm thanh','Nhạc','Giọng đọc','Hiệu ứng âm thanh'].includes(item?.type))return false;
+ if(['Hình ảnh','Texture'].includes(item?.type))return true;
+ const raw=String(item?.previewUrl||item?.fileUrl||'').trim();
+ if(!raw)return false;
+ try{
+  const url=new URL(raw);
+  if(url.protocol!=='https:')return false;
+  return /\.(?:avif|bmp|gif|jpe?g|png|webp)$/i.test(url.pathname);
+ }catch{return false}
+}
+
 async function bridgeInsertPrivateMaterial(item){
  if(symbolEditId)throw new Error('Hãy thoát chế độ chỉnh sửa MovieClip trước khi thêm vật liệu.');
  const materialId=String(item?.id||'');
  if(!/^[0-9a-f-]{32,36}$/i.test(materialId))throw new Error('Mã vật liệu cá nhân không hợp lệ.');
  const name=String(item.name||'Vật liệu cá nhân').slice(0,100);
- if(['Hình ảnh','Texture'].includes(item.type)){
-  const isNotionFile=item.storage==='Notion'&&Boolean(item.notionFileName);
-  const url=isNotionFile
-   ?await fetchPrivateMaterialImageUrl(materialId)
-   :safeCommunityAssetUrl(item.previewUrl||item.fileUrl);
+ if(isPrivateMaterialImage(item)){
+  const url=await fetchPrivateMaterialImageUrl(materialId);
   const img=new Image();
-  if(url.startsWith('https://'))img.crossOrigin='anonymous';
-  await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('Không tải được ảnh. Hãy kiểm tra tệp Notion hoặc đường dẫn ảnh bên ngoài.'));img.src=url});
-  if(!img.naturalWidth||!img.naturalHeight)throw new Error('Ảnh không có kích thước hợp lệ.');
+  img.decoding='async';
+  await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('Geed đã nhận được liên kết nhưng không giải mã được ảnh xem trước. Hãy thử mở ảnh ở thẻ Notion.'));img.src=url});
+  if(!img.complete||!img.naturalWidth||!img.naturalHeight)throw new Error('Ảnh đã tải nhưng không có kích thước hợp lệ.');
   const localAssetId='private-'+materialId;
   let resource=(resourceLibrary.images||[]).find(entry=>entry.id===localAssetId);
   if(!resource){
@@ -3324,17 +3333,26 @@ async function bridgeInsertPrivateMaterial(item){
    delete resource.externalUrl;
   }
   const scale=Math.min(520/img.naturalWidth,420/img.naturalHeight,1);
-  const created=makeObject('image',{name,width:img.naturalWidth*scale,height:img.naturalHeight*scale,src:name,img,dataUrl:url,assetId:localAssetId,privateMaterialId:materialId});
-  renderResourceLibrary();renderAll();
-  return {ok:true,created:{id:created.id,name:created.name,type:'image',privateMaterialId:materialId},message:'Đã thêm ảnh Notion vào timeline và Resource Library của dự án.'};
+  const created=makeObject('image',{
+   name,width:img.naturalWidth*scale,height:img.naturalHeight*scale,
+   x:W/2,y:H/2,src:name,img,dataUrl:url,assetId:localAssetId,
+   privateMaterialId:materialId,inFrame:frame,outFrame:MAX,visible:true
+  });
+  if(!created||created.type!=='image'||!objects().some(entry=>entry.id===created.id)||selected()?.id!==created.id){
+   throw new Error('Ảnh đã tải nhưng chưa được gắn vào layer trên sân khấu. Hãy thử lại.');
+  }
+  renderResourceLibrary();
+  renderAll();
+  draw();
+  return {ok:true,created:{id:created.id,name:created.name,type:'image',privateMaterialId:materialId},message:'Ảnh đã được đưa lên sân khấu và chọn sẵn để chỉnh sửa.'};
  }
  if(['Âm thanh','Nhạc','Giọng đọc','Hiệu ứng âm thanh'].includes(item.type)){
-  const url=safeCommunityAssetUrl(item.previewUrl||item.fileUrl);
+  const url=safeCommunityAssetUrl(item.fileUrl||item.previewUrl);
   const created=makeObject('audio',{name,dataUrl:url,externalUrl:url,privateMaterialId:materialId,audioStartFrame:frame,inFrame:frame,outFrame:MAX,volume:.8});
   createAudioPlayer(created);renderAll();
   return {ok:true,created:{id:created.id,name:created.name,type:'audio',privateMaterialId:materialId},message:'Đã thêm âm thanh cá nhân vào timeline.'};
  }
- throw new Error('Edit hiện hỗ trợ chèn Hình ảnh, Texture và Âm thanh. Video và font chưa được nối vào timeline.');
+ throw new Error('Tài nguyên này chưa có ảnh xem trước hoặc định dạng có thể đưa vào Edit. File FLA/MOHO gốc vẫn ở nguồn ngoài.');
 }
 
 async function refreshSavedPrivateMaterialUrls(knownMaterials=null){
@@ -3410,7 +3428,7 @@ async function consumePrivateMaterialHandoff(knownMaterials=null){
   const item=materials.find(entry=>entry&&entry.id===materialId);
   if(!item)throw new Error('Không tìm thấy vật liệu này trong thư viện của tài khoản đang đăng nhập.');
   const result=await bridgeInsertPrivateMaterial(item);
-  toast('Đã đưa '+(result.created?.name||'vật liệu cá nhân')+' vào Edit.');
+  toast(result.created?.type==='image'?'Đã đưa '+(result.created?.name||'ảnh')+' lên sân khấu. Layer ảnh đã được chọn.':'Đã đưa '+(result.created?.name||'vật liệu cá nhân')+' vào Edit.');
   recordHistory();
  }catch(error){toast(error?.message||'Không thể đưa vật liệu cá nhân vào Edit.')}
 }

@@ -14,8 +14,9 @@ const library = fs.readFileSync(path.join(root, 'lib/material-library.js'), 'utf
 test('personal material cards offer Edit handoff for image, texture and audio assets', () => {
   assert.match(page, /id="materialsGrid"/);
   assert.match(library, /function supportsEditor\(item\)/);
-  assert.match(library, /"Hình ảnh", "Texture", "Âm thanh", "Nhạc", "Giọng đọc", "Hiệu ứng âm thanh"/);
-  assert.match(library, /"＋ Thêm vào Edit"/);
+  assert.match(library, /AUDIO_MATERIAL_TYPES/);
+  assert.match(library, /getMaterialPreviewKind\(item\) === "image"/);
+  assert.match(library, /"＋ Dùng ảnh xem trước trong Edit"/);
   assert.match(library, /use\.disabled = !\(item\.previewUrl \|\| item\.fileUrl\)/);
 });
 
@@ -34,7 +35,7 @@ test('editor rechecks private material access with the signed-in Supabase access
 
 test('personal images enter both the stage and reusable project resource library', () => {
   assert.match(editor, /resource=\{id:localAssetId,name,dataUrl:url,privateMaterialId:materialId/);
-  assert.match(editor, /makeObject\('image'.*privateMaterialId:materialId/);
+  assert.match(editor, /makeObject\('image',[\s\S]*privateMaterialId:materialId/);
   assert.match(editor, /privateMaterialId:asset\.privateMaterialId\|\|undefined/);
   assert.match(editor, /makeObject\('audio'.*privateMaterialId:materialId/);
 });
@@ -57,4 +58,14 @@ test('editor inline JavaScript remains syntactically valid', () => {
 test('private library handoff does not upload or copy source files into GitHub or R2', () => {
   assert.doesNotMatch(library, /FileReader|localStorage|indexedDB|R2/);
   assert.match(editor, /tệp không được tải lên Geed Hardwin/);
+});
+
+test('editor accepts a real image cover for records whose original project type is Khác', () => {
+  assert.match(library, /getMaterialPreviewKind\(item\) === "image"/);
+  assert.match(library, /Dùng ảnh xem trước trong Edit/);
+  assert.match(editor, /function isPrivateMaterialImage\(item\)/);
+  assert.match(editor, /fetchPrivateMaterialImageUrl\(materialId\)/);
+  assert.match(editor, /Ảnh đã được đưa lên sân khấu/);
+  assert.match(editor, /Layer ảnh đã được chọn/);
+  assert.match(editor, /x:W\/2,y:H\/2/);
 });

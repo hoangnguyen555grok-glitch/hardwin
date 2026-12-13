@@ -3,8 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  isAllowedNotionFileUrl, canReadMaterial, getNotionImageFile,
-  imageMimeType, MAX_IMAGE_BYTES, DEFAULT_DATA_SOURCE_ID
+  isAllowedNotionFileUrl, isAllowedMaterialPreviewUrl, canReadMaterial,
+  getNotionImageFile, getMaterialImageSource, imageMimeType,
+  MAX_IMAGE_BYTES, DEFAULT_DATA_SOURCE_ID
 } = require('../api/materials/file')._test;
 
 const userId = '12345678-1234-1234-1234-123456789abc';
@@ -58,4 +59,31 @@ test('image MIME detection allows common safe raster formats only', () => {
   assert.equal(imageMimeType('text/html', 'asset.png'), null);
   assert.equal(imageMimeType('text/html', 'asset.html'), null);
   assert.equal(MAX_IMAGE_BYTES, 25 * 1024 * 1024);
+});
+
+test('image proxy only accepts the public animation-cover CDN path for external previews', () => {
+  const cover = 'https://hoathinhgau.com/cdn/images/material/cover-material/20250804-1-37cc359b.jpg';
+  assert.equal(isAllowedMaterialPreviewUrl(cover), true);
+  assert.equal(isAllowedMaterialPreviewUrl('https://www.hoathinhgau.com/cdn/images/material/cover-material/cover.png'), true);
+  assert.equal(isAllowedMaterialPreviewUrl('http://hoathinhgau.com/cdn/images/material/cover-material/cover.png'), false);
+  assert.equal(isAllowedMaterialPreviewUrl('https://hoathinhgau.com/download-gate/?slug=asset'), false);
+  assert.equal(isAllowedMaterialPreviewUrl('https://hoathinhgau.com/cdn/images/other/cover.png'), false);
+  assert.equal(isAllowedMaterialPreviewUrl('https://evil.example/cdn/images/material/cover-material/cover.png'), false);
+  assert.equal(isAllowedMaterialPreviewUrl('https://hoathinhgau.com.evil.example/cdn/images/material/cover-material/cover.png'), false);
+  assert.equal(isAllowedMaterialPreviewUrl('https://user:pass@hoathinhgau.com/cdn/images/material/cover-material/cover.png'), false);
+});
+
+test('material image source selects the explicit public cover, then safely falls back to a Notion attachment', () => {
+  const cover = 'https://hoathinhgau.com/cdn/images/material/cover-material/20250804-1-37cc359b.jpg';
+  assert.deepEqual(getMaterialImageSource({
+    properties: { 'Link xem trước': { url: cover } }
+  }), { name: '20250804-1-37cc359b.jpg', url: cover, source: 'preview' });
+
+  const notionUrl = 'https://prod-files-secure.s3.us-west-2.amazonaws.com/file.jpeg?signature=abc';
+  assert.deepEqual(getMaterialImageSource({
+    properties: {
+      'Link xem trước': { url: 'https://evil.example/file.png' },
+      'Tệp Notion': { files: [{ name: 'nv08_lao_tuong.jpeg', type: 'file', file: { url: notionUrl } }] }
+    }
+  }), { name: 'nv08_lao_tuong.jpeg', url: notionUrl, source: 'notion' });
 });
