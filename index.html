@@ -3663,6 +3663,7 @@ let aiAgentBusy=false;
 let aiAgentConversation=[];
 let aiAgentPendingClarification=null;
 let aiAgentUserId=null;
+let aiAgentOperator=false;
 let agentPrivateMaterialCatalog=[];
 
 let aiProviderStatusSerial=0;
@@ -3694,7 +3695,7 @@ async function refreshAgentProviderStatus(){
 function updateAgentStatus(authenticated){
  const account=$('aiBridgeAccountStatus'),ai=$('aiBridgeAiStatus');
  if(account){
-  account.textContent=authenticated?'Google đã đăng nhập':'Chưa đăng nhập';
+  account.textContent=authenticated?(aiAgentOperator?'Phiên điều khiển riêng đã mở':'Google đã đăng nhập'):'Chưa đăng nhập';
   account.classList.toggle('pending',!authenticated);
  }
  if(ai){
@@ -3705,6 +3706,7 @@ function updateAgentStatus(authenticated){
  else aiProviderStatusSerial++;
 }
 window.addEventListener('geed-auth-change',event=>{
+ aiAgentOperator=event.detail?.operatorAuthenticated===true;
  const nextUserId=event.detail?.user?.id||null;
  if(nextUserId!==aiAgentUserId){
   aiAgentConversation=[];
