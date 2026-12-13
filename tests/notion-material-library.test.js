@@ -105,5 +105,5 @@ test('Notion pagination accepts opaque cursors longer than the old 200-character
   assert.equal(readNotionCursor('  '), '');
   assert.throws(() => readNotionCursor('x'.repeat(4097)), /Cursor/);
   assert.throws(() => readNotionCursor(['duplicate', 'cursor']), /Cursor/);
-  assert.throws(() => readNotionCursor('bad\\u0000cursor'), /Cursor/);
+  assert.throws(() => readNotionCursor('bad' + String.fromCharCode(0) + 'cursor'), /Cursor/);
 });
