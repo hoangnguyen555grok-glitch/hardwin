@@ -4256,16 +4256,19 @@ async function consumeCommunityAssetHandoff(){
  try{
   assetId=sessionStorage.getItem('geedCommunityAssetHandoff');
   usePreview=sessionStorage.getItem('geedCommunityAssetHandoffMode')==='preview';
-  sessionStorage.removeItem('geedCommunityAssetHandoff');
-  sessionStorage.removeItem('geedCommunityAssetHandoffMode');
  }catch{return}
  if(!assetId)return;
  try{
   const result=await bridgeAddCommunityAsset({assetId,usePreview});
+  // Keep the selected asset in session storage until the stage insertion succeeds.
+  sessionStorage.removeItem('geedCommunityAssetHandoff');
+  sessionStorage.removeItem('geedCommunityAssetHandoffMode');
   const destination=result.created?.type==='image'?'lên sân khấu':'vào timeline';
   toast('Đã đưa '+(result.created?.name||'vật liệu')+' từ Kho cộng đồng '+destination+'.');
   recordHistory();
- }catch(error){toast(error?.message||'Không thể đưa vật liệu vào editor.')}
+ }catch(error){
+  toast((error?.message||'Không thể đưa vật liệu vào editor.')+' Tài nguyên vẫn được giữ để bạn có thể thử lại.');
+ }
 }
 window.addEventListener('load',async()=>{
   await autosaveRestorePromise;
