@@ -14,7 +14,8 @@ const library = fs.readFileSync(path.join(root, 'lib/material-library.js'), 'utf
 test('personal material cards offer Edit handoff for image, texture and audio assets', () => {
   assert.match(page, /id="materialsGrid"/);
   assert.match(library, /function supportsEditor\(item\)/);
-  assert.match(library, /"Hình ảnh", "Texture", "Âm thanh", "Nhạc", "Giọng đọc", "Hiệu ứng âm thanh"/);
+  assert.match(library, /AUDIO_MATERIAL_TYPES/);
+  assert.match(library, /getMaterialPreviewKind\(item\) === "image"/);
   assert.match(library, /"＋ Dùng ảnh xem trước trong Edit"/);
   assert.match(library, /use\.disabled = !\(item\.previewUrl \|\| item\.fileUrl\)/);
 });
