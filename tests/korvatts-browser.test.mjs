@@ -74,7 +74,7 @@ test("the voice workspace exposes the on-device female voice and optional Piper 
   assert.match(html, /id="generatePiperFallback"/);
   assert.match(html, /500 ký tự\/lượt/);
   assert.doesNotMatch(html, /id="audioProvider"|id="connectAudioEngine"/);
-  assert.match(html, /không đưa trọng số vào GitHub hoặc gói Vercel/);
+  assert.match(html, /không lưu model vào GitHub, Vercel, IndexedDB hoặc Cache Storage/);
 });
 
 test("generated audio is put in temporary browser handoff only after the Edit button is clicked", async () => {
