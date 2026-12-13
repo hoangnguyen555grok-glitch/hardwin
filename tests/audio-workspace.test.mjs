@@ -574,3 +574,16 @@ test("Azure F0 dedicated limiter caps requests at its configured threshold", asy
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("audio workspace exposes distinct local, legacy Edge and Piper engines", async () => {
+  const html = await readFile(new URL("../audio.html", import.meta.url), "utf8");
+  const source = await readFile(new URL("../lib/audio-workspace.mjs", import.meta.url), "utf8");
+  assert.match(html, /id="audioEngine"/);
+  assert.match(html, /value="edge"/);
+  assert.match(html, /value="piper"/);
+  assert.match(html, /vi-VN-HoaiMyNeural/);
+  assert.match(html, /vi-VN-NamMinhNeural/);
+  assert.match(source, /generateRemoteSpeech\("edge"\)/);
+  assert.match(source, /generateRemoteSpeech\("ttsdotai"\)/);
+});
