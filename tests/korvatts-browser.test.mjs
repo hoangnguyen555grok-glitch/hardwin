@@ -71,7 +71,9 @@ test("the voice workspace exposes the on-device female voice and optional Piper 
   assert.match(html, /id="sendAudioToEditor"/);
   assert.match(html, /id="audioSpeed"/);
   assert.match(html, /id="audioQuality"/);
-  assert.match(html, /id="generatePiperFallback"/);
+  assert.match(html, /id="audioEngine"/);
+  assert.match(html, /vi-VN-HoaiMyNeural/);
+  assert.match(html, /vi-VN-NamMinhNeural/);
   assert.match(html, /500 ký tự\/lượt/);
   assert.doesNotMatch(html, /id="audioProvider"|id="connectAudioEngine"/);
   assert.match(html, /không lưu model vào GitHub, Vercel, IndexedDB hoặc Cache Storage/);
