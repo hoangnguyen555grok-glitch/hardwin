@@ -3280,17 +3280,14 @@ async function fetchPrivateMaterialImageUrl(materialId){
   throw new Error(payload.error||'Không tải được ảnh gốc từ Notion.');
  }
  const blob=await response.blob();
- if(!/^image\\/(?:jpeg|png|webp|gif|avif|bmp)$/i.test(blob.type)){
+ if(!['image/jpeg','image/png','image/webp','image/gif','image/avif','image/bmp'].includes(String(blob.type||'').toLowerCase())){
   throw new Error('Tệp Notion này không phải định dạng ảnh được hỗ trợ.');
  }
- const previous=privateMaterialObjectUrls.get(materialId);
- if(previous)URL.revokeObjectURL(previous);
+ const cached=privateMaterialObjectUrls.get(materialId);
+ if(cached)return cached;
  const objectUrl=URL.createObjectURL(blob);
  privateMaterialObjectUrls.set(materialId,objectUrl);
  return objectUrl;
-}
-
-window.addEventListener('geed-auth-change',()=>{
  privateMaterialObjectUrls.forEach(url=>URL.revokeObjectURL(url));
  privateMaterialObjectUrls.clear();
 });
