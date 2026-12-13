@@ -4,6 +4,7 @@ const { getBearerToken, verifySupabaseUser, readConfig } = require('../../lib/su
 const { plainText } = require('../../lib/notion-materials');
 
 const NOTION_VERSION = '2026-03-11';
+const DEFAULT_DATA_SOURCE_ID = '421d38d6-eafa-8116-8ec2-000bff1b1ed1';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 const IMAGE_MIME_TYPES = new Set([
@@ -31,7 +32,9 @@ function isAllowedNotionFileUrl(raw) {
     /^prod-files-secure\.s3(?:\.[a-z0-9-]+)?\.amazonaws\.com$/i.test(url.hostname);
 }
 
-function canReadMaterial(page, userId) {
+function canReadMaterial(page, userId, dataSourceId = DEFAULT_DATA_SOURCE_ID) {
+  const parentDataSourceId = String(page?.parent?.data_source_id || '').trim();
+  if (!parentDataSourceId || parentDataSourceId !== dataSourceId) return false;
   const owner = plainText(page?.properties?.['Người tạo']).trim();
   return !owner || owner === userId || !UUID_RE.test(owner);
 }
@@ -87,7 +90,8 @@ module.exports = async function handler(req, res) {
       });
     }
     const page = await pageResponse.json();
-    if (!canReadMaterial(page, user.id)) {
+    const dataSourceId = String(process.env.GEED_NOTION_DATA_SOURCE_ID || DEFAULT_DATA_SOURCE_ID).trim();
+    if (!canReadMaterial(page, user.id, dataSourceId)) {
       return send(res, 404, { error: 'Không tìm thấy vật liệu trong thư viện của tài khoản này.' });
     }
 
@@ -130,5 +134,5 @@ module.exports = async function handler(req, res) {
 
 module.exports._test = {
   isAllowedNotionFileUrl, canReadMaterial, getNotionImageFile,
-  imageMimeType, MAX_IMAGE_BYTES
+  imageMimeType, MAX_IMAGE_BYTES, DEFAULT_DATA_SOURCE_ID
 };
