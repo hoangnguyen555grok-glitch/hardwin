@@ -3308,7 +3308,7 @@ function isPrivateMaterialImage(item){
  try{
   const url=new URL(raw);
   if(url.protocol!=='https:')return false;
-  return /\\.(?:avif|bmp|gif|jpe?g|png|webp)$/i.test(url.pathname);
+  return /\.(?:avif|bmp|gif|jpe?g|png|webp)$/i.test(url.pathname);
  }catch{return false}
 }
 
