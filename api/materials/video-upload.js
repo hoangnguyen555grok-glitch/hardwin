@@ -1,6 +1,7 @@
 'use strict';
 
 const { getBearerToken, verifySupabaseUser, readConfig } = require('../../lib/supabase-ai-gateway');
+const { getOperatorUser } = require('../../lib/operator-access');
 const { validateVideoUpload, buildVideoMaterialPage, CHUNK_BYTES, MAX_VIDEO_BYTES } = require('../../lib/notion-video-upload');
 
 const DEFAULT_DATA_SOURCE_ID = '421d38d6-eafa-8116-8ec2-000bff1b1ed1';
@@ -11,7 +12,7 @@ function send(res, status, payload) {
   res.statusCode = status;
   res.setHeader('content-type', 'application/json; charset=utf-8');
   res.setHeader('cache-control', 'no-store');
-  res.setHeader('vary', 'Authorization');
+  res.setHeader('vary', 'Authorization, Cookie');
   res.end(JSON.stringify(payload));
 }
 function notionConfig(env = process.env) {
@@ -74,6 +75,8 @@ function isUuid(value) {
   return /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
 }
 async function currentUser(req) {
+  const operator = getOperatorUser(req);
+  if (operator) return operator;
   const config = readConfig();
   const token = getBearerToken(req);
   if (!config || !token) return null;

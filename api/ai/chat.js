@@ -14,12 +14,13 @@ const {
   estimateProviderCost,
   createRequestId
 } = require('../../lib/supabase-ai-gateway');
+const { getOperatorUser } = require('../../lib/operator-access');
 
 function send(res, status, payload) {
   res.statusCode = status;
   res.setHeader('content-type', 'application/json; charset=utf-8');
   res.setHeader('cache-control', 'no-store');
-  res.setHeader('vary', 'Authorization');
+  res.setHeader('vary', 'Authorization, Cookie');
   res.end(JSON.stringify(payload));
 }
 
@@ -63,16 +64,19 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  const token = getBearerToken(req);
-  if (!token) return send(res, 401, { error: 'Sign in with Google to use AI.', code: 'AUTH_REQUIRED' });
-
-  let user;
-  try {
-    user = await verifySupabaseUser({ token, config });
-  } catch {
-    return send(res, 503, { error: 'Account verification is temporarily unavailable.', code: 'AUTH_SERVICE_UNAVAILABLE' });
+  // A signed operator cookie is a private owner-only session. Prefer it when present;
+  // ordinary Google sessions retain their existing per-account authorization.
+  let user = getOperatorUser(req);
+  if (!user) {
+    const token = getBearerToken(req);
+    if (!token) return send(res, 401, { error: 'Sign in with Google or unlock the private operator session.', code: 'AUTH_REQUIRED' });
+    try {
+      user = await verifySupabaseUser({ token, config });
+    } catch {
+      return send(res, 503, { error: 'Account verification is temporarily unavailable.', code: 'AUTH_SERVICE_UNAVAILABLE' });
+    }
+    if (!user) return send(res, 401, { error: 'Your session is invalid or expired. Sign in again.', code: 'INVALID_SESSION' });
   }
-  if (!user) return send(res, 401, { error: 'Your session is invalid or expired. Sign in again.', code: 'INVALID_SESSION' });
 
   let messages;
   let body;

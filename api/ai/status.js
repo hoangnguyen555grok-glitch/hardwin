@@ -2,6 +2,7 @@
 
 const { configuredProviders, providerOrder, resolveMaxTokens } = require('../../lib/ai-router');
 const { readConfig, getBearerToken, verifySupabaseUser } = require('../../lib/supabase-ai-gateway');
+const { getOperatorUser } = require('../../lib/operator-access');
 
 const COMMUNITY_PROVIDERS = Object.freeze({
   openrouter: 'OpenRouter Free',
@@ -15,7 +16,7 @@ function send(res, status, payload) {
   res.statusCode = status;
   res.setHeader('content-type', 'application/json; charset=utf-8');
   res.setHeader('cache-control', 'no-store');
-  res.setHeader('vary', 'Authorization');
+  res.setHeader('vary', 'Authorization, Cookie');
   res.end(JSON.stringify(payload));
 }
 
@@ -28,16 +29,17 @@ module.exports = async function handler(req, res) {
   const config = readConfig();
   if (!config) return send(res, 503, { error: 'AI account service is not configured.', code: 'AI_ACCOUNT_SERVICE_NOT_CONFIGURED' });
 
-  const token = getBearerToken(req);
-  if (!token) return send(res, 401, { error: 'Sign in with Google to inspect AI availability.', code: 'AUTH_REQUIRED' });
-
-  let user;
-  try {
-    user = await verifySupabaseUser({ token, config });
-  } catch {
-    return send(res, 503, { error: 'Account verification is temporarily unavailable.', code: 'AUTH_SERVICE_UNAVAILABLE' });
+  let user = getOperatorUser(req);
+  if (!user) {
+    const token = getBearerToken(req);
+    if (!token) return send(res, 401, { error: 'Sign in with Google or unlock the private operator session.', code: 'AUTH_REQUIRED' });
+    try {
+      user = await verifySupabaseUser({ token, config });
+    } catch {
+      return send(res, 503, { error: 'Account verification is temporarily unavailable.', code: 'AUTH_SERVICE_UNAVAILABLE' });
+    }
+    if (!user) return send(res, 401, { error: 'Your session is invalid or expired.', code: 'INVALID_SESSION' });
   }
-  if (!user) return send(res, 401, { error: 'Your session is invalid or expired.', code: 'INVALID_SESSION' });
 
   const allowed = new Set(configuredProviders().filter(name =>
     Object.hasOwn(COMMUNITY_PROVIDERS, name) &&
