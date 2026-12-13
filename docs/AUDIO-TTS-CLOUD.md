@@ -28,6 +28,7 @@ Geed's primary narration option uses the professional Northern Vietnamese commun
 - The ElevenLabs API pricing page currently lists Flash/Turbo at about USD 0.04 per 1,000 characters. A 2,000-character narration is therefore about USD 0.08 in usage at the published rate, excluding subscription requirements and taxes.
 - The free plan does not provide API access to Voice Library voices and is personal/non-commercial. A paid plan is required for API Voice Library access and commercial usage. Starter is listed at USD 6/month with 30,000 credits; Creator at USD 22/month with 121,000 credits. Actual available characters depend on model credit rules and the connected account's plan.
 - The connected Worker secret already exists. Keep it server-side. The new `ELEVENLABS_TTS_ENABLED` variable must be explicitly set to `true` before the UI exposes this provider.
+- Upstream HTTP errors are mapped to safe categories (invalid key, voice access, unavailable voice, quota exhausted) without returning provider response bodies or secrets.
 - Do not promise a strict one-video-per-day quota: the Worker enforces 2,000 characters per request and the shared per-IP request limiter; the account's monthly credits are the billing ceiling. Monitor the ElevenLabs usage dashboard.
 
 The audio is streamed directly to the browser and is not persisted by the Worker.
