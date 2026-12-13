@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import worker from "../cloudflare/audio-tts-worker.js";
+import { encodePcmWav, enhanceSpeechBlob } from "../lib/audio-clarity.mjs";
 
 const origin = "https://geed.example";
 const env = {
@@ -309,6 +310,50 @@ test("voice workspace exposes Azure Vietnamese voices and submits the selected p
   assert.match(source, /Object\.hasOwn\(PROVIDERS, selected\)/);
   assert.match(source, /provider: selectedProvider/);
   assert.match(source, /ttsdotai: status\.providers\?\.ttsdotai === true/);
+  assert.match(source, /const fallback = \["azure", "ttsdotai"\]/);
+  assert.match(source, /if \(fallback === "ttsdotai" && !userSelectedSpeed/);
+  assert.match(source, /enhanceSpeechBlob\(originalAudioBlob\)/);
+  assert.match(source, /không gửi lại văn bản và không dùng thêm hạn mức TTS/);
+  const html = await readFile(new URL("../audio.html", import.meta.url), "utf8");
+  assert.match(html, /id="enhanceAudio"/);
+  assert.match(html, /id="restoreOriginalAudio"/);
+  assert.match(html, /id="sendAudioToEditor"/);
+  assert.match(html, /lọc tiếng ù, làm rõ phụ âm và cân bằng âm lượng/);
+});
+
+
+test("speech clarity exports valid normalized 16-bit PCM WAV without changing the original buffer", () => {
+  const samples = Float32Array.from([0.5, -0.5]);
+  const wav = encodePcmWav({
+    numberOfChannels: 1,
+    length: samples.length,
+    sampleRate: 16000,
+    getChannelData(channel) {
+      assert.equal(channel, 0);
+      return samples;
+    }
+  });
+  const view = new DataView(wav);
+  const ascii = (start, length) => String.fromCharCode(...new Uint8Array(wav, start, length));
+  assert.equal(wav.byteLength, 48);
+  assert.equal(ascii(0, 4), "RIFF");
+  assert.equal(ascii(8, 4), "WAVE");
+  assert.equal(ascii(12, 4), "fmt ");
+  assert.equal(view.getUint16(20, true), 1);
+  assert.equal(view.getUint16(22, true), 1);
+  assert.equal(view.getUint32(24, true), 16000);
+  assert.equal(view.getUint16(34, true), 16);
+  assert.equal(ascii(36, 4), "data");
+  assert.equal(view.getUint32(40, true), 4);
+  assert.ok(view.getInt16(44, true) > 28000);
+  assert.ok(view.getInt16(46, true) < -28000);
+  assert.equal(samples[0], 0.5);
+  assert.equal(samples[1], -0.5);
+});
+
+test("speech clarity rejects invalid audio buffers and empty blobs safely", async () => {
+  assert.throws(() => encodePcmWav({ numberOfChannels: 4, length: 1, sampleRate: 16000, getChannelData: () => new Float32Array([0]) }), /không hợp lệ/);
+  await assert.rejects(() => enhanceSpeechBlob(new Blob([])), /file âm thanh hợp lệ/);
 });
 
 test("generated TTS handoff imports a real audio file into the editor timeline player", async () => {
