@@ -267,7 +267,7 @@
           <label class="field-label" for="audioSpeed">Tốc độ đọc</label>
           <select class="voice-select" id="audioSpeed">
             <option value="1">Bình thường</option>
-            <option value="0.9">Chậm hơn nhẹ</option>
+            <option value="0.9">Chậm nhẹ · rõ chữ hơn</option>
             <option value="1.1">Nhanh hơn nhẹ</option>
             <option value="0.8">Chậm</option>
             <option value="1.2">Nhanh</option>
@@ -285,8 +285,11 @@
             </div>
             <audio id="generatedAudioPlayer" controls preload="metadata"></audio>
             <div class="voice-result-actions">
+              <button class="action-button" type="button" id="enhanceAudio" disabled>✧ Làm rõ giọng</button>
+              <button class="action-button" type="button" id="restoreOriginalAudio" hidden disabled>↶ Bản gốc</button>
               <button class="action-button primary" type="button" id="sendAudioToEditor" disabled>Đưa vào trình biên tập →</button>
             </div>
+            <p class="field-note">“Làm rõ giọng” xử lý nhẹ ngay trên trình duyệt: lọc tiếng ù, làm rõ phụ âm và cân bằng âm lượng. Không tải model, không gửi lại văn bản và không tiêu thêm hạn mức TTS. Bạn có thể nghe bản đã xử lý hoặc khôi phục bản gốc trước khi đưa vào Edit.</p>
             <p class="field-note">Âm thanh chỉ được giữ tạm trong trình duyệt để nghe và chuyển sang Edit; tự xóa ngay khi Edit nhận file hoặc sau 15 phút nếu bị bỏ quên. Không lưu vào R2, Supabase hay kho đám mây riêng.</p>
           </div>
         </section>

@@ -131,3 +131,17 @@ Configuration:
 - Worker variable: `AZURE_SPEECH_REGION` (e.g. `southeastasia`).
 - Create an Azure Speech resource on Free (F0), never S0. The application will not auto-enable this provider.
 - The service is invoked only after a user explicitly selects Azure and presses Generate.
+
+## Lightweight speech clarity in Geed
+
+After generating a clip, the audio workspace offers **Làm rõ giọng** (voice clarity). This is optional browser-side post-processing on the returned audio blob — it does not send the text to another provider, consume extra TTS quota, require a model download, or save a second persistent source file.
+
+The processing chain is intentionally gentle:
+- High-pass filtering to reduce low-frequency rumble.
+- A small low-mid reduction and a modest presence lift to improve intelligibility.
+- Gentle dynamics compression and peak normalization.
+- Export as 16-bit PCM WAV; the original generated audio remains available through **Bản gốc**.
+
+This is cleanup, not voice conversion or re-synthesis. It cannot repair mispronounced words or recover speech information that was absent in the generated source. Listen to both versions before sending the preferred result to Edit.
+
+The voice workspace automatically selects a configured free fallback when the default Azure F0 option is unavailable. Azure Neural remains preferred whenever Azure F0 is actually configured. The fallback does not enable any provider that is missing its server-side flag or credentials.
