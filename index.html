@@ -3316,7 +3316,7 @@ async function bridgeInsertPrivateMaterial(item){
    ?await fetchPrivateMaterialImageUrl(materialId)
    :safeCommunityAssetUrl(item.previewUrl||item.fileUrl);
   const img=new Image();
-  if(/^https:\\/\\//i.test(url))img.crossOrigin='anonymous';
+  if(url.startsWith('https://'))img.crossOrigin='anonymous';
   await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('Không tải được ảnh. Hãy kiểm tra tệp Notion hoặc đường dẫn ảnh bên ngoài.'));img.src=url});
   if(!img.naturalWidth||!img.naturalHeight)throw new Error('Ảnh không có kích thước hợp lệ.');
   const localAssetId='private-'+materialId;
