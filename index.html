@@ -3288,24 +3288,33 @@ async function bridgeAddCommunityAsset(args={}){
  const previewAvailable=asset.mediaType==='image'&&typeof asset.thumbnailUrl==='string'&&asset.thumbnailUrl.trim().length>0;
  if(asset.supportsEditor!==true&&!(usePreview&&previewAvailable))throw new Error('Vật liệu này chỉ có thể xem trước; chưa có ảnh xem trước được phép đưa vào Edit.');
  const sourceUrl=usePreview?asset.thumbnailUrl:asset.url;
- const url=safeCommunityAssetUrl(sourceUrl);
  const sourceName=String(asset.title||'Community asset').slice(0,100);
  const name=usePreview?sourceName+' · ảnh xem trước':sourceName;
  if(asset.mediaType==='image'){
-  const img=new Image();img.crossOrigin='anonymous';
-  await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('Không tải được ảnh. Hosting cần cho phép CORS từ website Geed Hardwin.'));img.src=url});
+  // Load community images through Geed's same-origin image endpoint. This avoids
+  // depending on third-party CORS headers while keeping canvas export readable.
+  const url='/api/community-assets/image?id='+encodeURIComponent(asset.id)+(usePreview?'&preview=1':'');
+  const img=new Image();img.decoding='async';
+  await new Promise((resolve,reject)=>{
+   img.onload=resolve;
+   img.onerror=()=>reject(new Error('Geed không tải được ảnh từ kho cộng đồng. Hãy kiểm tra tệp nguồn hoặc thử lại sau.'));
+   img.src=url;
+  });
   if(!img.naturalWidth||!img.naturalHeight)throw new Error('Ảnh không có kích thước hợp lệ.');
   const localAssetId=(usePreview?'community-preview-':'community-')+asset.id;
   let resource=(resourceLibrary.images||[]).find(item=>item.id===localAssetId);
   if(!resource){
    resource={id:localAssetId,name,dataUrl:url,externalUrl:url,communityAssetId:asset.id,communityPreview:usePreview,width:img.naturalWidth,height:img.naturalHeight,size:0};
    resourceLibrary.images.push(resource);
+  }else{
+   Object.assign(resource,{name,dataUrl:url,externalUrl:url,width:img.naturalWidth,height:img.naturalHeight,communityAssetId:asset.id,communityPreview:usePreview});
   }
   const scale=Math.min(520/img.naturalWidth,420/img.naturalHeight,1);
   const created=makeObject('image',{name,width:img.naturalWidth*scale,height:img.naturalHeight*scale,src:name,img,dataUrl:url,externalUrl:url,assetId:localAssetId,communityAssetId:asset.id,communityPreview:usePreview});
   renderResourceLibrary();renderAll();
-  return {ok:true,created:{id:created.id,name:created.name,type:'image',communityAssetId:asset.id,preview:usePreview},message:usePreview?'Đã thêm ảnh xem trước lên sân khấu; tệp gốc vẫn ở nguồn cộng đồng.':'Đã thêm ảnh bằng liên kết ngoài; tệp không được tải lên Geed Hardwin.'};
+  return {ok:true,created:{id:created.id,name:created.name,type:'image',communityAssetId:asset.id,preview:usePreview},message:usePreview?'Đã thêm ảnh xem trước lên sân khấu; tệp gốc vẫn ở nguồn cộng đồng.':'Đã thêm ảnh vào sân khấu bằng bộ tải ảnh an toàn của Geed.'};
  }
+ const url=safeCommunityAssetUrl(sourceUrl);
  if(asset.mediaType==='audio'){
   const created=makeObject('audio',{name,dataUrl:url,externalUrl:url,communityAssetId:asset.id,audioStartFrame:frame,inFrame:frame,outFrame:MAX,volume:.8});
   createAudioPlayer(created);renderAll();
@@ -3475,16 +3484,18 @@ async function consumeGeneratedAudioHandoff(){
 
 async function consumePrivateMaterialHandoff(knownMaterials=null){
  let materialId=null;
- try{materialId=sessionStorage.getItem('geedPrivateMaterialHandoff');sessionStorage.removeItem('geedPrivateMaterialHandoff')}catch{return}
+ try{materialId=sessionStorage.getItem('geedPrivateMaterialHandoff')}catch{return}
  if(!materialId)return;
  try{
   const materials=Array.isArray(knownMaterials)?knownMaterials:await fetchPrivateMaterials();
   const item=materials.find(entry=>entry&&entry.id===materialId);
   if(!item)throw new Error('Không tìm thấy vật liệu này trong thư viện của tài khoản đang đăng nhập.');
   const result=await bridgeInsertPrivateMaterial(item);
+  // Clear the handoff only after the image/audio was inserted successfully.
+  sessionStorage.removeItem('geedPrivateMaterialHandoff');
   toast(result.created?.type==='image'?'Đã đưa '+(result.created?.name||'ảnh')+' lên sân khấu. Layer ảnh đã được chọn.':'Đã đưa '+(result.created?.name||'vật liệu cá nhân')+' vào Edit.');
   recordHistory();
- }catch(error){toast(error?.message||'Không thể đưa vật liệu cá nhân vào Edit.')}
+ }catch(error){toast((error?.message||'Không thể đưa vật liệu cá nhân vào Edit.')+' Vật liệu vẫn được giữ để bạn có thể thử lại.')}
 }
 
 function bridgeAnimateCommunityImage(args={}){
