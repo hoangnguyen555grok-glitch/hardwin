@@ -66,5 +66,6 @@ test('editor accepts a real image cover for records whose original project type 
   assert.match(editor, /function isPrivateMaterialImage\(item\)/);
   assert.match(editor, /fetchPrivateMaterialImageUrl\(materialId\)/);
   assert.match(editor, /Ảnh đã được đưa lên sân khấu/);
+  assert.match(editor, /Layer ảnh đã được chọn/);
   assert.match(editor, /x:W\/2,y:H\/2/);
 });
