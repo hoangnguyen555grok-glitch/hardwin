@@ -1,0 +1,133 @@
+'use strict';
+
+const { getBearerToken, verifySupabaseUser, readConfig } = require('../../lib/supabase-ai-gateway');
+const { plainText } = require('../../lib/notion-materials');
+
+const NOTION_VERSION = '2026-03-11';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+const IMAGE_MIME_TYPES = new Set([
+  'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/bmp'
+]);
+const IMAGE_EXTENSION_TYPES = Object.freeze({
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+  webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp'
+});
+
+function send(res, status, payload) {
+  res.statusCode = status;
+  res.setHeader('content-type', 'application/json; charset=utf-8');
+  res.setHeader('cache-control', 'no-store');
+  res.setHeader('vary', 'Authorization');
+  res.end(JSON.stringify(payload));
+}
+
+function isAllowedNotionFileUrl(raw) {
+  let url;
+  try { url = new URL(String(raw || '')); } catch { return false; }
+  return url.protocol === 'https:' &&
+    !url.username && !url.password &&
+    !url.port &&
+    /^prod-files-secure\.s3(?:\.[a-z0-9-]+)?\.amazonaws\.com$/i.test(url.hostname);
+}
+
+function canReadMaterial(page, userId) {
+  const owner = plainText(page?.properties?.['Người tạo']).trim();
+  return !owner || owner === userId || !UUID_RE.test(owner);
+}
+
+function getNotionImageFile(page) {
+  const files = page?.properties?.['Tệp Notion']?.files;
+  if (!Array.isArray(files)) return null;
+  const entry = files.find(file => file && file.type === 'file' && file.file?.url);
+  if (!entry || !isAllowedNotionFileUrl(entry.file.url)) return null;
+  return { name: String(entry.name || 'material-image'), url: entry.file.url };
+}
+
+function imageMimeType(contentType, fileName) {
+  const supplied = String(contentType || '').split(';')[0].trim().toLowerCase();
+  if (IMAGE_MIME_TYPES.has(supplied)) return supplied;
+  const extension = String(fileName || '').toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] || '';
+  return IMAGE_EXTENSION_TYPES[extension] || null;
+}
+
+module.exports = async function handler(req, res) {
+  if (req.method !== 'GET') {
+    res.setHeader('allow', 'GET');
+    return send(res, 405, { error: 'Method not allowed.' });
+  }
+
+  const id = String(req.query?.id || '').trim();
+  if (!UUID_RE.test(id)) return send(res, 400, { error: 'Mã vật liệu không hợp lệ.' });
+
+  const config = readConfig();
+  if (!config) return send(res, 503, { error: 'Dịch vụ đăng nhập chưa sẵn sàng.' });
+  const token = getBearerToken(req);
+  if (!token) return send(res, 401, { error: 'Hãy đăng nhập Google trước khi tải ảnh.' });
+
+  let user;
+  try { user = await verifySupabaseUser({ token, config }); }
+  catch { return send(res, 401, { error: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' }); }
+  if (!user?.id) return send(res, 401, { error: 'Không xác định được tài khoản đang đăng nhập.' });
+
+  const notionToken = String(process.env.GEED_NOTION_API_TOKEN || '').trim();
+  if (!notionToken) return send(res, 503, { error: 'Geed chưa được kết nối với Notion.' });
+
+  try {
+    const pageResponse = await fetch('https://api.notion.com/v1/pages/' + id, {
+      headers: { authorization: 'Bearer ' + notionToken, 'notion-version': NOTION_VERSION },
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!pageResponse.ok) {
+      return send(res, pageResponse.status === 404 ? 404 : 502, {
+        error: pageResponse.status === 404
+          ? 'Không tìm thấy vật liệu trong Notion.'
+          : 'Không đọc được thông tin vật liệu từ Notion.'
+      });
+    }
+    const page = await pageResponse.json();
+    if (!canReadMaterial(page, user.id)) {
+      return send(res, 404, { error: 'Không tìm thấy vật liệu trong thư viện của tài khoản này.' });
+    }
+
+    const file = getNotionImageFile(page);
+    if (!file) return send(res, 404, { error: 'Vật liệu chưa có tệp ảnh Notion hợp lệ.' });
+
+    const upstream = await fetch(file.url, {
+      method: 'GET',
+      redirect: 'error',
+      signal: AbortSignal.timeout(20000)
+    });
+    if (!upstream.ok) return send(res, 502, { error: 'Notion chưa cung cấp được tệp ảnh.' });
+
+    const mimeType = imageMimeType(upstream.headers.get('content-type'), file.name);
+    if (!mimeType) return send(res, 415, { error: 'Định dạng tệp này chưa được hỗ trợ trong Edit.' });
+
+    const length = Number(upstream.headers.get('content-length'));
+    if (Number.isFinite(length) && length > MAX_IMAGE_BYTES) {
+      return send(res, 413, { error: 'Ảnh vượt quá giới hạn tải an toàn 25 MB.' });
+    }
+
+    const bytes = Buffer.from(await upstream.arrayBuffer());
+    if (!bytes.length) return send(res, 502, { error: 'Tệp ảnh Notion đang trống.' });
+    if (bytes.length > MAX_IMAGE_BYTES) {
+      return send(res, 413, { error: 'Ảnh vượt quá giới hạn tải an toàn 25 MB.' });
+    }
+
+    res.statusCode = 200;
+    res.setHeader('content-type', mimeType);
+    res.setHeader('content-length', String(bytes.length));
+    res.setHeader('cache-control', 'private, no-store, max-age=0');
+    res.setHeader('content-disposition', 'inline; filename="geed-material-image"');
+    res.setHeader('x-content-type-options', 'nosniff');
+    res.setHeader('vary', 'Authorization');
+    res.end(bytes);
+  } catch (error) {
+    return send(res, 502, { error: 'Không thể tải ảnh từ Notion lúc này. Vui lòng thử lại.' });
+  }
+};
+
+module.exports._test = {
+  isAllowedNotionFileUrl, canReadMaterial, getNotionImageFile,
+  imageMimeType, MAX_IMAGE_BYTES
+};
