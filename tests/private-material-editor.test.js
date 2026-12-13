@@ -15,7 +15,7 @@ test('personal material cards offer Edit handoff for image, texture and audio as
   assert.match(page, /id="materialsGrid"/);
   assert.match(library, /function supportsEditor\(item\)/);
   assert.match(library, /"Hình ảnh", "Texture", "Âm thanh", "Nhạc", "Giọng đọc", "Hiệu ứng âm thanh"/);
-  assert.match(library, /"Dùng trong Edit"/);
+  assert.match(library, /"＋ Thêm vào Edit"/);
   assert.match(library, /use\.disabled = !\(item\.previewUrl \|\| item\.fileUrl\)/);
 });
 
@@ -33,7 +33,7 @@ test('editor rechecks private material access with the signed-in Supabase access
 });
 
 test('personal images enter both the stage and reusable project resource library', () => {
-  assert.match(editor, /resource=\{id:localAssetId,name,dataUrl:url,externalUrl:url,privateMaterialId:materialId/);
+  assert.match(editor, /resource=\{id:localAssetId,name,dataUrl:url,privateMaterialId:materialId/);
   assert.match(editor, /makeObject\('image'.*privateMaterialId:materialId/);
   assert.match(editor, /privateMaterialId:asset\.privateMaterialId\|\|undefined/);
   assert.match(editor, /makeObject\('audio'.*privateMaterialId:materialId/);
