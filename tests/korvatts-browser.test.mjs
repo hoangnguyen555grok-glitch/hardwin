@@ -8,7 +8,7 @@ import {
 } from "../lib/korvatts-browser.mjs";
 
 test("KorvaTTS normalizes Vietnamese text into the model's language tags", () => {
-  const normalized = normalizeKorvaText("Chào các bạn! Mình là Phương Linh.", "vi");
+  const normalized = normalizeKorvaText("Chào các bạn! 🤖 Mình là Phương Linh.", "vi");
   assert.ok(normalized.startsWith("<vi>"));
   assert.ok(normalized.endsWith("</vi>"));
   assert.match(normalized, /Phương Linh/);
@@ -45,7 +45,7 @@ test("browser TTS fetches community model weights without persistent caching or 
   assert.match(runtime, /huggingface\.co\/dogenthq\/KorvaTTS\/resolve/);
   assert.match(runtime, /cache:\s*"no-store"/);
   assert.match(runtime, /voice_styles\/phuong_linh\.json/);
-  assert.match(runtime, /executionProviders:\s*\[provider\]/);
+  assert.match(runtime, /executionProviders = provider === "webgpu" \? \["webgpu", "wasm"\] : \["wasm"\]/);\n  assert.match(runtime, /ort\.webgpu\.min\.js/);
   assert.match(runtime, /"webgpu"/);
   assert.match(runtime, /"wasm"/);
   assert.doesNotMatch(runtime, /geed-audio-tts|api\.tts\.ai|text-to-speech\//);
