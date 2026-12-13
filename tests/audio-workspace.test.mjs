@@ -305,7 +305,7 @@ test("voice workspace exposes Azure Vietnamese voices and submits the selected p
   assert.match(source, /ttsdotai:\s*\{\s*label: "Piper tiếng Việt · TTS.ai miễn phí"/);
   assert.match(source, /azure:\s*\{\s*label: "Azure Speech F0"/);
   assert.match(source, /vi_VN-vivos-x_low/);
-  assert.match(source, /PROVIDER_CHARACTER_LIMITS = \\{ ttsdotai: 500, azure: 5000 \\}/);
+  assert.match(source, /PROVIDER_CHARACTER_LIMITS = \{ ttsdotai: 500, azure: 5000 \}/);
   assert.match(source, /Object\.hasOwn\(PROVIDERS, selected\)/);
   assert.match(source, /provider: selectedProvider/);
   assert.match(source, /ttsdotai: status\.providers\?\.ttsdotai === true/);
