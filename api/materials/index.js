@@ -53,7 +53,10 @@ function readNotionCursor(value) {
   if (value === undefined || value === null || value === '') return '';
   if (typeof value !== 'string') throw new Error('Cursor không hợp lệ.');
   const cursor = value.trim();
-  if (cursor.length > 4096 || /[\\u0000-\\u001f\\u007f]/.test(cursor)) {
+  if (cursor.length > 4096 || Array.from(cursor).some(character => {
+    const code = character.charCodeAt(0);
+    return code < 32 || code === 127;
+  })) {
     throw new Error('Cursor không hợp lệ.');
   }
   return cursor;
