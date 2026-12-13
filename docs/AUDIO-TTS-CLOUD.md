@@ -1,12 +1,12 @@
 # Geed Hardwin — Cloud TTS setup
 
-This integration routes TTS.ai Vietnamese Piper, Azure Speech F0, FPT AI Factory, and Google Cloud Text-to-Speech through the Cloudflare Worker `geed-audio-tts`.
+This integration routes ElevenLabs Flash (Vietnamese narration), TTS.ai Vietnamese Piper, Azure Speech F0, FPT AI Factory, and Google Cloud Text-to-Speech through the Cloudflare Worker `geed-audio-tts`.
 
 ## Safety defaults
 
 The Worker is deployed but provider generation is closed by default:
 - `GEED_ALLOWED_ORIGINS` allows only `https://geed-hardwin.vercel.app`; requests from other browser origins are rejected.
-- TTS.ai, Azure, FPT, and Google provider flags must each be explicitly set to the literal string `true`.
+- TTS.ai, ElevenLabs, Azure, FPT, and Google provider flags must each be explicitly set to the literal string `true`.
 - Every generation request must pass Cloudflare Turnstile Siteverify with the expected hostname and `tts` action.
 - Every generation request must pass the Cloudflare `TTS_RATE_LIMITER` binding: 4 requests per client IP per 60 seconds.
 - TTS.ai requests additionally pass `TTSAI_RATE_LIMITER`: 2 requests per 60 seconds per Cloudflare location, to protect its anonymous free allowance.
@@ -17,6 +17,20 @@ The Worker is deployed but provider generation is closed by default:
 - Provider credentials are Worker secrets only. Never put API keys in `audio.html`, browser storage, GitHub, or chat.
 - No provider request is made until the user presses **Tạo giọng nói**.
 - Generated audio is streamed to the browser; the Worker does not save it to R2, KV, D1, Supabase, or Notion.
+
+## ElevenLabs Flash — Vietnamese narration (primary)
+
+Geed's primary narration option uses the professional Northern Vietnamese community voice **Xuân Lương · Clear & Smooth Natural Male** (`Vr1jwoqy1MDvyAPwDY9C`) with `eleven_flash_v2_5` through the existing server-side `ELEVENLABS_API_KEY` secret.
+
+- The voice is listed for Vietnamese, Northern accent, and documentary/news/podcast narration.
+- The Worker allows up to 2,000 characters per request, intended to cover roughly one two-minute narration segment.
+- Voice settings favor steadier delivery and intelligibility: stability 0.68, similarity boost 0.8, speaker boost enabled, speed clamped to 0.85–1.15.
+- The ElevenLabs API pricing page currently lists Flash/Turbo at about USD 0.04 per 1,000 characters. A 2,000-character narration is therefore about USD 0.08 in usage at the published rate, excluding subscription requirements and taxes.
+- The free plan does not provide API access to Voice Library voices and is personal/non-commercial. A paid plan is required for API Voice Library access and commercial usage. Starter is listed at USD 6/month with 30,000 credits; Creator at USD 22/month with 121,000 credits. Actual available characters depend on model credit rules and the connected account's plan.
+- The connected Worker secret already exists. Keep it server-side. The new `ELEVENLABS_TTS_ENABLED` variable must be explicitly set to `true` before the UI exposes this provider.
+- Do not promise a strict one-video-per-day quota: the Worker enforces 2,000 characters per request and the shared per-IP request limiter; the account's monthly credits are the billing ceiling. Monitor the ElevenLabs usage dashboard.
+
+The audio is streamed directly to the browser and is not persisted by the Worker.
 
 ## TTS.ai — Vietnamese Piper (current free candidate)
 
