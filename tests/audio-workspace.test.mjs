@@ -372,14 +372,14 @@ test("voice workspace exposes Azure Vietnamese voices and submits the selected p
   const source = await readFile(new URL("../lib/audio-workspace.mjs", import.meta.url), "utf8");
   assert.match(source, /ttsdotai:\s*\{\s*label: "Piper tiếng Việt · TTS.ai miễn phí"/);
   assert.match(source, /azure:\s*\{\s*label: "Azure Speech F0"/);
-  assert.match(source, /elevenlabs:\s*\{\s*label: "ElevenLabs Flash · thuyết minh tiếng Việt"/);
+  assert.doesNotMatch(source, /elevenlabs:\s*\{/);
   assert.match(source, /vi_VN-vivos-x_low/);
-  assert.match(source, /PROVIDER_CHARACTER_LIMITS = \{ ttsdotai: 500, elevenlabs: 2000, azure: 5000 \}/);
+  assert.match(source, /PROVIDER_CHARACTER_LIMITS = \{ ttsdotai: 500, azure: 5000 \}/);
   assert.match(source, /Object\.hasOwn\(PROVIDERS, selected\)/);
   assert.match(source, /provider: selectedProvider/);
   assert.match(source, /ttsdotai: status\.providers\?\.ttsdotai === true/);
-  assert.match(source, /elevenlabs: status\.providers\?\.elevenlabs === true/);
-  assert.match(source, /const fallback = \["elevenlabs", "azure", "ttsdotai"\]/);
+  assert.doesNotMatch(source, /elevenlabs: status\.providers\?\.elevenlabs === true/);
+  assert.match(source, /const fallback = \["azure", "ttsdotai"\]/);
   assert.match(source, /if \(fallback === "ttsdotai" && !userSelectedSpeed/);
   assert.match(source, /enhanceSpeechBlob\(originalAudioBlob\)/);
   assert.match(source, /không gửi lại văn bản và không dùng thêm hạn mức TTS/);
@@ -387,6 +387,8 @@ test("voice workspace exposes Azure Vietnamese voices and submits the selected p
   assert.match(html, /id="enhanceAudio"/);
   assert.match(html, /id="restoreOriginalAudio"/);
   assert.match(html, /id="sendAudioToEditor"/);
+  assert.match(html, /option value="azure" selected/);
+  assert.doesNotMatch(html, /option value="elevenlabs"/);
   assert.match(html, /lọc tiếng ù, làm rõ phụ âm và cân bằng âm lượng/);
 });
 
