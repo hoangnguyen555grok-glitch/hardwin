@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildMaterialPage, normalizeMaterial, MATERIAL_TYPES } = require('../lib/notion-materials');
-const { notionConfig, materialVisibleToUser, DEFAULT_DATA_SOURCE_ID, NOTION_VERSION } = require('../api/materials')._test;
+const { notionConfig, materialVisibleToUser, readNotionCursor, DEFAULT_DATA_SOURCE_ID, NOTION_VERSION } = require('../api/materials')._test;
 
 test('Notion materials use the created data source and current API version', () => {
   assert.equal(notionConfig({ GEED_NOTION_API_TOKEN: 'secret' }).dataSourceId, DEFAULT_DATA_SOURCE_ID);
@@ -95,4 +95,15 @@ test('material response supports external files and empty Notion attachments', (
   const empty = normalizeMaterial({ properties: { 'Vật liệu': { title: [{ plain_text: 'No file yet' }] } } });
   assert.equal(empty.fileUrl, null);
   assert.equal(empty.notionFileName, null);
+});
+
+
+test('Notion pagination accepts opaque cursors longer than the old 200-character limit', () => {
+  const cursor = 'x'.repeat(2048);
+  assert.equal(readNotionCursor(cursor), cursor);
+  assert.equal(readNotionCursor(undefined), '');
+  assert.equal(readNotionCursor('  '), '');
+  assert.throws(() => readNotionCursor('x'.repeat(4097)), /Cursor/);
+  assert.throws(() => readNotionCursor(['duplicate', 'cursor']), /Cursor/);
+  assert.throws(() => readNotionCursor('bad\\u0000cursor'), /Cursor/);
 });
