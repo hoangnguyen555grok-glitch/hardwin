@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { notionConfig, toCommunityAsset, PUBLIC_LICENSES, NOTION_VERSION } = require('../api/community-assets')._test;
+const { notionConfig, toCommunityAsset, safePublicUrl, isImageUrl, isPrivateOrReservedHost, PUBLIC_LICENSES, NOTION_VERSION } = require('../api/community-assets')._test;
 
 function notionPage(overrides = {}) {
   return {
@@ -92,4 +92,22 @@ test('approved files enter the editor and pending public-license assets show sou
   } });
   assert.equal(toCommunityAsset(privateDraft), null);
   assert.ok(PUBLIC_LICENSES.has('Được cấp phép'));
+});
+
+
+test('public media URLs reject private and reserved network addresses', () => {
+  for (const host of ['localhost', 'worker.local', '10.1.2.3', '127.0.0.1', '192.168.1.2',
+    '169.254.1.2', '172.16.0.1', '172.31.255.255', '100.64.0.1', '198.18.0.1', '224.0.0.1', '[::1]']) {
+    assert.equal(isPrivateOrReservedHost(host), true, 'expected private host rejection: '+host);
+    assert.equal(safePublicUrl('https://'+host+'/asset.png'), null);
+  }
+  assert.equal(safePublicUrl('https://cdn.example.com/asset.png'), 'https://cdn.example.com/asset.png');
+  assert.equal(safePublicUrl('http://cdn.example.com/asset.png'), null);
+  assert.equal(safePublicUrl('https://user:pass@cdn.example.com/asset.png'), null);
+});
+
+test('image cover URLs are identified by their path extension, ignoring query strings', () => {
+  assert.equal(isImageUrl('https://cdn.example.com/cover.jpg?signature=abc'), true);
+  assert.equal(isImageUrl('https://cdn.example.com/cover.gif'), true);
+  assert.equal(isImageUrl('https://cdn.example.com/download.fla'), false);
 });
