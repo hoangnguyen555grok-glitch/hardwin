@@ -126,7 +126,7 @@ module.exports = async function handler(req, res) {
       redirect: 'error',
       signal: AbortSignal.timeout(20000)
     });
-    if (!upstream.ok) return send(res, 502, { error: 'Notion chưa cung cấp được tệp ảnh.' });
+    if (!upstream.ok) return send(res, 502, { error: 'Nguồn ảnh xem trước hoặc Notion không cung cấp được ảnh.' });
 
     const mimeType = imageMimeType(upstream.headers.get('content-type'), file.name);
     if (!mimeType) return send(res, 415, { error: 'Định dạng tệp này chưa được hỗ trợ trong Edit.' });
