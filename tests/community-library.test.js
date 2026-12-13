@@ -38,7 +38,7 @@ test('community page loads both the Notion API and static catalog and renders sa
   assert.match(script, /metadataOnly/);
   assert.match(script, /sessionStorage\.setItem\('geedCommunityAssetHandoff'/);
   assert.match(script, /＋ Đưa lên sân khấu · Edit/);
-  assert.match(script, /Đưa vật liệu cộng đồng này vào sân khấu/);
+  assert.match(script, /lên sân khấu trong Edit/);
   assert.match(editor, /async function bridgeAddCommunityAsset/);
   assert.match(editor, /makeObject\('image'/);
   assert.match(editor, /consumeCommunityAssetHandoff/);
@@ -63,11 +63,16 @@ test('external asset loading is direct and the editor stores URLs instead of bin
   assert.match(docs, /CORS/);
 });
 
-test('only image and audio catalog entries are enabled for editor insertion', () => {
-  assert.match(editor, /asset\.mediaType==='image'/);
-  assert.match(editor, /asset\.mediaType==='audio'/);
+test('community images with a public thumbnail can be inserted as preview layers without importing unsupported originals', () => {
+  assert.match(script, /supportsEditor: raw\.supportsEditor === true && \['image','audio'\]/);
+  assert.match(script, /supportsPreviewEditor: raw\.mediaType === 'image' && Boolean\(thumbnailUrl\) && !metadataOnly/);
+  assert.match(script, /＋ Dùng ảnh xem trước trong Edit/);
+  assert.match(script, /sessionStorage\.setItem\('geedCommunityAssetHandoffMode', 'preview'\)/);
+  assert.match(editor, /const usePreview=args\.usePreview===true/);
+  assert.match(editor, /const sourceUrl=usePreview\?asset\.thumbnailUrl:asset\.url/);
+  assert.match(editor, /communityPreview:usePreview/);
+  assert.match(editor, /consumeCommunityAssetHandoff/);
   assert.match(editor, /Video và font đang ở chế độ xem trước/);
-  assert.match(script, /supportsEditor === true && \['image','audio'\]/);
 });
 
 test('no private uploads, storage APIs or database writes are introduced', () => {

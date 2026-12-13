@@ -3284,23 +3284,27 @@ async function bridgeAddCommunityAsset(args={}){
  const catalog=await loadCommunityAssetCatalog();
  const asset=catalog.find(item=>item.id===assetId);
  if(!asset)throw new Error('Không tìm thấy mã vật liệu trong danh mục công khai hiện tại.');
- if(asset.supportsEditor!==true)throw new Error('Vật liệu này chỉ có thể xem trước, chưa được phép chèn vào editor.');
- const url=safeCommunityAssetUrl(asset.url);
- const name=String(asset.title||'Community asset').slice(0,100);
+ const usePreview=args.usePreview===true;
+ const previewAvailable=asset.mediaType==='image'&&typeof asset.thumbnailUrl==='string'&&asset.thumbnailUrl.trim().length>0;
+ if(asset.supportsEditor!==true&&!(usePreview&&previewAvailable))throw new Error('Vật liệu này chỉ có thể xem trước; chưa có ảnh xem trước được phép đưa vào Edit.');
+ const sourceUrl=usePreview?asset.thumbnailUrl:asset.url;
+ const url=safeCommunityAssetUrl(sourceUrl);
+ const sourceName=String(asset.title||'Community asset').slice(0,100);
+ const name=usePreview?sourceName+' · ảnh xem trước':sourceName;
  if(asset.mediaType==='image'){
   const img=new Image();img.crossOrigin='anonymous';
   await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('Không tải được ảnh. Hosting cần cho phép CORS từ website Geed Hardwin.'));img.src=url});
   if(!img.naturalWidth||!img.naturalHeight)throw new Error('Ảnh không có kích thước hợp lệ.');
-  const localAssetId='community-'+asset.id;
+  const localAssetId=(usePreview?'community-preview-':'community-')+asset.id;
   let resource=(resourceLibrary.images||[]).find(item=>item.id===localAssetId);
   if(!resource){
-   resource={id:localAssetId,name,dataUrl:url,externalUrl:url,communityAssetId:asset.id,width:img.naturalWidth,height:img.naturalHeight,size:0};
+   resource={id:localAssetId,name,dataUrl:url,externalUrl:url,communityAssetId:asset.id,communityPreview:usePreview,width:img.naturalWidth,height:img.naturalHeight,size:0};
    resourceLibrary.images.push(resource);
   }
   const scale=Math.min(520/img.naturalWidth,420/img.naturalHeight,1);
-  const created=makeObject('image',{name,width:img.naturalWidth*scale,height:img.naturalHeight*scale,src:name,img,dataUrl:url,externalUrl:url,assetId:localAssetId,communityAssetId:asset.id});
+  const created=makeObject('image',{name,width:img.naturalWidth*scale,height:img.naturalHeight*scale,src:name,img,dataUrl:url,externalUrl:url,assetId:localAssetId,communityAssetId:asset.id,communityPreview:usePreview});
   renderResourceLibrary();renderAll();
-  return {ok:true,created:{id:created.id,name:created.name,type:'image',communityAssetId:asset.id},message:'Đã thêm ảnh bằng liên kết ngoài; tệp không được tải lên Geed Hardwin.'};
+  return {ok:true,created:{id:created.id,name:created.name,type:'image',communityAssetId:asset.id,preview:usePreview},message:usePreview?'Đã thêm ảnh xem trước lên sân khấu; tệp gốc vẫn ở nguồn cộng đồng.':'Đã thêm ảnh bằng liên kết ngoài; tệp không được tải lên Geed Hardwin.'};
  }
  if(asset.mediaType==='audio'){
   const created=makeObject('audio',{name,dataUrl:url,externalUrl:url,communityAssetId:asset.id,audioStartFrame:frame,inFrame:frame,outFrame:MAX,volume:.8});
@@ -4237,12 +4241,18 @@ document.querySelectorAll('[data-ai-prompt]').forEach(button=>button.addEventLis
 
 
 async function consumeCommunityAssetHandoff(){
- let assetId=null;
- try{assetId=sessionStorage.getItem('geedCommunityAssetHandoff');sessionStorage.removeItem('geedCommunityAssetHandoff')}catch{return}
+ let assetId=null,usePreview=false;
+ try{
+  assetId=sessionStorage.getItem('geedCommunityAssetHandoff');
+  usePreview=sessionStorage.getItem('geedCommunityAssetHandoffMode')==='preview';
+  sessionStorage.removeItem('geedCommunityAssetHandoff');
+  sessionStorage.removeItem('geedCommunityAssetHandoffMode');
+ }catch{return}
  if(!assetId)return;
  try{
-  const result=await bridgeAddCommunityAsset({assetId});
-  toast('Đã đưa '+(result.created?.name||'vật liệu')+' từ Kho cộng đồng vào timeline.');
+  const result=await bridgeAddCommunityAsset({assetId,usePreview});
+  const destination=result.created?.type==='image'?'lên sân khấu':'vào timeline';
+  toast('Đã đưa '+(result.created?.name||'vật liệu')+' từ Kho cộng đồng '+destination+'.');
   recordHistory();
  }catch(error){toast(error?.message||'Không thể đưa vật liệu vào editor.')}
 }
