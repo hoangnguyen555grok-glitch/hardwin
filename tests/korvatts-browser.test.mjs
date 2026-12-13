@@ -55,20 +55,26 @@ test("browser TTS fetches community model weights without persistent caching or 
   assert.match(runtime, /vocoder: sessions\[3\]/);
   assert.match(runtime, /e5c8c218e93c1d8daa53bfe0e62b8fbc5a5e991d/);
   assert.doesNotMatch(runtime, /geed-audio-tts|api\.tts\.ai|text-to-speech\//);
-  assert.doesNotMatch(workspace, /geed-audio-tts|Turnstile|ELEVENLABS|TTS\.ai|Azure Speech/);
   assert.match(workspace, /loadKorvaTts/);
+  assert.match(workspace, /generatePiperFallback/);
+  assert.match(workspace, /provider: "ttsdotai"/);
+  assert.match(workspace, /PIPER_MAX_TEXT_LENGTH = 500/);
+  assert.match(workspace, /steps: Number\(byId\("audioQuality"\)\?\.value \|\| 8\)/);
+  assert.match(workspace, /cache: "no-store"/);
   assert.match(workspace, /storeGeneratedAudio\(activeAudioBlob, activeFilename\)/);
 });
 
-test("the voice workspace exposes only the on-device Vietnamese female voice", async () => {
+test("the voice workspace exposes the on-device female voice and optional Piper fallback", async () => {
   const html = await readFile(new URL("../audio.html", import.meta.url), "utf8");
   assert.match(html, /Giọng nói Geed · Phương Linh/);
   assert.match(html, /KorvaTTS · giọng nữ/);
   assert.match(html, /id="sendAudioToEditor"/);
   assert.match(html, /id="audioSpeed"/);
-  assert.doesNotMatch(html, /option value="azure"|option value="ttsdotai"|option value="elevenlabs"/);
+  assert.match(html, /id="audioQuality"/);
+  assert.match(html, /id="generatePiperFallback"/);
+  assert.match(html, /500 ký tự\/lượt/);
   assert.doesNotMatch(html, /id="audioProvider"|id="connectAudioEngine"/);
-  assert.match(html, /không đưa trọng số vào GitHub hoặc gói Vercel/);
+  assert.match(html, /không lưu model vào GitHub, Vercel, IndexedDB hoặc Cache Storage/);
 });
 
 test("generated audio is put in temporary browser handoff only after the Edit button is clicked", async () => {

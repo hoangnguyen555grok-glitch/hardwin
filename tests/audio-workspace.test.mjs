@@ -373,7 +373,10 @@ test("voice workspace uses open-source KorvaTTS in the browser instead of a clou
   assert.match(source, /loadKorvaTts/);
   assert.match(source, /disposeKorvaTts/);
   assert.match(source, /storeGeneratedAudio\(activeAudioBlob, activeFilename\)/);
-  assert.doesNotMatch(source, /geed-audio-tts|Turnstile|ELEVENLABS|TTS\.ai|Azure Speech/);
+  assert.match(source, /generatePiperFallback/);
+  assert.match(source, /provider: "ttsdotai"/);
+  assert.match(source, /PIPER_MAX_TEXT_LENGTH = 500/);
+  assert.match(source, /steps: Number\(byId\("audioQuality"\)\?\.value \|\| 8\)/);
   const runtime = await readFile(new URL("../lib/korvatts-browser.mjs", import.meta.url), "utf8");
   assert.match(runtime, /dogenthq\/KorvaTTS/);
   assert.match(runtime, /phuong_linh/);
@@ -382,8 +385,8 @@ test("voice workspace uses open-source KorvaTTS in the browser instead of a clou
   assert.match(html, /Giọng nói Geed · Phương Linh/);
   assert.match(html, /id="sendAudioToEditor"/);
   assert.match(html, /id="audioSpeed"/);
-  assert.doesNotMatch(html, /option value="azure"|option value="ttsdotai"|option value="elevenlabs"/);
-  assert.doesNotMatch(html, /id="audioProvider"|id="connectAudioEngine"/);
+  assert.match(html, /id="audioQuality"/);
+  assert.match(html, /id="generatePiperFallback"/);
 });
 
 
