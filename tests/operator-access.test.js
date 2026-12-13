@@ -21,10 +21,10 @@ const ENV = {
 };
 const ENV_KEYS = Object.keys(ENV);
 
-function withEnv(action) {
+async function withEnv(action) {
   const previous = Object.fromEntries(ENV_KEYS.map(key => [key, process.env[key]]));
   for (const [key, value] of Object.entries(ENV)) process.env[key] = value;
-  try { return action(); }
+  try { return await action(); }
   finally {
     for (const key of ENV_KEYS) {
       if (previous[key] === undefined) delete process.env[key];
@@ -78,7 +78,7 @@ test('operator session cookie is signed, HttpOnly, Secure, SameSite Strict and e
   assert.equal(session.expiresAt, Math.floor(now / 1000) + access.SESSION_TTL_SECONDS);
   assert.equal(access.getOperatorUser(req, ENV).operator, true);
   assert.equal(access.readOperatorSession(req, ENV, now + (access.SESSION_TTL_SECONDS + 1) * 1000), null);
-  const tampered = rawCookie.replace(/.$/, 'x');
+  const tampered = rawCookie.slice(0, -1) + (rawCookie.endsWith('A') ? 'B' : 'A');
   assert.equal(access.readOperatorSession({ headers: { cookie: tampered } }, ENV, now), null);
 });
 
