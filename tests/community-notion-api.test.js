@@ -32,7 +32,7 @@ test('community Notion endpoint uses the configured private token and data sourc
   assert.equal(NOTION_VERSION, '2026-03-11');
 });
 
-test('only approved assets with an allowed licence and an attached Notion file are published', () => {
+test('approved files enter the editor and pending public-license assets show source previews safely', () => {
   const asset = toCommunityAsset(notionPage());
   assert.equal(asset.title, 'NV02 – Tướng nhà Đường');
   assert.equal(asset.category, 'characters');
@@ -44,23 +44,52 @@ test('only approved assets with an allowed licence and an attached Notion file a
   assert.match(asset.url, /^https:\/\//);
   assert.equal(asset.id, '421d38d6eafa811f841bd240d85dfd95');
 
-  const pending = notionPage({ properties: {
-    'Vật liệu': { title: [{ plain_text: 'Pending' }] },
+  const pendingFree = notionPage({ properties: {
+    ...notionPage().properties,
+    'Vật liệu': { title: [{ plain_text: 'Hiệu ứng lửa FLA' }] },
+    'Loại': { select: { name: 'Khác' } },
+    'Vai trò': { multi_select: [{ name: 'Hiệu ứng' }] },
     'Trạng thái': { status: { name: 'Mới' } },
-    'Giấy phép': { select: { name: 'Tự tạo' } }
+    'Giấy phép': { select: { name: 'Miễn phí' } },
+    'Tệp Notion': { files: [] },
+    'Nguồn': { url: 'https://assets.example.com/source/fire-effect' },
+    'Link xem trước': { url: 'https://assets.example.com/previews/fire-effect.jpg' },
+    'Link tệp gốc': { url: 'https://assets.example.com/download-gate/fire-effect' }
   } });
-  assert.equal(toCommunityAsset(pending), null);
+  const previewAsset = toCommunityAsset(pendingFree);
+  assert.equal(previewAsset.category, 'effects');
+  assert.equal(previewAsset.mediaType, 'image');
+  assert.equal(previewAsset.url, 'https://assets.example.com/source/fire-effect');
+  assert.equal(previewAsset.thumbnailUrl, 'https://assets.example.com/previews/fire-effect.jpg');
+  assert.equal(previewAsset.supportsEditor, false);
+  assert.equal(previewAsset.license, 'Miễn phí · xem tại nguồn');
 
   const unclearLicense = notionPage({ properties: {
     ...notionPage().properties,
-    'Giấy phép': { select: { name: 'Chưa rõ' } }
+    'Giấy phép': { select: { name: 'Chưa rõ' } },
+    'Trạng thái': { status: { name: 'Mới' } }
   } });
-  assert.equal(toCommunityAsset(unclearLicense), null);
+  const restrictedAsset = toCommunityAsset(unclearLicense);
+  assert.equal(restrictedAsset.metadataOnly, true);
+  assert.equal(restrictedAsset.url, null);
+  assert.equal(restrictedAsset.thumbnailUrl, null);
+  assert.equal(restrictedAsset.supportsEditor, false);
 
   const noFile = notionPage({ properties: {
     ...notionPage().properties,
-    'Tệp Notion': { files: [] }
+    'Tệp Notion': { files: [] },
+    'Nguồn': { url: null },
+    'Link xem trước': { url: null },
+    'Link tệp gốc': { url: null }
   } });
   assert.equal(toCommunityAsset(noFile), null);
+
+  const privateDraft = notionPage({ properties: {
+    ...notionPage().properties,
+    'Người tạo': { rich_text: [{ plain_text: '12345678-1234-1234-1234-123456789abc' }] },
+    'Trạng thái': { status: { name: 'Mới' } },
+    'Giấy phép': { select: { name: 'Miễn phí' } }
+  } });
+  assert.equal(toCommunityAsset(privateDraft), null);
   assert.ok(PUBLIC_LICENSES.has('Được cấp phép'));
 });

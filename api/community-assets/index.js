@@ -51,51 +51,102 @@ async function notionRequest(config, path, body) {
   return payload;
 }
 
+function safePublicUrl(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:' || url.username || url.password) return null;
+    const host = url.hostname.toLowerCase();
+    if (host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' ||
+        /^10\\./.test(host) || /^192\\.168\\./.test(host) ||
+        /^169\\.254\\./.test(host) || /^172\\.(1[6-9]|2[0-9]|3[01])\\./.test(host)) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+function isImageUrl(raw) {
+  if (!raw) return false;
+  try {
+    return /\\.(?:avif|bmp|gif|jpe?g|png|svg|webp)$/i.test(new URL(raw).pathname);
+  } catch {
+    return false;
+  }
+}
+
 function toCommunityAsset(page) {
   const properties = page?.properties || {};
   const status = properties['Trạng thái']?.status?.name || '';
   const license = properties['Giấy phép']?.select?.name || '';
-  if (status !== 'Đã duyệt' || !PUBLIC_LICENSES.has(license)) return null;
-
+  const hasPublicLicense = PUBLIC_LICENSES.has(license);
+  const approved = status === 'Đã duyệt';
   const material = normalizeMaterial(page);
-  if (!material.name || !material.fileUrl) return null;
-  let url;
-  try {
-    url = new URL(material.fileUrl);
-    if (url.protocol !== 'https:' || url.username || url.password) return null;
-  } catch {
-    return null;
-  }
+  if (!material.name) return null;
 
-  const mediaType = material.type === 'Video' ? 'video'
+  const creator = plainText(properties['Người tạo']).trim();
+  const creatorIsAccountId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(creator);
+  // Private account-owned drafts must never become public just because their row shares the catalog.
+  if (creatorIsAccountId && !(approved && hasPublicLicense)) return null;
+
+  const originalFileUrl = approved && hasPublicLicense ? safePublicUrl(material.fileUrl) : null;
+  const sourceUrl = hasPublicLicense ? safePublicUrl(material.sourceUrl) : null;
+  // External cover images are public previews. A pending Notion attachment remains private until approved.
+  const previewUrl = hasPublicLicense && (approved || material.storage === 'External')
+    ? safePublicUrl(material.previewUrl)
+    : null;
+  const metadataOnly = !hasPublicLicense;
+
+  let mediaType = material.type === 'Video' ? 'video'
     : material.type === 'Font' ? 'font'
     : ['Âm thanh', 'Giọng đọc', 'Nhạc', 'Hiệu ứng âm thanh'].includes(material.type) ? 'audio'
     : ['Hình ảnh', 'Texture', 'Mô hình 3D', 'Preset'].includes(material.type) ? 'image'
     : null;
-  if (!mediaType) return null;
+  // Many Adobe Animate/MOHO source projects are recorded as "Khác" but have a real public cover image.
+  if (!mediaType && isImageUrl(previewUrl)) mediaType = 'image';
+  if (!mediaType) mediaType = 'image';
 
   const roles = Array.isArray(material.roles) ? material.roles : [];
   const category = roles.map(role => CATEGORY_BY_ROLE[role]).find(Boolean)
     || (mediaType === 'audio' ? 'audio' : mediaType === 'font' ? 'fonts' : 'props');
-  const creator = plainText(properties['Người tạo']).trim();
-  const creatorIsAccountId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(creator);
   const author = creator && !creatorIsAccountId ? creator : 'Geed Hardwin';
   const id = String(page?.id || '').replace(/[^a-f0-9]/gi, '');
   if (!id) return null;
+
+  // Pending free resources point to their public source page, not to a gated download endpoint.
+  const url = metadataOnly
+    ? null
+    : (approved
+      ? (originalFileUrl || sourceUrl || previewUrl)
+      : (sourceUrl || previewUrl));
+  const thumbnailUrl = metadataOnly
+    ? null
+    : (previewUrl || (approved && mediaType === 'image' ? originalFileUrl : null));
+  if (!url && !thumbnailUrl && !metadataOnly) return null;
+
+  const description = [
+    material.note,
+    material.format ? 'Định dạng gốc: ' + material.format : '',
+    metadataOnly
+      ? 'Chỉ hiển thị thông tin; tệp và liên kết gốc đang được giữ riêng đến khi xác minh quyền chia sẻ.'
+      : (!approved ? 'Đang mở ảnh xem trước và trang nguồn; chưa bật nhập trực tiếp vào Edit.' : '')
+  ].filter(Boolean).join(' ');
 
   return {
     id,
     title: material.name.slice(0, 120),
     category,
     mediaType,
-    url: url.href,
-    thumbnailUrl: mediaType === 'image' ? url.href : null,
-    description: material.note || '',
+    url,
+    thumbnailUrl,
+    description,
     tags: material.tags || [],
     author,
-    license,
+    license: metadataOnly ? 'Chưa xác minh quyền' : (!approved ? license + ' · xem tại nguồn' : license),
     attribution: author,
-    supportsEditor: ['image', 'audio'].includes(mediaType),
+    supportsEditor: approved && hasPublicLicense && !!originalFileUrl && ['image', 'audio'].includes(mediaType),
+    metadataOnly,
+    useSourceAsPreview: approved && mediaType === 'image' && !thumbnailUrl,
     status: 'published'
   };
 }
@@ -119,7 +170,6 @@ module.exports = async function handler(req, res) {
     do {
       const body = {
         page_size: 100,
-        filter: { property: 'Trạng thái', status: { equals: 'Đã duyệt' } },
         sorts: [{ timestamp: 'last_edited_time', direction: 'descending' }]
       };
       if (cursor) body.start_cursor = cursor;

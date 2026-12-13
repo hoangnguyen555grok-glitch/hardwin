@@ -49,6 +49,19 @@ async function currentUser(req) {
 }
 const UUID_OWNER_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function readNotionCursor(value) {
+  if (value === undefined || value === null || value === '') return '';
+  if (typeof value !== 'string') throw new Error('Cursor không hợp lệ.');
+  const cursor = value.trim();
+  if (cursor.length > 4096 || Array.from(cursor).some(character => {
+    const code = character.charCodeAt(0);
+    return code < 32 || code === 127;
+  })) {
+    throw new Error('Cursor không hợp lệ.');
+  }
+  return cursor;
+}
+
 function materialVisibleToUser(page, userId) {
   const id = String(userId || '').trim();
   if (!id) return false;
@@ -83,8 +96,12 @@ module.exports = async function handler(req, res) {
     if (!user) return send(res, 401, {
       notionAvailable: true, error: 'Hãy đăng nhập Google trong Geed trước.'
     });
-    const cursor = String(req.query?.cursor || '').trim();
-    if (cursor.length > 200) return send(res, 400, { error: 'Cursor không hợp lệ.' });
+    let cursor;
+    try {
+      cursor = readNotionCursor(req.query?.cursor);
+    } catch {
+      return send(res, 400, { error: 'Cursor không hợp lệ.' });
+    }
     try {
       const body = {
         page_size: 100,
@@ -142,4 +159,4 @@ module.exports = async function handler(req, res) {
   }
 };
 
-module.exports._test = { notionConfig, materialVisibleToUser, NOTION_VERSION, DEFAULT_DATA_SOURCE_ID };
+module.exports._test = { notionConfig, materialVisibleToUser, readNotionCursor, NOTION_VERSION, DEFAULT_DATA_SOURCE_ID };

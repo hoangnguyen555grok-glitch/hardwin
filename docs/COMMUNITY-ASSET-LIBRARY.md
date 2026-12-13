@@ -1,10 +1,20 @@
 # Community asset catalog — owner workflow
 
+## What the public library shows
+
+Geed Hardwin does **not** receive or store community media files in this workflow. The public library merges the static catalog at `assets/community-library.json` with metadata from the Notion source-material database. It reads all database pages (with pagination) so the community can discover the available backgrounds, characters, props, effects, audio, and fonts.
+
+The Notion catalog uses three visibility levels:
+
+- **Public preview — licence “Miễn phí”, status “Mới” or “Đang dùng”:** show the asset title, category, public cover/preview image, and creator/source page. Do not expose the gated original-download URL or enable editor insertion until the owner has approved the file and its direct usage rights.
+- **Usable file — status “Đã duyệt” and licence “Tự tạo”, “Được cấp phép”, or “Miễn phí”:** show the Notion file or a safe public file link. The editor can use only approved image/audio assets with a real file URL. Notion file links are refreshed by the server on each page load.
+- **Metadata only — missing/unclear licence, or private account-owned draft:** show only a restricted information card when appropriate; do not expose preview, download or source links. Private UUID-owned drafts remain hidden unless explicitly approved with an allowed public licence.
+
+This lets the community explore the whole public catalogue without turning a thumbnail, source page, or “free” label into permission to redistribute the original source project. A source webpage may have its own download gate or additional terms. The public library links to that source page for pending materials; it does not bypass the gate.
+
 ## Storage model
 
-Geed Hardwin does **not** receive or store community media files in this workflow. The public library merges the static catalog at `assets/community-library.json` with approved assets from the Notion source-material database. Notion rows appear only when **Trạng thái = Đã duyệt**, the licence is **Tự tạo**, **Được cấp phép**, or **Miễn phí**, and the **Tệp Notion** property contains a file. The server refreshes Notion's expiring file URLs on each page load. Static entries continue to point to public HTTPS files hosted by the creator or by a hosting service they control.
-
-The browser reads the catalog from Geed, then loads the selected image or audio file directly from its external host. Geed does not proxy the media bytes, copy them into Supabase, save them to R2, or embed them as base64 in the project. A project stores the external URL and a small amount of resource metadata.
+The browser reads the catalog from Geed, then loads each published image/audio/video directly from its external host or Notion. Geed does not proxy the media bytes, copy them into Supabase, save them to R2, or embed them as base64 in the project. A project stores external URLs and a small amount of resource metadata.
 
 This removes Geed's object-storage usage for these assets. It does **not** make hosting free for the creator: their provider still stores the file and serves the bytes to each viewer. The host may apply bandwidth, request, CORS or access restrictions.
 
@@ -13,10 +23,11 @@ This removes Geed's object-storage usage for these assets. It does **not** make 
 1. Create or edit the graphic/audio in the cloud tools you use.
 2. Put the finished file on a public HTTPS object/CDN host that you control. Use a direct file URL, not a share-page URL that needs a login.
 3. For images/audio intended to be used by the editor, configure CORS to allow `https://geed-hardwin.vercel.app` (or `*` for intentionally public assets). The editor uses anonymous cross-origin loading so canvas export can read the image.
-4. Edit `assets/community-library.json` on GitHub and add a catalog record. Commit the metadata only; do not commit large media binaries to this repository.
-5. Check the live page, preview and editor import before keeping the item published.
+4. Add metadata to the Notion material database or `assets/community-library.json`. Commit metadata only; do not commit large media binaries to this repository.
+5. Mark the Notion row `Đã duyệt` only after checking rights, attribution, file type, dimensions, size and stable access.
+6. Check the live community page, preview and editor import before keeping the item published.
 
-Example record:
+Example static catalog record:
 
 ```json
 {
@@ -41,16 +52,16 @@ Supported categories: `backgrounds`, `characters`, `props`, `audio`, `effects`, 
 Supported media types in the catalog: `image`, `audio`, `video`, `font`.
 
 In the current editor bridge:
-- Images and audio with `supportsEditor: true` can be inserted into the editor by the user or by an allow-listed AI action. A newly inserted community image can then receive one bounded start/end motion via AI, but only while that same unanimated image is selected and identified by its catalog ID. This action does not overwrite an existing animation.
+- Approved images and audio with `supportsEditor: true` can be inserted into the editor by the user or an allow-listed AI action. A newly inserted community image can then receive one bounded start/end motion via AI, but only while that same unanimated image is selected and identified by its catalog ID. This action does not overwrite an existing animation.
 - Video clips can be previewed in the library but are not video layers in the editor timeline yet.
 - Fonts can be listed but are not yet loaded from the community catalog.
-- Use only direct, public HTTPS file URLs. Avoid URLs containing temporary signatures that expire.
+- Use only direct, public HTTPS file URLs. Avoid URLs containing temporary signatures that expire in static records.
 
 ## Community suggestions
 
 The "Đề xuất tài nguyên bằng link" form creates a GitHub issue containing metadata and an external URL. It does not upload the file. The submitter must have a GitHub account. The issue is a review request, not automatic publication.
 
-Only publish an item after checking:
+Only publish an item as an editor-ready file after checking:
 - the URL is publicly reachable and stable;
 - the submitter owns the work or has permission to share it;
 - the licence/attribution is recorded;

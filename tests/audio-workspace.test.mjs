@@ -28,7 +28,7 @@ test("status reports configured cloud providers without exposing credentials", a
   }), env);
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.deepEqual(body.providers, { fpt: true, google: true, azure: true, ttsdotai: true });
+  assert.deepEqual(body.providers, { fpt: true, google: true, azure: true, ttsdotai: true, fishaudio: false, elevenlabs: false });
   assert.equal(JSON.stringify(body).includes("test-fpt-secret"), false);
   assert.equal(JSON.stringify(body).includes("test-google-secret"), false);
   assert.equal(JSON.stringify(body).includes("test-azure-secret"), false);
@@ -47,7 +47,7 @@ test("both providers stay locked unless explicit enable flags are set", async ()
     headers: { Origin: origin }
   }), lockedEnv);
   const status = await statusResponse.json();
-  assert.deepEqual(status.providers, { fpt: false, google: false, azure: false, ttsdotai: false });
+  assert.deepEqual(status.providers, { fpt: false, google: false, azure: false, ttsdotai: false, fishaudio: false, elevenlabs: false });
 
   const originalFetch = globalThis.fetch;
   let called = false;
@@ -305,7 +305,7 @@ test("voice workspace exposes Azure Vietnamese voices and submits the selected p
   assert.match(source, /ttsdotai:\s*\{\s*label: "Piper tiếng Việt · TTS.ai miễn phí"/);
   assert.match(source, /azure:\s*\{\s*label: "Azure Speech F0"/);
   assert.match(source, /vi_VN-vivos-x_low/);
-  assert.match(source, /MAX_TEXT_LENGTH = 500/);
+  assert.match(source, /PROVIDER_CHARACTER_LIMITS = \{ ttsdotai: 500, azure: 5000 \}/);
   assert.match(source, /Object\.hasOwn\(PROVIDERS, selected\)/);
   assert.match(source, /provider: selectedProvider/);
   assert.match(source, /ttsdotai: status\.providers\?\.ttsdotai === true/);
