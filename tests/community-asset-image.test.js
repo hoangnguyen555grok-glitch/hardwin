@@ -18,7 +18,8 @@ function page({ status = 'Đã duyệt', license = 'Miễn phí', fileUrl = noti
       'Trạng thái': { status: { name: status } },
       'Giấy phép': { select: { name: license } },
       'Người tạo': { rich_text: [] },
-      'Tệp Notion': { files: fileUrl ? [{ name: 'asset.jpeg', type: 'file', file: { url: fileUrl } }] : [] },
+      'Tệp Notion': { files: fileUrl && fileUrl.includes('prod-files-secure.s3') ? [{ name: 'asset.jpeg', type: 'file', file: { url: fileUrl } }] : [] },
+      'Link tệp gốc': { url: fileUrl && !fileUrl.includes('prod-files-secure.s3') ? fileUrl : null },
       'Link xem trước': { url: preview }
     }
   };
@@ -39,7 +40,7 @@ test('only approved, publicly licensed image files can be proxied as editor orig
 });
 
 test('preview-only requests accept only the allow-listed public cover preview', () => {
-  assert.equal(selectCommunityImageFile(page({ status: 'Mới', fileUrl: null, preview: previewUrl }), true)?.source, 'preview');
+  assert.equal(selectCommunityImageFile(page({ status: 'Mới', fileUrl: 'https://cdn.example.com/original.fla', preview: previewUrl }), true)?.source, 'preview');
   assert.equal(selectCommunityImageFile(page({ status: 'Mới', fileUrl: null, preview: 'https://example.com/cover.jpg' }), true), null);
-  assert.equal(selectCommunityImageFile(page({ status: 'Mới', fileUrl: notionFileUrl }), true), null);
+  assert.equal(selectCommunityImageFile(page({ status: 'Mới', fileUrl: 'https://cdn.example.com/original.fla' }), true), null);
 });
