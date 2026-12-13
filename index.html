@@ -3288,6 +3288,7 @@ async function fetchPrivateMaterialImageUrl(materialId){
  const objectUrl=URL.createObjectURL(blob);
  privateMaterialObjectUrls.set(materialId,objectUrl);
  return objectUrl;
+}
 
 async function fetchPrivateMaterials(){
  const token=await window.GeedHardwinAuth?.getAccessToken?.();
