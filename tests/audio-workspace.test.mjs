@@ -368,28 +368,22 @@ test("Azure Speech remains locked unless explicitly enabled", async () => {
 });
 
 
-test("voice workspace exposes Azure Vietnamese voices and submits the selected provider", async () => {
+test("voice workspace uses open-source KorvaTTS in the browser instead of a cloud TTS provider", async () => {
   const source = await readFile(new URL("../lib/audio-workspace.mjs", import.meta.url), "utf8");
-  assert.match(source, /ttsdotai:\s*\{\s*label: "Piper tiếng Việt · TTS.ai miễn phí"/);
-  assert.match(source, /azure:\s*\{\s*label: "Azure Speech F0"/);
-  assert.doesNotMatch(source, /elevenlabs:\s*\{/);
-  assert.match(source, /vi_VN-vivos-x_low/);
-  assert.match(source, /PROVIDER_CHARACTER_LIMITS = \{ ttsdotai: 500, azure: 5000 \}/);
-  assert.match(source, /Object\.hasOwn\(PROVIDERS, selected\)/);
-  assert.match(source, /provider: selectedProvider/);
-  assert.match(source, /ttsdotai: status\.providers\?\.ttsdotai === true/);
-  assert.doesNotMatch(source, /elevenlabs: status\.providers\?\.elevenlabs === true/);
-  assert.match(source, /const fallback = \["azure", "ttsdotai"\]/);
-  assert.match(source, /if \(fallback === "ttsdotai" && !userSelectedSpeed/);
-  assert.match(source, /enhanceSpeechBlob\(originalAudioBlob\)/);
-  assert.match(source, /không gửi lại văn bản và không dùng thêm hạn mức TTS/);
+  assert.match(source, /loadKorvaTts/);
+  assert.match(source, /disposeKorvaTts/);
+  assert.match(source, /storeGeneratedAudio\(activeAudioBlob, activeFilename\)/);
+  assert.doesNotMatch(source, /geed-audio-tts|Turnstile|ELEVENLABS|TTS\.ai|Azure Speech/);
+  const runtime = await readFile(new URL("../lib/korvatts-browser.mjs", import.meta.url), "utf8");
+  assert.match(runtime, /dogenthq\/KorvaTTS/);
+  assert.match(runtime, /phuong_linh/);
+  assert.match(runtime, /cache:\s*"no-store"/);
   const html = await readFile(new URL("../audio.html", import.meta.url), "utf8");
-  assert.match(html, /id="enhanceAudio"/);
-  assert.match(html, /id="restoreOriginalAudio"/);
+  assert.match(html, /Giọng nói Geed · Phương Linh/);
   assert.match(html, /id="sendAudioToEditor"/);
-  assert.match(html, /option value="azure" selected/);
-  assert.doesNotMatch(html, /option value="elevenlabs"/);
-  assert.match(html, /lọc tiếng ù, làm rõ phụ âm và cân bằng âm lượng/);
+  assert.match(html, /id="audioSpeed"/);
+  assert.doesNotMatch(html, /option value="azure"|option value="ttsdotai"|option value="elevenlabs"/);
+  assert.doesNotMatch(html, /id="audioProvider"|id="connectAudioEngine"/);
 });
 
 
