@@ -91,3 +91,13 @@ test('imported images stay visible across the timeline and are offset from exist
 test('preview-only materials do not claim that the original animation file is running', () => {
   assert.match(editor, /Đây là ảnh xem trước; tệp nguồn chưa được chạy thành hoạt ảnh trong editor/);
 });
+
+
+test('community asset handoff is only cleared after successful stage insertion', () => {
+  const start = editor.indexOf('async function consumeCommunityAssetHandoff(){');
+  const end = editor.indexOf('\n}\nwindow.addEventListener(\'load\'', start);
+  assert.ok(start >= 0 && end > start, 'community handoff function should exist');
+  const handoff = editor.slice(start, end);
+  assert.ok(handoff.indexOf('await bridgeAddCommunityAsset') < handoff.indexOf("sessionStorage.removeItem('geedCommunityAssetHandoff')"));
+  assert.match(handoff, /Tài nguyên vẫn được giữ để bạn có thể thử lại/);
+});
