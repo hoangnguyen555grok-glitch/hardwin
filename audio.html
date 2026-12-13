@@ -240,8 +240,9 @@
             <span class="spacer"></span>
             <button class="action-button" type="button" id="clearAudioText">Xóa văn bản</button>
             <button class="action-button primary" type="button" id="generateSpeech" disabled>♫ Tạo giọng Phương Linh</button>
+            <button class="action-button" type="button" id="generatePiperFallback" disabled>♫ Giọng dự phòng Piper</button>
           </div>
-          <p class="field-note">Một giọng nữ tiếng Việt duy nhất · tối đa 5.000 ký tự mỗi lượt · tốc độ đọc có thể chỉnh ở bảng bên cạnh.</p>
+          <p class="field-note">Giọng chính Phương Linh chạy ngay trên máy bạn. Giọng Piper là phương án dự phòng qua TTS.ai, tối đa 500 ký tự/lượt; chỉ gửi văn bản ra ngoài khi bạn tự bấm nút Piper.</p>
         </section>
 
         <section class="panel" aria-labelledby="voiceOutputTitle">
@@ -256,6 +257,14 @@
           <div class="audio-engine-status" id="audioEngineStatus" data-state="idle" role="status" aria-live="polite">
             Mô hình chỉ tải khi bạn bấm “Tạo giọng Phương Linh”. Lần đầu cần tải các tệp ONNX mã nguồn mở vào bộ nhớ trình duyệt.
           </div>
+
+          <label class="field-label" for="audioQuality">Chất lượng / tốc độ tạo giọng</label>
+          <select class="voice-select" id="audioQuality">
+            <option value="8" selected>Nhanh · 8 bước (bản nháp)</option>
+            <option value="16">Cân bằng · 16 bước</option>
+            <option value="24">Chất lượng cao · 24 bước</option>
+          </select>
+          <p class="field-note">Chế độ Nhanh giảm số vòng xử lý từ 24 xuống 8 để tạo bản nghe thử nhanh hơn. Tải model 256 MB lần đầu vẫn cần thời gian.</p>
 
           <label class="field-label" for="audioSpeed">Tốc độ đọc</label>
           <select class="voice-select" id="audioSpeed">
@@ -279,7 +288,7 @@
           </div>
         </section>
       </div>
-      <p class="footer-note">Bộ máy TTS: KorvaTTS (Apache-2.0), giọng Phương Linh; runtime ONNX Web được chuyển thể từ Supertonic Web (MIT). Các trọng số model được tải trực tiếp từ kho model cộng đồng khi cần và chạy trên máy người dùng qua WebGPU hoặc WASM. Tệp lớn nhất hiện khoảng 256 MB, ngoài ra còn các mô hình phụ và runtime; lần đầu cần kết nối mạng và RAM trình duyệt đủ lớn. Chúng tôi không đưa trọng số vào GitHub hoặc gói Vercel, không gọi API TTS, không lưu model vào IndexedDB/Cache Storage. File âm thanh không được tải lên máy chủ; chỉ chuyển tạm vào Edit theo thao tác chủ động của bạn.</p>
+      <p class="footer-note">Giọng chính KorvaTTS Phương Linh chạy bằng WebGPU/WASM trên thiết bị. Model lớn nhất khoảng 256 MB; không lưu model vào GitHub, Vercel, IndexedDB hoặc Cache Storage. Khi đóng tab, bộ nhớ model được giải phóng; mở lại có thể phải tải lại. Giọng dự phòng Piper dùng TTS.ai, không tải model xuống máy nhưng gửi văn bản tới dịch vụ khi bạn bấm nút Piper (tối đa 500 ký tự/lượt; hạn mức miễn phí có thể thay đổi). File âm thanh không được tải lên GitHub/Vercel; file chỉ ở RAM tab, sau đó chuyển tạm qua IndexedDB của trình duyệt khi bạn bấm Đưa vào Edit và bị xóa khi editor nhận file hoặc sau 15 phút.</p>
     </section>
 
     <section class="workspace" id="musicWorkspace" hidden aria-labelledby="musicTitle">
