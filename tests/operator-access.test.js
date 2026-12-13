@@ -64,7 +64,7 @@ test('operator code uses salted scrypt verification and rejects malformed hashes
 });
 
 test('operator session cookie is signed, HttpOnly, Secure, SameSite Strict and expires', () => {
-  const now = 1_800_000_000_000;
+  const now = Date.now();
   const cookie = access.issueOperatorCookie(USER_ID, ENV.GEED_OPERATOR_SESSION_SECRET, now);
   assert.match(cookie, /^geed_operator=/);
   assert.match(cookie, /HttpOnly/);
