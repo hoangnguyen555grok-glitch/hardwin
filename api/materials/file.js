@@ -1,6 +1,7 @@
 'use strict';
 
 const { getBearerToken, verifySupabaseUser, readConfig } = require('../../lib/supabase-ai-gateway');
+const { getOperatorUser } = require('../../lib/operator-access');
 const { plainText } = require('../../lib/notion-materials');
 
 const NOTION_VERSION = '2026-03-11';
@@ -19,7 +20,7 @@ function send(res, status, payload) {
   res.statusCode = status;
   res.setHeader('content-type', 'application/json; charset=utf-8');
   res.setHeader('cache-control', 'no-store');
-  res.setHeader('vary', 'Authorization');
+  res.setHeader('vary', 'Authorization, Cookie');
   res.end(JSON.stringify(payload));
 }
 
@@ -87,14 +88,15 @@ module.exports = async function handler(req, res) {
   const id = String(req.query?.id || '').trim();
   if (!UUID_RE.test(id)) return send(res, 400, { error: 'Mã vật liệu không hợp lệ.' });
 
-  const config = readConfig();
-  if (!config) return send(res, 503, { error: 'Dịch vụ đăng nhập chưa sẵn sàng.' });
-  const token = getBearerToken(req);
-  if (!token) return send(res, 401, { error: 'Hãy đăng nhập Google trước khi tải ảnh.' });
-
-  let user;
-  try { user = await verifySupabaseUser({ token, config }); }
-  catch { return send(res, 401, { error: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' }); }
+  let user = getOperatorUser(req);
+  if (!user) {
+    const config = readConfig();
+    if (!config) return send(res, 503, { error: 'Dịch vụ đăng nhập chưa sẵn sàng.' });
+    const token = getBearerToken(req);
+    if (!token) return send(res, 401, { error: 'Hãy đăng nhập Google hoặc mở phiên điều khiển trước khi tải ảnh.' });
+    try { user = await verifySupabaseUser({ token, config }); }
+    catch { return send(res, 401, { error: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' }); }
+  }
   if (!user?.id) return send(res, 401, { error: 'Không xác định được tài khoản đang đăng nhập.' });
 
   const notionToken = String(process.env.GEED_NOTION_API_TOKEN || '').trim();
