@@ -2,7 +2,7 @@
 
 ## Active implementation
 
-The Audio workspace uses **KorvaTTS** with the Vietnamese female voice **Phương Linh**. Text is not sent to a speech-generation API. Model inference runs in the user's browser through ONNX Runtime Web, using WebGPU first and a WASM fallback.
+The Audio workspace offers three distinct engines: **Geed / KorvaTTS Phương Linh** runs locally in the browser; **Edge TTS** restores the former Vietnamese voices **Hoài My** and **Nam Minh** through the protected Cloudflare Worker; and **Piper VIVOS** is an optional short-text fallback. Only the local Phương Linh engine keeps text on-device. Edge TTS and Piper send text to their upstream providers after the user explicitly selects that engine and clicks Generate.
 
 - Model repository: https://huggingface.co/dogenthq/KorvaTTS
 - Open-source source code: https://github.com/dogenthq/KorvaTTS
@@ -31,11 +31,13 @@ This is temporary browser-local handoff storage only. Generated audio is not sen
 
 ## Deliberate limits
 
-- One female Vietnamese voice: Phương Linh.
+- Local engine: Vietnamese female voice Phương Linh.
+- Restored community Edge TTS voices: Hoài My (female) and Nam Minh (male); unofficial upstream, may be throttled or return 403.
+- Piper VIVOS fallback: 3–500 characters per request.
 - Vietnamese speech synthesis in the UI.
 - Text input limited to 5,000 characters per generation.
 - Speed control is a client-side inference setting.
-- No voice cloning, subscription, API key, remote speech-generation service or audio-library feature is part of this integration.
+- No voice cloning or audio-library feature is part of this integration. Edge TTS is an unofficial community integration, not a Microsoft-supported API; it has no guaranteed quota or SLA and may stop working without notice. Text submitted through Edge TTS is sent to Microsoft's consumer speech endpoint. Do not submit confidential text through Edge TTS or Piper.
 - Generated audio is previewed and can be sent to Edit; it is not automatically uploaded or saved to a server.
 
 ## Validation still required
@@ -50,3 +52,14 @@ The voice workspace also exposes a separate **Piper VIVOS** fallback button for 
 KorvaTTS remains the default and private on-device option. It now defaults to an 8-step fast draft, with 16-step balanced and 24-step high-quality choices. Fewer denoising steps reduce synthesis work but can reduce naturalness; the 24-step option remains available. This does not reduce the first-run model download, because the same four ONNX graphs are still needed. The large model is intentionally not persisted to disk: after closing the tab, the next session may need to download it again.
 
 Generated WAV/MP3 audio remains in tab memory until the user explicitly sends it to Edit. The existing one-time IndexedDB handoff remains local to the browser and is deleted when the editor receives the file or after its 15-minute expiry. No generated audio is committed to GitHub or included in Vercel deployments.
+
+
+## Restored legacy voices — Edge TTS
+
+The former community voice engine is restored as a separate choice in the UI:
+- `vi-VN-HoaiMyNeural` — Hoài My (female).
+- `vi-VN-NamMinhNeural` — Nam Minh (male).
+
+The Cloudflare Worker imports the existing MIT-attributed `cloudflare/edge-tts-engine.js` module, applies the existing Turnstile and per-IP rate limiter, chunks text to at most 12 chunks of 1,000 characters, and returns MP3 with `cache-control: no-store`. It does not store generated audio. This is an unofficial community integration against Microsoft consumer speech endpoints; upstream 403/throttling remains possible and there is no guaranteed quota or SLA. Use only text you are allowed to send to that third-party service.
+
+The UI now has one consistent flow: choose the engine (local Phương Linh / Edge TTS / Piper), choose an Edge voice when applicable, set speed, generate, preview, then explicitly transfer to Edit. Piper remains capped at 500 characters. Phương Linh's 8/16/24-step quality control is shown only for the local engine.
