@@ -39,12 +39,35 @@ function canReadMaterial(page, userId, dataSourceId = DEFAULT_DATA_SOURCE_ID) {
   return !owner || owner === userId || !UUID_RE.test(owner);
 }
 
+function isAllowedMaterialPreviewUrl(raw) {
+  let url;
+  try { url = new URL(String(raw || '')); } catch { return false; }
+  const host = url.hostname.toLowerCase();
+  const path = url.pathname;
+  return url.protocol === 'https:' &&
+    !url.username && !url.password && !url.port &&
+    (host === 'hoathinhgau.com' || host === 'www.hoathinhgau.com') &&
+    path.startsWith('/cdn/images/material/cover-material/') &&
+    /\\.(?:avif|bmp|gif|jpe?g|png|webp)$/i.test(path) &&
+    !url.hash;
+}
+
 function getNotionImageFile(page) {
   const files = page?.properties?.['Tệp Notion']?.files;
   if (!Array.isArray(files)) return null;
   const entry = files.find(file => file && file.type === 'file' && file.file?.url);
   if (!entry || !isAllowedNotionFileUrl(entry.file.url)) return null;
-  return { name: String(entry.name || 'material-image'), url: entry.file.url };
+  return { name: String(entry.name || 'material-image'), url: entry.file.url, source: 'notion' };
+}
+
+function getMaterialImageSource(page) {
+  const previewUrl = page?.properties?.['Link xem trước']?.url;
+  if (previewUrl && isAllowedMaterialPreviewUrl(previewUrl)) {
+    const pathname = new URL(previewUrl).pathname;
+    const name = pathname.slice(pathname.lastIndexOf('/') + 1) || 'material-preview';
+    return { name, url: previewUrl, source: 'preview' };
+  }
+  return getNotionImageFile(page);
 }
 
 function imageMimeType(contentType, fileName) {
@@ -95,8 +118,8 @@ module.exports = async function handler(req, res) {
       return send(res, 404, { error: 'Không tìm thấy vật liệu trong thư viện của tài khoản này.' });
     }
 
-    const file = getNotionImageFile(page);
-    if (!file) return send(res, 404, { error: 'Vật liệu chưa có tệp ảnh Notion hợp lệ.' });
+    const file = getMaterialImageSource(page);
+    if (!file) return send(res, 404, { error: 'Vật liệu chưa có ảnh xem trước hoặc tệp ảnh được hỗ trợ.' });
 
     const upstream = await fetch(file.url, {
       method: 'GET',
@@ -133,6 +156,7 @@ module.exports = async function handler(req, res) {
 };
 
 module.exports._test = {
-  isAllowedNotionFileUrl, canReadMaterial, getNotionImageFile,
-  imageMimeType, MAX_IMAGE_BYTES, DEFAULT_DATA_SOURCE_ID
+  isAllowedNotionFileUrl, isAllowedMaterialPreviewUrl, canReadMaterial,
+  getNotionImageFile, getMaterialImageSource, imageMimeType,
+  MAX_IMAGE_BYTES, DEFAULT_DATA_SOURCE_ID
 };
