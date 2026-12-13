@@ -32,7 +32,7 @@ test('community Notion endpoint uses the configured private token and data sourc
   assert.equal(NOTION_VERSION, '2026-03-11');
 });
 
-test('only approved assets with an allowed licence and an attached Notion file are published', () => {
+test('approved files enter the editor and pending public-license assets show source previews safely', () => {
   const asset = toCommunityAsset(notionPage());
   assert.equal(asset.title, 'NV02 – Tướng nhà Đường');
   assert.equal(asset.category, 'characters');
