@@ -13,7 +13,7 @@ const script = fs.readFileSync(path.join(root, 'lib/community-library.js'), 'utf
 const catalog = JSON.parse(fs.readFileSync(path.join(root, 'assets/community-library.json'), 'utf8'));
 const docs = fs.readFileSync(path.join(root, 'docs/COMMUNITY-ASSET-LIBRARY.md'), 'utf8');
 
-test('editor and public library merge approved Notion assets with the static catalog', () => {
+test('editor and public library merge public Notion assets with the static catalog', () => {
   assert.match(editor, /fetch\('\/assets\/community-library\.json'/);
   assert.match(editor, /fetch\('\/api\/community-assets'/);
   assert.match(editor, /href="\/library\.html"/);
@@ -35,6 +35,7 @@ test('community page loads both the Notion API and static catalog and renders sa
   assert.match(script, /createElement\('article'\)/);
   assert.match(script, /textContent/);
   assert.match(script, /normalizeAsset/);
+  assert.match(script, /metadataOnly/);
   assert.match(script, /sessionStorage\.setItem\('geedCommunityAssetHandoff'/);
   assert.doesNotThrow(() => new vm.Script(script, { filename: 'lib/community-library.js' }));
 });
