@@ -41,3 +41,12 @@ This is temporary browser-local handoff storage only. Generated audio is not sen
 ## Validation still required
 
 Automated tests cover Vietnamese text normalization, 300-character chunk boundaries, WAV encoding, browser-only provider wiring and temporary handoff. A live end-to-end browser generation with the full ONNX weights is still required to validate model loading, CORS, memory headroom, audio clarity and performance on the user's desktop.
+
+
+## Optional fast fallback — Piper VIVOS
+
+The voice workspace also exposes a separate **Piper VIVOS** fallback button for short text (3–500 characters). This option does not download a local model. Only after the user explicitly clicks the Piper button does the browser send the text through the existing protected Cloudflare Worker to TTS.ai. The Worker is configured with `TTSAI_TTS_ENABLED=true`, Turnstile verification and a rate limiter. The upstream provider returns the generated audio to the browser; the Worker does not persist the audio. TTS.ai is a third party, so users should not send confidential text through this option. Its free limits and availability may change.
+
+KorvaTTS remains the default and private on-device option. It now defaults to an 8-step fast draft, with 16-step balanced and 24-step high-quality choices. Fewer denoising steps reduce synthesis work but can reduce naturalness; the 24-step option remains available. This does not reduce the first-run model download, because the same four ONNX graphs are still needed. The large model is intentionally not persisted to disk: after closing the tab, the next session may need to download it again.
+
+Generated WAV/MP3 audio remains in tab memory until the user explicitly sends it to Edit. The existing one-time IndexedDB handoff remains local to the browser and is deleted when the editor receives the file or after its 15-minute expiry. No generated audio is committed to GitHub or included in Vercel deployments.
