@@ -1,3 +1,7 @@
+# ARCHIVED — Legacy cloud TTS reference
+
+> This document describes the old Cloudflare Worker integrations (Azure, TTS.ai, ElevenLabs and other APIs). They are **not used by the active voice workspace**. The current implementation is browser-only and documented in [AUDIO-TTS-LOCAL.md](AUDIO-TTS-LOCAL.md). Do not enable old provider flags or add provider credentials for the new KorvaTTS workflow.
+
 # Geed Hardwin — Cloud TTS setup
 
 This integration routes ElevenLabs Flash (Vietnamese narration), TTS.ai Vietnamese Piper, Azure Speech F0, FPT AI Factory, and Google Cloud Text-to-Speech through the Cloudflare Worker `geed-audio-tts`.
