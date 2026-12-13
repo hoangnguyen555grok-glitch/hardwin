@@ -38,7 +38,7 @@ test('community page loads both the Notion API and static catalog and renders sa
   assert.match(script, /metadataOnly/);
   assert.match(script, /sessionStorage\.setItem\('geedCommunityAssetHandoff'/);
   assert.match(script, /＋ Đưa lên sân khấu · Edit/);
-  assert.match(script, /Đưa vật liệu cộng đồng này vào sân khấu/);
+  assert.match(script, /lên sân khấu trong Edit/);
   assert.match(editor, /async function bridgeAddCommunityAsset/);
   assert.match(editor, /makeObject\('image'/);
   assert.match(editor, /consumeCommunityAssetHandoff/);
