@@ -11,7 +11,7 @@ test("KorvaTTS normalizes Vietnamese text into the model's language tags", () =>
   const normalized = normalizeKorvaText("Chào các bạn! 🤖 Mình là Phương Linh.", "vi");
   assert.ok(normalized.startsWith("<vi>"));
   assert.ok(normalized.endsWith("</vi>"));
-  assert.match(normalized, /Phương Linh/);
+  assert.ok(normalized.includes("Phương Linh".normalize("NFKD")));
   assert.doesNotMatch(normalized, /\p{Extended_Pictographic}/u);
 });
 
