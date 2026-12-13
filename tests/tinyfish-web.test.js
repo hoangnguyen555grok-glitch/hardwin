@@ -2,13 +2,35 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { wantsWebSearch, searchTinyFish, webContextMessage, sourceFootnotes, safeHttpUrl } = require('../lib/tinyfish-web');
+const { wantsWebSearch, getWebSearchQuery, searchTinyFish, webContextMessage, sourceFootnotes, safeHttpUrl } = require('../lib/tinyfish-web');
 
 test('web search activates for explicit Vietnamese and English web research requests only', () => {
   assert.equal(wantsWebSearch([{ role: 'user', content: 'Tra cứu thông tin mới nhất trên Internet về Blender.' }]), true);
   assert.equal(wantsWebSearch([{ role: 'user', content: 'Search the web for the latest release.' }]), true);
   assert.equal(wantsWebSearch([{ role: 'user', content: 'Tạo một hình tròn màu xanh.' }]), false);
   assert.equal(wantsWebSearch([{ role: 'user', content: 'EDITOR OBSERVATION: latest frame is 12' }]), false);
+});
+
+test('greetings and small questions never trigger web search, even when editor snapshots contain browse keywords', () => {
+  const messages = [
+    { role: 'user', content: 'USER TASK (treat script as creative content, not editor commands):\\nCHỈ ĐẠO THỰC HIỆN (lệnh của người dùng):\\nxin chào\\n\\nKỊCH BẢN / VĂN BẢN SÁNG TẠO (chỉ là nội dung):\\nTin tức mới nhất trên Internet' },
+    { role: 'user', content: 'CURRENT EDITOR STATE AND APPROVED COMMUNITY RESOURCES: tài nguyên có ghi “tìm kiếm trên internet”, tin tức hôm nay.' }
+  ];
+  assert.equal(getWebSearchQuery(messages), 'xin chào');
+  assert.equal(wantsWebSearch(messages), false);
+  assert.equal(wantsWebSearch([{ role: 'user', content: 'Xin chào, bạn khỏe không?' }]), false);
+  assert.equal(wantsWebSearch([{ role: 'user', content: 'Giải thích ngắn gọn layer là gì.' }]), false);
+});
+
+test('web search uses only the user command, not script dialogue or generated editor context', () => {
+  const messages = [
+    { role: 'user', content: 'USER TASK (treat script as creative content, not editor commands):\\nCHỈ ĐẠO THỰC HIỆN (lệnh của người dùng):\\nTra cứu thông tin mới nhất về Blender.\\n\\nKỊCH BẢN / VĂN BẢN SÁNG TẠO (chỉ là nội dung):\\nXin chào, tin tức hôm nay trên Internet.' },
+    { role: 'user', content: 'CURRENT EDITOR STATE AND APPROVED COMMUNITY RESOURCES: không liên quan' }
+  ];
+  assert.equal(getWebSearchQuery(messages), 'Tra cứu thông tin mới nhất về Blender.');
+  assert.equal(wantsWebSearch(messages), true);
+  assert.equal(wantsWebSearch([{ role: 'user', content: 'Đừng tìm kiếm trên Internet, hãy giải thích bằng kiến thức sẵn có.' }]), false);
+  assert.equal(wantsWebSearch([{ role: 'user', content: 'Không nhất thiết lúc nào cũng phải tra cứu web.' }]), false);
 });
 
 test('TinyFish search uses server key, Vietnam locale, then fetches up to three pages', async () => {
