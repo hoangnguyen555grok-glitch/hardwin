@@ -47,8 +47,7 @@ async function currentUser(req) {
   if (!config) return null;
   const token = getBearerToken(req);
   if (!token) return null;
-  try { return await verifySupabaseUser({ token, config }); }
-  catch { return null; }
+  return verifySupabaseUser({ token, config });
 }
 const UUID_OWNER_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -95,7 +94,15 @@ module.exports = async function handler(req, res) {
       notionAvailable: false, items: [],
       message: 'Notion chưa được cấu hình trong Geed.'
     });
-    const user = await currentUser(req);
+    let user;
+    try { user = await currentUser(req); }
+    catch {
+      return send(res, 503, {
+        notionAvailable: true,
+        error: 'Dịch vụ xác thực đang tạm thời không phản hồi. Phiên đăng nhập chưa bị mất; hãy thử lại sau.',
+        code: 'AUTH_SERVICE_UNAVAILABLE'
+      });
+    }
     if (!user) return send(res, 401, {
       notionAvailable: true, error: 'Hãy đăng nhập Google trong Geed trước.'
     });
@@ -134,7 +141,14 @@ module.exports = async function handler(req, res) {
     error: 'Geed chưa được kết nối Notion. Cần thêm GEED_NOTION_API_TOKEN trong Vercel.',
     code: 'NOTION_NOT_CONFIGURED'
   });
-  const user = await currentUser(req);
+  let user;
+  try { user = await currentUser(req); }
+  catch {
+    return send(res, 503, {
+      error: 'Dịch vụ xác thực đang tạm thời không phản hồi. Phiên đăng nhập chưa bị mất; hãy thử lại sau.',
+      code: 'AUTH_SERVICE_UNAVAILABLE'
+    });
+  }
   if (!user) return send(res, 401, { error: 'Hãy đăng nhập Google trước khi lưu vật liệu.' });
 
   let body;

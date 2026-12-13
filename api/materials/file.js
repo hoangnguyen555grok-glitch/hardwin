@@ -95,7 +95,12 @@ module.exports = async function handler(req, res) {
     const token = getBearerToken(req);
     if (!token) return send(res, 401, { error: 'Hãy đăng nhập Google hoặc mở phiên điều khiển trước khi tải ảnh.' });
     try { user = await verifySupabaseUser({ token, config }); }
-    catch { return send(res, 401, { error: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' }); }
+    catch {
+      return send(res, 503, {
+        error: 'Dịch vụ xác thực đang tạm thời không phản hồi. Phiên đăng nhập chưa bị mất; hãy thử tải ảnh lại.',
+        code: 'AUTH_SERVICE_UNAVAILABLE'
+      });
+    }
   }
   if (!user?.id) return send(res, 401, { error: 'Không xác định được tài khoản đang đăng nhập.' });
 
