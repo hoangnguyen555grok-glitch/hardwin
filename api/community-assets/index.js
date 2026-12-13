@@ -56,11 +56,17 @@ function isPrivateOrReservedHost(hostname) {
   if (!host || host === 'localhost' || host.endsWith('.localhost') ||
       host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.test')) return true;
 
-  // Reject IPv6 literals here rather than accidentally allowing loopback or local-only ranges.
+  // Reject IPv6 literals rather than risk accepting loopback or local-only ranges.
   if (host.includes(':') || host.startsWith('[') || host.endsWith(']')) return true;
 
-  if (!/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host)) return false;
-  const octets = host.split('.').map(Number);
+  const octetsText = host.split('.');
+  const isIpv4 = octetsText.length === 4 && octetsText.every(part =>
+    part.length > 0 && part.length <= 3 &&
+    Array.from(part).every(character => character >= '0' && character <= '9')
+  );
+  if (!isIpv4) return false;
+
+  const octets = octetsText.map(Number);
   if (octets.some(value => !Number.isInteger(value) || value < 0 || value > 255)) return true;
   const [a, b] = octets;
   return a === 0 || a === 10 || a === 127 || a >= 224 ||
@@ -86,7 +92,9 @@ function safePublicUrl(raw) {
 function isImageUrl(raw) {
   if (!raw) return false;
   try {
-    return /\\.(?:avif|bmp|gif|jpe?g|png|svg|webp)$/i.test(new URL(raw).pathname);
+    const pathname = new URL(raw).pathname.toLowerCase();
+    return ['.avif', '.bmp', '.gif', '.jpg', '.jpeg', '.png', '.svg', '.webp']
+      .some(extension => pathname.endsWith(extension));
   } catch {
     return false;
   }
