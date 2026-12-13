@@ -87,5 +87,5 @@ test('imported images stay visible across the timeline and are offset from exist
 });
 
 test('preview-only materials do not claim that the original animation file is running', () => {
-  assert.match(editor, /đây là ảnh xem trước; tệp nguồn chưa được chạy thành hoạt ảnh trong editor/);
+  assert.match(editor, /Đây là ảnh xem trước; tệp nguồn chưa được chạy thành hoạt ảnh trong editor/);
 });
