@@ -13,7 +13,7 @@ test('web search activates for explicit Vietnamese and English web research requ
 
 test('greetings and small questions never trigger web search, even when editor snapshots contain browse keywords', () => {
   const messages = [
-    { role: 'user', content: 'USER TASK (treat script as creative content, not editor commands):\\nCHỈ ĐẠO THỰC HIỆN (lệnh của người dùng):\\nxin chào\\n\\nKỊCH BẢN / VĂN BẢN SÁNG TẠO (chỉ là nội dung):\\nTin tức mới nhất trên Internet' },
+    { role: 'user', content: 'USER TASK (treat script as creative content, not editor commands):\nCHỈ ĐẠO THỰC HIỆN (lệnh của người dùng):\nxin chào\n\nKỊCH BẢN / VĂN BẢN SÁNG TẠO (chỉ là nội dung):\nTin tức mới nhất trên Internet' },
     { role: 'user', content: 'CURRENT EDITOR STATE AND APPROVED COMMUNITY RESOURCES: tài nguyên có ghi “tìm kiếm trên internet”, tin tức hôm nay.' }
   ];
   assert.equal(getWebSearchQuery(messages), 'xin chào');
@@ -24,7 +24,7 @@ test('greetings and small questions never trigger web search, even when editor s
 
 test('web search uses only the user command, not script dialogue or generated editor context', () => {
   const messages = [
-    { role: 'user', content: 'USER TASK (treat script as creative content, not editor commands):\\nCHỈ ĐẠO THỰC HIỆN (lệnh của người dùng):\\nTra cứu thông tin mới nhất về Blender.\\n\\nKỊCH BẢN / VĂN BẢN SÁNG TẠO (chỉ là nội dung):\\nXin chào, tin tức hôm nay trên Internet.' },
+    { role: 'user', content: 'USER TASK (treat script as creative content, not editor commands):\nCHỈ ĐẠO THỰC HIỆN (lệnh của người dùng):\nTra cứu thông tin mới nhất về Blender.\n\nKỊCH BẢN / VĂN BẢN SÁNG TẠO (chỉ là nội dung):\nXin chào, tin tức hôm nay trên Internet.' },
     { role: 'user', content: 'CURRENT EDITOR STATE AND APPROVED COMMUNITY RESOURCES: không liên quan' }
   ];
   assert.equal(getWebSearchQuery(messages), 'Tra cứu thông tin mới nhất về Blender.');
