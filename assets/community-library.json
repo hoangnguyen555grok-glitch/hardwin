@@ -1,5 +1,58 @@
 {
   "schemaVersion": 2,
-  "updatedAt": "2026-11-22",
-  "assets": []
+  "updatedAt": "2026-12-13",
+  "source": "static+sheet",
+  "assets": [
+    {
+      "id": "bg-nature-demo-01",
+      "title": "Cảnh thiên nhiên · demo",
+      "category": "backgrounds",
+      "mediaType": "image",
+      "url": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=960&q=80",
+      "thumbnailUrl": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=480&q=70",
+      "description": "Ảnh nền demo (Unsplash). Dùng để kiểm tra hiện ảnh và nút Đưa lên sân khấu.",
+      "tags": ["bối cảnh", "thiên nhiên", "demo"],
+      "author": "Unsplash",
+      "license": "Miễn phí",
+      "attribution": "Unsplash",
+      "supportsEditor": true,
+      "metadataOnly": false,
+      "useSourceAsPreview": false,
+      "status": "published"
+    },
+    {
+      "id": "prop-png-demo-01",
+      "title": "PNG trong suốt · demo",
+      "category": "props",
+      "mediaType": "image",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/4/47/PNG_transparency_demonstration_1.png",
+      "thumbnailUrl": "https://upload.wikimedia.org/wikipedia/commons/4/47/PNG_transparency_demonstration_1.png",
+      "description": "PNG trong suốt công khai (Wikimedia) để thử import lên sân khấu.",
+      "tags": ["đạo cụ", "png", "demo"],
+      "author": "Wikimedia Commons",
+      "license": "Miễn phí",
+      "attribution": "Wikimedia Commons",
+      "supportsEditor": true,
+      "metadataOnly": false,
+      "useSourceAsPreview": false,
+      "status": "published"
+    },
+    {
+      "id": "char-bear-icon-demo-01",
+      "title": "Icon gấu · demo",
+      "category": "characters",
+      "mediaType": "image",
+      "url": "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/1f43b.png",
+      "thumbnailUrl": "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/1f43b.png",
+      "description": "Icon gấu demo (Twemoji/jsDelivr). Thay bằng link nhân vật thật sau khi duyệt Sheet.",
+      "tags": ["nhân vật", "gấu", "demo"],
+      "author": "Twemoji",
+      "license": "Miễn phí",
+      "attribution": "Twemoji",
+      "supportsEditor": true,
+      "metadataOnly": false,
+      "useSourceAsPreview": false,
+      "status": "published"
+    }
+  ]
 }
