@@ -17,6 +17,8 @@ const env = {
   AZURE_SPEECH_KEY: "test-azure-secret",
   AZURE_SPEECH_REGION: "southeastasia",
   TTSAI_TTS_ENABLED: "true",
+  ELEVENLABS_TTS_ENABLED: "true",
+  ELEVENLABS_API_KEY: "test-elevenlabs-secret",
   TURNSTILE_SECRET_KEY: "test-turnstile-secret",
   TTS_RATE_LIMITER: { limit: async () => ({ success: true }) },
   TTSAI_RATE_LIMITER: { limit: async () => ({ success: true }) },
@@ -29,10 +31,11 @@ test("status reports configured cloud providers without exposing credentials", a
   }), env);
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.deepEqual(body.providers, { fpt: true, google: true, azure: true, ttsdotai: true, fishaudio: false, elevenlabs: false });
+  assert.deepEqual(body.providers, { fpt: true, google: true, azure: true, ttsdotai: true, fishaudio: false, elevenlabs: true });
   assert.equal(JSON.stringify(body).includes("test-fpt-secret"), false);
   assert.equal(JSON.stringify(body).includes("test-google-secret"), false);
   assert.equal(JSON.stringify(body).includes("test-azure-secret"), false);
+  assert.equal(JSON.stringify(body).includes("test-elevenlabs-secret"), false);
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), origin);
 });
 
@@ -42,7 +45,8 @@ test("both providers stay locked unless explicit enable flags are set", async ()
     FPT_TTS_API_KEY: "present-but-disabled",
     FPT_TTS_API_URL: "https://fpt.example/tts",
     FPT_TTS_MODEL: "FPT.TTS-ultra",
-    GOOGLE_TTS_API_KEY: "present-but-disabled"
+    GOOGLE_TTS_API_KEY: "present-but-disabled",
+    ELEVENLABS_API_KEY: "present-but-disabled"
   };
   const statusResponse = await worker.fetch(new Request("https://audio.test/status", {
     headers: { Origin: origin }
@@ -71,6 +75,48 @@ test("rejects requests from origins outside the explicit allowlist", async () =>
     headers: { Origin: "https://attacker.example" }
   }), env);
   assert.equal(response.status, 403);
+});
+
+test("ElevenLabs Flash supports the approved Vietnamese narration voice up to 2,000 characters", async () => {
+  const originalFetch = globalThis.fetch;
+  let calledUrl = "";
+  let calledOptions = {};
+  globalThis.fetch = async (url, options = {}) => {
+    if (String(url).includes("/turnstile/v0/siteverify")) return new Response(JSON.stringify({ success: true, hostname: "geed-hardwin.vercel.app", action: "tts" }), { headers: { "content-type": "application/json" } });
+    calledUrl = String(url);
+    calledOptions = options;
+    return new Response("elevenlabs-mp3", { headers: { "content-type": "audio/mpeg" } });
+  };
+  try {
+    const response = await worker.fetch(new Request("https://audio.test/tts", {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.10", "X-Turnstile-Token": "test-turnstile-token" },
+      body: JSON.stringify({ provider: "elevenlabs", text: "x".repeat(1800), voice: "Vr1jwoqy1MDvyAPwDY9C", speed: 1 })
+    }), env);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "audio/mpeg");
+    assert.equal(await response.text(), "elevenlabs-mp3");
+    assert.match(calledUrl, /text-to-speech\/Vr1jwoqy1MDvyAPwDY9C/);
+    assert.equal(calledOptions.headers["xi-api-key"], "test-elevenlabs-secret");
+    const payload = JSON.parse(calledOptions.body);
+    assert.equal(payload.model_id, "eleven_flash_v2_5");
+    assert.equal(payload.text.length, 1800);
+    assert.equal(payload.voice_settings.stability, 0.68);
+    assert.equal(payload.voice_settings.similarity_boost, 0.8);
+    assert.equal(payload.voice_settings.use_speaker_boost, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("ElevenLabs remains disabled without its explicit server flag", async () => {
+  const locked = { GEED_ALLOWED_ORIGINS: origin, ELEVENLABS_API_KEY: "present-but-disabled" };
+  const response = await worker.fetch(new Request("https://audio.test/tts", {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.10", "X-Turnstile-Token": "test-turnstile-token" },
+    body: JSON.stringify({ provider: "elevenlabs", text: "Xin chào Geed", voice: "Vr1jwoqy1MDvyAPwDY9C" })
+  }), locked);
+  assert.equal(response.status, 503);
 });
 
 test("Google TTS returns MP3 bytes and keeps the API key server-side", async () => {
@@ -305,12 +351,14 @@ test("voice workspace exposes Azure Vietnamese voices and submits the selected p
   const source = await readFile(new URL("../lib/audio-workspace.mjs", import.meta.url), "utf8");
   assert.match(source, /ttsdotai:\s*\{\s*label: "Piper tiếng Việt · TTS.ai miễn phí"/);
   assert.match(source, /azure:\s*\{\s*label: "Azure Speech F0"/);
+  assert.match(source, /elevenlabs:\s*\{\s*label: "ElevenLabs Flash · thuyết minh tiếng Việt"/);
   assert.match(source, /vi_VN-vivos-x_low/);
-  assert.match(source, /PROVIDER_CHARACTER_LIMITS = \{ ttsdotai: 500, azure: 5000 \}/);
+  assert.match(source, /PROVIDER_CHARACTER_LIMITS = \{ ttsdotai: 500, elevenlabs: 2000, azure: 5000 \}/);
   assert.match(source, /Object\.hasOwn\(PROVIDERS, selected\)/);
   assert.match(source, /provider: selectedProvider/);
   assert.match(source, /ttsdotai: status\.providers\?\.ttsdotai === true/);
-  assert.match(source, /const fallback = \["azure", "ttsdotai"\]/);
+  assert.match(source, /elevenlabs: status\.providers\?\.elevenlabs === true/);
+  assert.match(source, /const fallback = \["elevenlabs", "azure", "ttsdotai"\]/);
   assert.match(source, /if \(fallback === "ttsdotai" && !userSelectedSpeed/);
   assert.match(source, /enhanceSpeechBlob\(originalAudioBlob\)/);
   assert.match(source, /không gửi lại văn bản và không dùng thêm hạn mức TTS/);
