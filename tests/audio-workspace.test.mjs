@@ -369,6 +369,15 @@ test("Azure Speech remains locked unless explicitly enabled", async () => {
 });
 
 
+test("remote audio TTS uses an accessible visible Turnstile challenge on mobile", async () => {
+  const source = await readFile(new URL("../lib/audio-workspace.mjs", import.meta.url), "utf8");
+  assert.match(source, /aria-modal/);
+  assert.match(source, /size:\s*"flexible"/);
+  assert.match(source, /action:\s*"tts"/);
+  assert.match(source, /Xác minh để tạo giọng nói/);
+  assert.doesNotMatch(source, /left:-10000px[\s\S]{0,180}size:\s*"invisible"/);
+});
+
 test("voice workspace uses open-source KorvaTTS in the browser instead of a cloud TTS provider", async () => {
   const source = await readFile(new URL("../lib/audio-workspace.mjs", import.meta.url), "utf8");
   assert.match(source, /loadKorvaTts/);
