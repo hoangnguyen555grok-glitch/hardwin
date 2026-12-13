@@ -217,11 +217,11 @@
       <div class="workspace-head">
         <button class="nav-button" type="button" id="backToAudioHubFromVoice">← Tất cả khu vực</button>
         <div>
-          <h2 id="voiceTitle">Giọng nói &amp; lời thoại</h2>
-          <p>Tạo lời thoại tiếng Việt bằng các dịch vụ giọng nói trên đám mây; nghe thử rồi chuyển thẳng sang Edit.</p>
+          <h2 id="voiceTitle">Giọng nói Geed · Phương Linh</h2>
+          <p>Chuyển văn bản tiếng Việt thành lời thoại bằng mô hình mã nguồn mở chạy ngay trong trình duyệt.</p>
         </div>
         <span class="spacer"></span>
-        <span class="pill">Giọng Việt · xử lý trên đám mây</span>
+        <span class="pill">KorvaTTS · giọng nữ</span>
       </div>
 
       <div class="workspace-layout">
@@ -229,72 +229,57 @@
           <div class="panel-head">
             <div>
               <h3 id="voiceTextTitle">Nhập văn bản</h3>
-              <p>Dán lời thoại hoặc lời dẫn cần chuyển thành giọng đọc.</p>
+              <p>Viết lời thoại hoặc lời dẫn cho nhân vật hoạt hình.</p>
             </div>
             <span class="panel-icon" aria-hidden="true">✎</span>
           </div>
           <label class="field-label" for="audioSourceText">Văn bản cần đọc</label>
-          <textarea id="audioSourceText" maxlength="5000" placeholder="Nhập văn bản cần chuyển thành lời thoại…"></textarea>
+          <textarea id="audioSourceText" maxlength="5000" placeholder="Ví dụ: Xin chào các bạn! Hôm nay chúng ta sẽ cùng bước vào một cuộc phiêu lưu mới…"></textarea>
           <div class="voice-toolbar">
             <span class="field-note" id="audioTextCount">0 / 5.000</span>
             <span class="spacer"></span>
             <button class="action-button" type="button" id="clearAudioText">Xóa văn bản</button>
-            <button class="action-button primary" type="button" id="generateSpeech" disabled>♫ Tạo giọng nói</button>
+            <button class="action-button primary" type="button" id="generateSpeech" disabled>♫ Tạo giọng Phương Linh</button>
           </div>
-          <p class="field-note" id="audioCharacterPolicy">Giới hạn tùy nhà cung cấp đang chọn. Chỉ gửi văn bản khi bạn bấm Tạo giọng nói.</p>
+          <p class="field-note">Một giọng nữ tiếng Việt duy nhất · tối đa 5.000 ký tự mỗi lượt · tốc độ đọc có thể chỉnh ở bảng bên cạnh.</p>
         </section>
 
         <section class="panel" aria-labelledby="voiceOutputTitle">
           <div class="panel-head">
             <div>
-              <h3 id="voiceOutputTitle">Nhà cung cấp &amp; kết quả</h3>
-              <p>Chọn dịch vụ, giọng đọc và nghe thử trước khi đưa âm thanh vào Edit.</p>
+              <h3 id="voiceOutputTitle">Giọng đọc &amp; kết quả</h3>
+              <p>Giọng nữ Phương Linh · phù hợp lời dẫn và hội thoại hoạt hình.</p>
             </div>
             <span class="panel-icon" aria-hidden="true">◖</span>
           </div>
 
-          <label class="field-label" for="audioProvider">Nhà cung cấp giọng nói</label>
-          <select class="voice-select" id="audioProvider">
-            <option value="azure" selected>Azure Speech F0 · Hoài My (nữ) / Nam Minh (nam) · 500.000 ký tự/tháng miễn phí</option>
-            <option value="ttsdotai">Piper tiếng Việt · TTS.ai · dự phòng miễn phí · 500 ký tự/lượt</option>
-          </select>
-
-          <label class="field-label" for="audioVoice">Chọn giọng đọc</label>
-          <select class="voice-select" id="audioVoice">
-            <option value="auto">Tự chọn giọng · FPT.TTS-ultra</option>
-          </select>
+          <div class="audio-engine-status" id="audioEngineStatus" data-state="idle" role="status" aria-live="polite">
+            Mô hình chỉ tải khi bạn bấm “Tạo giọng Phương Linh”. Lần đầu cần tải các tệp ONNX mã nguồn mở vào bộ nhớ trình duyệt.
+          </div>
 
           <label class="field-label" for="audioSpeed">Tốc độ đọc</label>
           <select class="voice-select" id="audioSpeed">
-            <option value="1">Bình thường</option>
-            <option value="0.9">Chậm nhẹ · rõ chữ hơn</option>
-            <option value="1.1">Nhanh hơn nhẹ</option>
-            <option value="0.8">Chậm</option>
-            <option value="1.2">Nhanh</option>
+            <option value="1.05" selected>Tự nhiên · 1.05×</option>
+            <option value="0.9">Chậm, rõ chữ · 0.9×</option>
+            <option value="1">Bình thường · 1.0×</option>
+            <option value="1.1">Nhanh nhẹ · 1.1×</option>
+            <option value="1.2">Nhanh · 1.2×</option>
           </select>
-
-          <div class="audio-engine-status" id="audioEngineStatus" data-state="idle" role="status" aria-live="polite">
-            Đang kiểm tra cấu hình dịch vụ…
-          </div>
-          <button class="action-button" type="button" id="connectAudioEngine">Kiểm tra dịch vụ</button>
 
           <div class="audio-result" id="audioResult" hidden>
             <div class="audio-result-title">
               <strong>Âm thanh đã tạo</strong>
-              <span class="pill" id="audioResultFormat">MP3</span>
+              <span class="pill" id="audioResultFormat">WAV · 44.1 kHz</span>
             </div>
             <audio id="generatedAudioPlayer" controls preload="metadata"></audio>
             <div class="voice-result-actions">
-              <button class="action-button" type="button" id="enhanceAudio" disabled>✧ Làm rõ giọng</button>
-              <button class="action-button" type="button" id="restoreOriginalAudio" hidden disabled>↶ Bản gốc</button>
-              <button class="action-button primary" type="button" id="sendAudioToEditor" disabled>Đưa vào trình biên tập →</button>
+              <button class="action-button primary" type="button" id="sendAudioToEditor" disabled>Đưa vào Edit →</button>
             </div>
-            <p class="field-note">“Làm rõ giọng” xử lý nhẹ ngay trên trình duyệt: lọc tiếng ù, làm rõ phụ âm và cân bằng âm lượng. Không tải model, không gửi lại văn bản và không tiêu thêm hạn mức TTS. Bạn có thể nghe bản đã xử lý hoặc khôi phục bản gốc trước khi đưa vào Edit.</p>
-            <p class="field-note">Âm thanh chỉ được giữ tạm trong trình duyệt để nghe và chuyển sang Edit; tự xóa ngay khi Edit nhận file hoặc sau 15 phút nếu bị bỏ quên. Không lưu vào R2, Supabase hay kho đám mây riêng.</p>
+            <p class="field-note">Âm thanh hiện chỉ nằm trong bộ nhớ tab này. Khi bạn bấm “Đưa vào Edit”, file được chuyển tạm qua IndexedDB trên chính trình duyệt và bị xóa sau khi editor nhận track hoặc tối đa 15 phút.</p>
           </div>
         </section>
       </div>
-      <p class="footer-note">Azure Speech F0 là lựa chọn mặc định miễn phí trong hạn mức 500.000 ký tự mỗi tháng, với giọng Hoài My (nữ) và Nam Minh (nam). Piper tiếng Việt trên TTS.ai là phương án dự phòng miễn phí, giới hạn 500 ký tự mỗi lượt; hạn mức ngày và tốc độ phục vụ phụ thuộc chính sách nhà cung cấp. ElevenLabs được gỡ khỏi danh sách lựa chọn để tránh phát sinh phí ngoài ý muốn. Âm thanh được trả trực tiếp từ máy chủ về trình duyệt, chỉ giữ tạm để chuyển vào Edit rồi tự xóa; không ghi file âm thanh lên R2, Supabase hay kho đám mây riêng. Không cần cài ứng dụng hoặc tải model về máy tính.</p>
+      <p class="footer-note">Bộ máy TTS: KorvaTTS (Apache-2.0), giọng Phương Linh; runtime ONNX Web được chuyển thể từ Supertonic Web (MIT). Các trọng số model được tải trực tiếp từ kho model cộng đồng khi cần và chạy trên máy người dùng qua WebGPU hoặc WASM. Tệp lớn nhất hiện khoảng 256 MB, ngoài ra còn các mô hình phụ và runtime; lần đầu cần kết nối mạng và RAM trình duyệt đủ lớn. Chúng tôi không đưa trọng số vào GitHub hoặc gói Vercel, không gọi API TTS, không lưu model vào IndexedDB/Cache Storage. File âm thanh không được tải lên máy chủ; chỉ chuyển tạm vào Edit theo thao tác chủ động của bạn.</p>
     </section>
 
     <section class="workspace" id="musicWorkspace" hidden aria-labelledby="musicTitle">
