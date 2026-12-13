@@ -3428,7 +3428,7 @@ async function consumePrivateMaterialHandoff(knownMaterials=null){
   const item=materials.find(entry=>entry&&entry.id===materialId);
   if(!item)throw new Error('Không tìm thấy vật liệu này trong thư viện của tài khoản đang đăng nhập.');
   const result=await bridgeInsertPrivateMaterial(item);
-  toast('Đã đưa '+(result.created?.name||'vật liệu cá nhân')+' vào Edit.');
+  toast(result.created?.type==='image'?'Đã đưa '+(result.created?.name||'ảnh')+' lên sân khấu. Layer ảnh đã được chọn.':'Đã đưa '+(result.created?.name||'vật liệu cá nhân')+' vào Edit.');
   recordHistory();
  }catch(error){toast(error?.message||'Không thể đưa vật liệu cá nhân vào Edit.')}
 }
