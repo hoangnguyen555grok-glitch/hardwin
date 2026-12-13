@@ -199,7 +199,7 @@ async function fetchElevenLabs(text, voice, speed, env) {
     headers: { "xi-api-key": env.ELEVENLABS_API_KEY, "Content-Type": "application/json", "Accept": "audio/mpeg" },
     body: JSON.stringify({ text, model_id: "eleven_flash_v2_5", voice_settings: { stability: 0.68, similarity_boost: 0.8, use_speaker_boost: true, speed: Math.max(0.85, Math.min(1.15, speed)) } })
   });
-  if (!response.ok) { const detail = await response.text().catch(() => ""); throw new Error("ElevenLabs TTS lỗi HTTP " + response.status + (detail ? ": " + detail.slice(0, 160) : "")); }
+  if (!response.ok) throw new Error("ELEVENLABS_HTTP_" + response.status);
   const type = response.headers.get("content-type") || "audio/mpeg";
   if (!type.startsWith("audio/") && type !== "application/octet-stream") throw new Error("ElevenLabs không trả file âm thanh hợp lệ.");
   return new Response(response.body, { status: 200, headers: { "content-type": "audio/mpeg", "cache-control": "no-store" } });
@@ -398,8 +398,20 @@ export default {
       headers.set("X-Content-Type-Options", "nosniff");
       return new Response(audio.body, { status: audio.status, headers });
     } catch (error) {
-      // Never return upstream provider details or credential-related diagnostics to browsers.
-      return withCors(errorResponse("Nhà cung cấp giọng nói chưa thể xử lý yêu cầu. Vui lòng thử lại sau.", 502), origin);
+      // Return only a safe, actionable provider status; never expose upstream bodies or credentials.
+      const code = String(error?.message || "").match(/^ELEVENLABS_HTTP_(\\d{3})$/)?.[1];
+      const elevenLabsMessages = {
+        "401": "ElevenLabs từ chối API key (401). Cần kiểm tra khóa API đang lưu trên máy chủ.",
+        "403": "Tài khoản ElevenLabs chưa được cấp quyền dùng giọng hoặc API này (403). Kiểm tra gói và quyền Voice Library.",
+        "404": "Không tìm thấy giọng Xuân Lương trong tài khoản API đang kết nối (404). Khóa API có thể thuộc tài khoản khác hoặc gói chưa hỗ trợ Voice Library.",
+        "422": "ElevenLabs không chấp nhận cấu hình giọng hoặc model (422).",
+        "429": "Hạn mức hoặc credits ElevenLabs đã hết (429). Kiểm tra hạn mức tài khoản.",
+        "500": "ElevenLabs đang gặp lỗi máy chủ (500). Hãy thử lại sau.",
+        "502": "ElevenLabs tạm thời không phản hồi (502).",
+        "503": "ElevenLabs đang bảo trì hoặc quá tải (503)."
+      };
+      const safeMessage = code ? (elevenLabsMessages[code] || "ElevenLabs trả về lỗi HTTP " + code + ".") : "Nhà cung cấp giọng nói chưa thể xử lý yêu cầu. Vui lòng thử lại sau.";
+      return withCors(errorResponse(safeMessage, 502), origin);
     }
   }
 };

@@ -109,6 +109,27 @@ test("ElevenLabs Flash supports the approved Vietnamese narration voice up to 2,
   }
 });
 
+test("ElevenLabs errors expose only safe actionable status categories", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/turnstile/v0/siteverify")) return new Response(JSON.stringify({ success: true, hostname: "geed-hardwin.vercel.app", action: "tts" }), { headers: { "content-type": "application/json" } });
+    return new Response("private provider detail must not leak", { status: 404, headers: { "content-type": "application/json" } });
+  };
+  try {
+    const response = await worker.fetch(new Request("https://audio.test/tts", {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.10", "X-Turnstile-Token": "test-turnstile-token" },
+      body: JSON.stringify({ provider: "elevenlabs", text: "Xin chào Geed", voice: "Vr1jwoqy1MDvyAPwDY9C", speed: 1 })
+    }), env);
+    const body = await response.json();
+    assert.equal(response.status, 502);
+    assert.match(body.error, /Không tìm thấy giọng Xuân Lương/);
+    assert.equal(JSON.stringify(body).includes("private provider detail"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("ElevenLabs remains disabled without its explicit server flag", async () => {
   const locked = { GEED_ALLOWED_ORIGINS: origin, ELEVENLABS_API_KEY: "present-but-disabled" };
   const response = await worker.fetch(new Request("https://audio.test/tts", {
