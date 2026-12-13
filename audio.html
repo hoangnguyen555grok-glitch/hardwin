@@ -255,7 +255,8 @@
 
           <label class="field-label" for="audioProvider">Nhà cung cấp giọng nói</label>
           <select class="voice-select" id="audioProvider">
-            <option value="azure" selected>Azure Speech F0 · Neural · tối đa 500.000 ký tự/tháng miễn phí</option>
+            <option value="elevenlabs" selected>ElevenLabs Flash · giọng thuyết minh tự nhiên · tối đa 2.000 ký tự/lượt</option>
+            <option value="azure">Azure Speech F0 · Neural · tối đa 500.000 ký tự/tháng miễn phí</option>
             <option value="ttsdotai">Piper tiếng Việt · TTS.ai · dự phòng miễn phí · 500 ký tự/lượt</option>
           </select>
 
@@ -294,7 +295,7 @@
           </div>
         </section>
       </div>
-      <p class="footer-note">Azure Speech F0 có hạn mức miễn phí công bố 500.000 ký tự/tháng và tối đa 20 yêu cầu mỗi 60 giây. Âm thanh được trả trực tiếp từ máy chủ về trình duyệt, chỉ giữ tạm để chuyển vào Edit rồi tự xóa; không ghi file âm thanh lên R2, Supabase hay kho đám mây riêng. Không cần cài ứng dụng hoặc tải model về máy tính.</p>
+      <p class="footer-note">ElevenLabs Flash là lựa chọn thuyết minh mặc định, tối đa 2.000 ký tự mỗi lượt (xấp xỉ một video 2 phút); chi phí phụ thuộc số ký tự và hạn mức tài khoản. Azure Speech F0 và Piper vẫn là phương án dự phòng. Âm thanh được trả trực tiếp từ máy chủ về trình duyệt, chỉ giữ tạm để chuyển vào Edit rồi tự xóa; không ghi file âm thanh lên R2, Supabase hay kho đám mây riêng. Không cần cài ứng dụng hoặc tải model về máy tính.</p>
     </section>
 
     <section class="workspace" id="musicWorkspace" hidden aria-labelledby="musicTitle">
