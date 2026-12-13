@@ -69,3 +69,23 @@ test('editor accepts a real image cover for records whose original project type 
   assert.match(editor, /Layer ảnh đã được chọn/);
   assert.match(editor, /x:W\/2,y:H\/2/);
 });
+
+test('workspace splitters have a usable hit area and track pointer drags reliably', () => {
+  assert.match(editor, /--splitter-size:14px/);
+  assert.match(editor, /\.workspace-splitter\.vertical:after\{width:4px;height:52px\}/);
+  assert.match(editor, /document\.addEventListener\('pointermove',move,\{passive:false\}\)/);
+  assert.match(editor, /document\.addEventListener\('pointerup',end\)/);
+  assert.match(editor, /save\(axis==='horizontal'\?'timeline-v2'/);
+});
+
+test('imported images stay visible across the timeline and are offset from existing images', () => {
+  assert.match(editor, /function nextStageImagePlacement\(width,height\)/);
+  assert.match(editor, /const placement=nextStageImagePlacement\(width,height\)/);
+  assert.match(editor, /outFrame:type==='image'\?MAX/);
+  assert.match(editor, /x:placement\.x,y:placement\.y/);
+  assert.match(editor, /Ảnh mới đã được đặt lệch để không che kín ảnh trước/);
+});
+
+test('preview-only materials do not claim that the original animation file is running', () => {
+  assert.match(editor, /Đây là ảnh xem trước; tệp nguồn chưa được chạy thành hoạt ảnh trong editor/);
+});
