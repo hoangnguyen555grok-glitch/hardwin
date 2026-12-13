@@ -15,6 +15,17 @@ test('browser auth uses only the Supabase publishable key and PKCE', () => {
   assert.doesNotMatch(authSource, /service[_-]?role|sb_secret_|SUPABASE_SERVICE_ROLE_KEY/i);
   assert.doesNotMatch(authSource, /signInWithPassword|signInWithOtp|provider:\s*["'](facebook|apple)["']/);
 });
+test('private operator control is a separate server-verified session and preserves Google login', () => {
+  assert.match(html, /id="operatorAccessButton"/);
+  assert.match(html, /id="operatorAccessDialog"/);
+  assert.match(html, /type="password"/);
+  assert.match(authSource, /fetch\("\/api\/operator\/access"/);
+  assert.match(authSource, /HttpOnly|isOperatorAuthenticated/);
+  assert.match(authSource, /operatorAuthenticated/);
+  assert.match(authSource, /provider:\s*["']google["']/);
+  assert.doesNotMatch(html, /GEED_OPERATOR_CODE_HASH|GEED_OPERATOR_SESSION_SECRET/);
+});
+
 test('database auth trigger rejects every provider except Google', () => {
   const migrationPath = path.join(root, 'supabase/migrations/20261121040340_google_only_auth_provider.sql');
   const migration = fs.readFileSync(migrationPath, 'utf8');
