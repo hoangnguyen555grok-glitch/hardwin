@@ -399,7 +399,7 @@ export default {
       return new Response(audio.body, { status: audio.status, headers });
     } catch (error) {
       // Return only a safe, actionable provider status; never expose upstream bodies or credentials.
-      const code = String(error?.message || "").match(/^ELEVENLABS_HTTP_(\\d{3})$/)?.[1];
+      const code = String(error?.message || "").match(/^ELEVENLABS_HTTP_(\d{3})$/)?.[1];
       const elevenLabsMessages = {
         "401": "ElevenLabs từ chối API key (401). Cần kiểm tra khóa API đang lưu trên máy chủ.",
         "403": "Tài khoản ElevenLabs chưa được cấp quyền dùng giọng hoặc API này (403). Kiểm tra gói và quyền Voice Library.",
