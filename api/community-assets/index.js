@@ -51,15 +51,38 @@ async function notionRequest(config, path, body) {
   return payload;
 }
 
+function isPrivateOrReservedHost(hostname) {
+  const host = String(hostname || '').toLowerCase();
+  if (!host || host === 'localhost' || host.endsWith('.localhost') ||
+      host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.test')) return true;
+
+  // Reject IPv6 literals rather than risk accepting loopback or local-only ranges.
+  if (host.includes(':') || host.startsWith('[') || host.endsWith(']')) return true;
+
+  const octetsText = host.split('.');
+  const isIpv4 = octetsText.length === 4 && octetsText.every(part =>
+    part.length > 0 && part.length <= 3 &&
+    Array.from(part).every(character => character >= '0' && character <= '9')
+  );
+  if (!isIpv4) return false;
+
+  const octets = octetsText.map(Number);
+  if (octets.some(value => !Number.isInteger(value) || value < 0 || value > 255)) return true;
+  const [a, b] = octets;
+  return a === 0 || a === 10 || a === 127 || a >= 224 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && (b === 0 || b === 168)) ||
+    (a === 198 && (b === 18 || b === 19));
+}
+
 function safePublicUrl(raw) {
   if (typeof raw !== 'string' || !raw.trim()) return null;
   try {
     const url = new URL(raw);
-    if (url.protocol !== 'https:' || url.username || url.password) return null;
-    const host = url.hostname.toLowerCase();
-    if (host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' ||
-        /^10\\./.test(host) || /^192\\.168\\./.test(host) ||
-        /^169\\.254\\./.test(host) || /^172\\.(1[6-9]|2[0-9]|3[01])\\./.test(host)) return null;
+    if (url.protocol !== 'https:' || url.username || url.password ||
+        isPrivateOrReservedHost(url.hostname)) return null;
     return url.href;
   } catch {
     return null;
@@ -69,7 +92,9 @@ function safePublicUrl(raw) {
 function isImageUrl(raw) {
   if (!raw) return false;
   try {
-    return /\\.(?:avif|bmp|gif|jpe?g|png|svg|webp)$/i.test(new URL(raw).pathname);
+    const pathname = new URL(raw).pathname.toLowerCase();
+    return ['.avif', '.bmp', '.gif', '.jpg', '.jpeg', '.png', '.svg', '.webp']
+      .some(extension => pathname.endsWith(extension));
   } catch {
     return false;
   }
@@ -204,4 +229,4 @@ module.exports = async function handler(req, res) {
   }
 };
 
-module.exports._test = { notionConfig, toCommunityAsset, PUBLIC_LICENSES, NOTION_VERSION };
+module.exports._test = { notionConfig, toCommunityAsset, safePublicUrl, isImageUrl, isPrivateOrReservedHost, PUBLIC_LICENSES, NOTION_VERSION };
