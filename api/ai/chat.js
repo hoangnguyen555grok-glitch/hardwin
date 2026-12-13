@@ -2,7 +2,7 @@
 
 const { routeChat, normalizeMessages, configuredProviders, resolveMaxTokens, classifyTask } = require('../../lib/ai-router');
 const { AGENT_SYSTEM_PROMPT, parseAgentOutput } = require('../../lib/ai-agent');
-const { wantsWebSearch, searchTinyFish, webContextMessage, sourceFootnotes } = require('../../lib/tinyfish-web');
+const { wantsWebSearch, getWebSearchQuery, searchTinyFish, webContextMessage, sourceFootnotes } = require('../../lib/tinyfish-web');
 const {
   readConfig,
   getBearerToken,
@@ -121,6 +121,7 @@ module.exports = async function handler(req, res) {
     return send(res, 400, { error: error.message || 'Invalid request' });
   }
 
+  const webSearchQuery = getWebSearchQuery(messages);
   const webSearchRequested = wantsWebSearch(messages, body.web_search === true);
 
   if (configuredProviders().length === 0) {
@@ -169,8 +170,7 @@ module.exports = async function handler(req, res) {
 
   let webSearch = null;
   if (webSearchRequested) {
-    const latestUserMessage = [...messages].reverse().find(message => message.role === 'user');
-    webSearch = await searchTinyFish({ query: latestUserMessage?.content || '' });
+    webSearch = await searchTinyFish({ query: webSearchQuery });
     const context = webContextMessage(webSearch);
     if (agentMode) {
       messages[0] = {
