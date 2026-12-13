@@ -126,6 +126,14 @@ test('unlock endpoint rejects wrong codes and malformed requests', async () => {
   });
 });
 
+
+test('Notion materials page accepts the operator cookie without requiring Google bearer auth', () => {
+  const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../lib/material-library.js'), 'utf8');
+  assert.match(source, /const operatorReady = await window\.GeedHardwinAuth\?\.isOperatorAuthenticated\?\.\(\)/);
+  assert.match(source, /if \(operatorReady\) return \{\}/);
+  assert.match(source, /authorization: "Bearer " \+ token/);
+});
+
 test('unlock throttling allows five attempts and blocks the next one within the window', () => {
   const req = { headers: { 'x-forwarded-for': '203.0.113.77' } };
   for (let i = 0; i < 5; i += 1) assert.equal(access.allowUnlockAttempt(req, 10_000 + i).allowed, true);
