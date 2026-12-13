@@ -47,6 +47,7 @@ function getNotionImageFile(page) {
 function imageMimeType(contentType, fileName) {
   const supplied = String(contentType || '').split(';')[0].trim().toLowerCase();
   if (IMAGE_MIME_TYPES.has(supplied)) return supplied;
+  if (supplied && supplied !== 'application/octet-stream') return null;
   const extension = String(fileName || '').toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] || '';
   return IMAGE_EXTENSION_TYPES[extension] || null;
 }
