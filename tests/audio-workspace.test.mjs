@@ -14,6 +14,7 @@ const env = {
   GOOGLE_TTS_ENABLED: "true",
   GOOGLE_TTS_API_KEY: "test-google-secret",
   AZURE_TTS_ENABLED: "true",
+  EDGE_TTS_ENABLED: "true",
   AZURE_SPEECH_KEY: "test-azure-secret",
   AZURE_SPEECH_REGION: "southeastasia",
   TTSAI_TTS_ENABLED: "true",
@@ -31,7 +32,7 @@ test("status reports configured cloud providers without exposing credentials", a
   }), env);
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.deepEqual(body.providers, { fpt: true, google: true, azure: true, ttsdotai: true, fishaudio: false, elevenlabs: true });
+  assert.deepEqual(body.providers, { fpt: true, google: true, azure: true, edge: true, ttsdotai: true, fishaudio: false, elevenlabs: true });
   assert.equal(JSON.stringify(body).includes("test-fpt-secret"), false);
   assert.equal(JSON.stringify(body).includes("test-google-secret"), false);
   assert.equal(JSON.stringify(body).includes("test-azure-secret"), false);
@@ -52,7 +53,7 @@ test("both providers stay locked unless explicit enable flags are set", async ()
     headers: { Origin: origin }
   }), lockedEnv);
   const status = await statusResponse.json();
-  assert.deepEqual(status.providers, { fpt: false, google: false, azure: false, ttsdotai: false, fishaudio: false, elevenlabs: false });
+  assert.deepEqual(status.providers, { fpt: false, google: false, azure: false, edge: false, ttsdotai: false, fishaudio: false, elevenlabs: false });
 
   const originalFetch = globalThis.fetch;
   let called = false;
@@ -386,7 +387,9 @@ test("voice workspace uses open-source KorvaTTS in the browser instead of a clou
   assert.match(html, /id="sendAudioToEditor"/);
   assert.match(html, /id="audioSpeed"/);
   assert.match(html, /id="audioQuality"/);
-  assert.match(html, /id="generatePiperFallback"/);
+  assert.match(html, /id="audioEngine"/);
+  assert.match(html, /vi-VN-HoaiMyNeural/);
+  assert.match(html, /vi-VN-NamMinhNeural/);
 });
 
 
