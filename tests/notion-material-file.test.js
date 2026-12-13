@@ -50,6 +50,7 @@ test('image MIME detection allows common safe raster formats only', () => {
   assert.equal(imageMimeType('image/jpeg; charset=binary', 'asset.jpeg'), 'image/jpeg');
   assert.equal(imageMimeType('application/octet-stream', 'asset.png'), 'image/png');
   assert.equal(imageMimeType('application/octet-stream', 'asset.svg'), null);
+  assert.equal(imageMimeType('text/html', 'asset.png'), null);
   assert.equal(imageMimeType('text/html', 'asset.html'), null);
   assert.equal(MAX_IMAGE_BYTES, 25 * 1024 * 1024);
 });
