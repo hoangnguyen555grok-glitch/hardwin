@@ -541,6 +541,9 @@ body{display:flex;flex-direction:column}
   <div class="image-editor-toolbar">
    <button id="imageEditorCropMode" class="active" type="button">▣ Crop</button>
    <button id="imageEditorEraseMode" type="button">⌫ Eraser</button>
+   <button id="imageEditorSelectMode" type="button" title="Vẽ đường bao tự do quanh đầu, tay, chân hoặc bất kỳ vùng nào">◌ Chọn vùng</button>
+   <button id="imageEditorClearSelection" type="button" disabled>Bỏ chọn</button>
+   <button id="imageEditorExtractSelection" class="primary" type="button" disabled>Tách vùng thành 2 layer</button>
    <button id="imageEditorCleanEdges" type="button" title="Làm sạch màu viền ở pixel bán trong suốt; giữ nguyên alpha">✧ Remove Edge</button>
    <button id="imageEditorAutoCutout" class="primary" type="button" title="Tách nhân vật toàn thân thành đầu, thân, hai tay và hai chân">✂ Auto Cutout</button>
    <label id="imageEditorRatioLabel">Crop ratio
@@ -1262,11 +1265,12 @@ function imageEditorSetMode(mode){
  imageEditorState.mode=mode;
  $('imageEditorCropMode').classList.toggle('active',mode==='crop');
  $('imageEditorEraseMode').classList.toggle('active',mode==='eraser');
+ $('imageEditorSelectMode').classList.toggle('active',mode==='lasso');
  $('imageEditorRatioLabel').hidden=mode!=='crop';
  $('imageEditorResetCrop').hidden=mode!=='crop';
  $('imageEditorBrushLabel').hidden=mode!=='eraser';
- $('imageEditorCanvas').style.cursor=mode==='crop'?'crosshair':'none';
- $('imageEditorStatus').textContent=mode==='crop'?'Drag on the image to draw a new crop rectangle':'Paint over unwanted pixels to erase them to transparency';
+ $('imageEditorCanvas').style.cursor=mode==='eraser'?'none':'crosshair';
+ $('imageEditorStatus').textContent=mode==='crop'?'Kéo để tạo vùng cắt':mode==='eraser'?'Tô lên pixel cần xóa thành trong suốt':'Vẽ một nét khép kín quanh bộ phận cần tách; có thể cộng nhiều vùng.';
  renderImageEditor();
 }
 function imageEditorRectFromDrag(state,start,end){
@@ -1332,11 +1336,23 @@ function imageEditorCleanEdges(){
  state.actions.push({type:'edge',strength:1,radius:4});state.redo=[];
  renderImageEditor();toast('Remove Edge · đã làm sạch '+result.changedPixels.toLocaleString()+' pixel, giữ nguyên alpha');
 }
+function imageEditorPaintSelection(context,points){
+ if(!Array.isArray(points)||points.length<3)return;
+ context.save();context.globalCompositeOperation='source-over';context.fillStyle='#fff';context.strokeStyle='#fff';context.lineWidth=1;context.lineJoin='round';context.beginPath();context.moveTo(points[0].x,points[0].y);
+ for(let i=1;i<points.length;i++)context.lineTo(points[i].x,points[i].y);
+ context.closePath();context.fill();context.restore();
+}
 function imageEditorRebuild(){
  const state=imageEditorState;if(!state)return;
  const context=state.workCanvas.getContext('2d',{willReadFrequently:true});
  context.clearRect(0,0,state.width,state.height);context.globalCompositeOperation='source-over';context.drawImage(state.sourceImage,0,0,state.width,state.height);
- state.actions.forEach(action=>{if(action.type==='stroke')imageEditorPaintStroke(context,action.stroke);else if(action.type==='edge')imageEditorDefringe(context,state.width,state.height,action.strength,action.radius)});
+ const selectionContext=state.selectionCanvas.getContext('2d');
+ selectionContext.clearRect(0,0,state.width,state.height);
+ state.actions.forEach(action=>{
+  if(action.type==='stroke')imageEditorPaintStroke(context,action.stroke);
+  else if(action.type==='edge')imageEditorDefringe(context,state.width,state.height,action.strength,action.radius);
+  else if(action.type==='selection')imageEditorPaintSelection(selectionContext,action.points);
+ });
 }
 
 async function loadCharacterPoseLandmarker(){
@@ -1739,10 +1755,47 @@ async function imageEditorAutoCutout(){
  }
 }
 
+async function imageEditorExtractSelection(){
+ const state=imageEditorState;if(!state||state.processing)return;
+ const hasSelection=state.actions.some(action=>action.type==='selection');
+ if(!hasSelection){toast('Vẽ vùng chọn trước khi tách.');return}
+ if(state.width*state.height>12000000){toast('Ảnh quá lớn để tách vùng an toàn · hãy giảm kích thước trước.');return}
+ const source=state.object,mask=state.selectionCanvas;
+ const partCanvas=document.createElement('canvas'),bodyCanvas=document.createElement('canvas');
+ partCanvas.width=bodyCanvas.width=state.width;partCanvas.height=bodyCanvas.height=state.height;
+ const partContext=partCanvas.getContext('2d'),bodyContext=bodyCanvas.getContext('2d');
+ if(!partContext||!bodyContext){toast('Không thể tạo lớp ảnh mới trong trình duyệt.');return}
+ partContext.drawImage(state.workCanvas,0,0);partContext.globalCompositeOperation='destination-in';partContext.drawImage(mask,0,0);
+ bodyContext.drawImage(state.workCanvas,0,0);bodyContext.globalCompositeOperation='destination-out';bodyContext.drawImage(mask,0,0);
+ let partUrl,bodyUrl;
+ try{partUrl=partCanvas.toDataURL('image/png');bodyUrl=bodyCanvas.toDataURL('image/png')}catch(error){toast('Không thể xuất vùng chọn · '+(error?.message||'Canvas export failed'));return}
+ state.processing=true;imageEditorUpdateHistoryButtons();
+ const loadImage=url=>new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Không tải được ảnh layer vừa tách.'));image.src=url});
+ try{
+  const [partImage,bodyImage]=await Promise.all([loadImage(partUrl),loadImage(bodyUrl)]);
+  if(imageEditorState!==state)throw new Error('Trình chỉnh sửa ảnh đã đóng trước khi hoàn tất.');
+  const characterId=source.characterId||'char-'+uid(),groupId='char-'+uid(),template=JSON.parse(JSON.stringify({...source,img:undefined}));
+  source.visible=false;source.locked=true;source.cutoutSourceBackup=true;source.name=(source.name||'Character')+' · source backup';source.characterId=characterId;source.characterGroupId=groupId;source.isCharacter=true;source.filmRole='character';
+  const makeLayer=(name,key,dataUrl,image)=>{
+   const layer={...JSON.parse(JSON.stringify(template)),id:uid(),name,type:'image',src:name,img:image,dataUrl,width:state.width,height:state.height,visible:true,locked:false,isCharacter:true,filmRole:'character',characterId,characterPart:key,characterGroupId:groupId,groupId,cutoutSourceBackup:false};
+   delete layer.assetId;
+   layer.keys=(template.keys||[]).map(item=>({...item,state:{...(item.state||{})}}));
+   return layer;
+  };
+  const bodyLayer=makeLayer((template.name||'Character')+' · phần còn lại','body',bodyUrl,bodyImage);
+  const partLayer=makeLayer((template.name||'Character')+' · vùng đã tách','selected-region',partUrl,partImage);
+  objects().push(bodyLayer,partLayer);selectedId=partLayer.id;selectedIds=[partLayer.id];
+  bridgeSortFilmObjects();renderAll();recordHistory();closeImageEditor();
+  toast('Đã tách vùng chọn thành 2 layer độc lập · ảnh gốc được giữ ẩn để khôi phục · không tạo asset rời trong thư viện.');
+ }catch(error){state.processing=false;imageEditorUpdateHistoryButtons();toast('Không thể tách vùng chọn · '+(error?.message||'Lỗi xử lý ảnh'))}
+}
 function imageEditorUpdateHistoryButtons(){
  const state=imageEditorState;if(!state)return;
  $('imageEditorUndo').disabled=!state.actions.length;
  $('imageEditorRedo').disabled=!state.redo.length;
+ const hasSelection=state.actions.some(action=>action.type==='selection');
+ $('imageEditorClearSelection').disabled=!hasSelection;
+ $('imageEditorExtractSelection').disabled=!hasSelection||state.processing===true;
 }
 function imageEditorPoint(event){
  const state=imageEditorState,rect=$('imageEditorCanvas').getBoundingClientRect();
@@ -1754,6 +1807,17 @@ function renderImageEditor(){
  const fit=Math.min(1,980/state.width,620/state.height),vw=Math.max(1,Math.round(state.width*fit)),vh=Math.max(1,Math.round(state.height*fit));
  if(preview.width!==vw||preview.height!==vh){preview.width=vw;preview.height=vh}
  context.clearRect(0,0,vw,vh);context.drawImage(state.workCanvas,0,0,vw,vh);
+ if(state.actions.some(action=>action.type==='selection')){
+  const overlay=document.createElement('canvas');overlay.width=vw;overlay.height=vh;
+  const overlayContext=overlay.getContext('2d');overlayContext.fillStyle='rgba(55,145,255,.42)';overlayContext.fillRect(0,0,vw,vh);
+  overlayContext.globalCompositeOperation='destination-in';overlayContext.drawImage(state.selectionCanvas,0,0,vw,vh);
+  context.drawImage(overlay,0,0);
+ }
+ if(state.mode==='lasso'&&state.activeLasso?.length){
+  context.save();context.beginPath();context.moveTo(state.activeLasso[0].x*vw/state.width,state.activeLasso[0].y*vh/state.height);
+  state.activeLasso.slice(1).forEach(point=>context.lineTo(point.x*vw/state.width,point.y*vh/state.height));
+  context.strokeStyle='#70b7ff';context.lineWidth=2;context.setLineDash([6,4]);context.stroke();context.restore();
+ }
  if(state.mode==='crop'){
   const c=state.crop,sx=vw/state.width,sy=vh/state.height,x=c.x*sx,y=c.y*sy,w=c.w*sx,h=c.h*sy;
   context.save();context.fillStyle='rgba(4,8,15,.58)';context.fillRect(0,0,vw,vh);context.clearRect(x,y,w,h);context.strokeStyle='#fff';context.lineWidth=Math.max(1.5,2/fit);context.setLineDash([8,5]);context.strokeRect(x,y,w,h);context.setLineDash([]);
@@ -1762,7 +1826,7 @@ function renderImageEditor(){
   const p=state.cursor,scale=vw/state.width;context.save();context.beginPath();context.arc(p.x*scale,p.y*scale,Math.max(2,state.brushSize*scale/2),0,Math.PI*2);context.strokeStyle='#111';context.lineWidth=3;context.stroke();context.strokeStyle='#fff';context.lineWidth=1;context.stroke();context.restore();
  }
  const c=state.crop,strokeCount=state.actions.filter(action=>action.type==='stroke').length,edgeCount=state.actions.filter(action=>action.type==='edge').length;
- $('imageEditorStatus').textContent=state.mode==='crop'?'Crop area: '+Math.round(c.w)+' × '+Math.round(c.h)+' px · Original: '+state.width+' × '+state.height+' px':'Eraser · '+state.brushSize+' px brush · '+strokeCount+' stroke(s) · Remove Edge: '+edgeCount;
+ $('imageEditorStatus').textContent=state.mode==='crop'?'Crop area: '+Math.round(c.w)+' × '+Math.round(c.h)+' px · Original: '+state.width+' × '+state.height+' px':state.mode==='lasso'?'Chọn vùng · '+state.actions.filter(action=>action.type==='selection').length+' nét · vẽ bao quanh đầu/tay/chân': 'Eraser · '+state.brushSize+' px brush · '+strokeCount+' stroke(s) · Remove Edge: '+edgeCount;
  imageEditorUpdateHistoryButtons();
 }
 function openImageEditor(object){
@@ -1778,7 +1842,8 @@ function openImageEditor(object){
    const workCanvas=document.createElement('canvas');workCanvas.width=width;workCanvas.height=height;
    const workContext=workCanvas.getContext('2d',{willReadFrequently:true});if(!workContext){toast('Image editing canvas is not available');resolve(false);return}
    workContext.drawImage(sourceImage,0,0,width,height);
-   imageEditorState={object,sourceImage,workCanvas,width,height,mode:'crop',brushSize:Number($('imageEditorBrush').value)||36,actions:[],redo:[],crop:{x:0,y:0,w:width,h:height},drag:null,activeStroke:null,cursor:null};
+   const selectionCanvas=document.createElement('canvas');selectionCanvas.width=width;selectionCanvas.height=height;
+   imageEditorState={object,sourceImage,workCanvas,selectionCanvas,width,height,mode:'crop',brushSize:Number($('imageEditorBrush').value)||36,actions:[],redo:[],crop:{x:0,y:0,w:width,h:height},drag:null,activeStroke:null,activeLasso:null,cursor:null};
    $('imageEditorTitle').textContent='Edit image · '+object.name;
    $('imageEditorModal').hidden=false;
    imageEditorSetMode('crop');
@@ -1828,6 +1893,9 @@ function applyImageEditor(){
 function imageEditorBind(){
  $('imageEditorCropMode').onclick=()=>imageEditorSetMode('crop');
  $('imageEditorEraseMode').onclick=()=>imageEditorSetMode('eraser');
+ $('imageEditorSelectMode').onclick=()=>imageEditorSetMode('lasso');
+ $('imageEditorClearSelection').onclick=()=>{const s=imageEditorState;if(!s)return;s.actions=s.actions.filter(action=>action.type!=='selection');s.redo=s.redo.filter(action=>action.type!=='selection');imageEditorRebuild();renderImageEditor()};
+ $('imageEditorExtractSelection').onclick=imageEditorExtractSelection;
  $('imageEditorCleanEdges').onclick=imageEditorCleanEdges;
  $('imageEditorAutoCutout').onclick=()=>imageEditorAutoCutout();
  $('imageEditorBrush').oninput=e=>{if(!imageEditorState)return;imageEditorState.brushSize=Math.max(4,Math.min(180,Number(e.target.value)||36));$('imageEditorBrushValue').textContent=imageEditorState.brushSize+' px';renderImageEditor()};
@@ -1841,11 +1909,13 @@ function imageEditorBind(){
   const s=imageEditorState;if(!s)return;event.preventDefault();const p=imageEditorPoint(event);
   try{preview.setPointerCapture(event.pointerId)}catch(err){}
   if(s.mode==='crop'){s.drag={start:p};s.crop={x:p.x,y:p.y,w:1,h:1};renderImageEditor()}
+  else if(s.mode==='lasso'){s.activeLasso=[p];s.redo=[];s.cursor=p;renderImageEditor()}
   else{s.activeStroke={size:s.brushSize,points:[p]};s.redo=[];const c=s.workCanvas.getContext('2d');imageEditorPaintStroke(c,s.activeStroke);s.cursor=p;renderImageEditor()}
  });
  preview.addEventListener('pointermove',event=>{
   const s=imageEditorState;if(!s)return;const p=imageEditorPoint(event);s.cursor=p;
   if(s.mode==='crop'&&s.drag){s.crop=imageEditorRectFromDrag(s,s.drag.start,p);renderImageEditor();return}
+  if(s.mode==='lasso'&&s.activeLasso){const last=s.activeLasso[s.activeLasso.length-1];if(Math.hypot(p.x-last.x,p.y-last.y)>2){s.activeLasso.push(p);renderImageEditor()}return}
   if(s.mode==='eraser'&&s.activeStroke){s.activeStroke.points.push(p);const c=s.workCanvas.getContext('2d');imageEditorPaintStroke(c,{size:s.activeStroke.size,points:[s.activeStroke.points[s.activeStroke.points.length-2],p]});renderImageEditor();return}
   if(s.mode==='eraser')renderImageEditor();
  });
@@ -1853,6 +1923,7 @@ function imageEditorBind(){
   const s=imageEditorState;if(!s)return;
   if(s.drag){s.drag=null;renderImageEditor()}
   if(s.activeStroke){if(s.activeStroke.points.length)s.actions.push({type:'stroke',stroke:s.activeStroke});s.activeStroke=null;renderImageEditor()}
+  if(s.activeLasso){if(s.activeLasso.length>=3){s.actions.push({type:'selection',points:s.activeLasso.map(point=>({...point}))});imageEditorRebuild()}s.activeLasso=null;renderImageEditor()}
  };
  preview.addEventListener('pointerup',finish);preview.addEventListener('pointercancel',finish);preview.addEventListener('pointerleave',()=>{if(imageEditorState?.mode==='eraser'&&!imageEditorState.activeStroke){imageEditorState.cursor=null;renderImageEditor()}});
 }
