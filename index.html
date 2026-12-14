@@ -2360,14 +2360,16 @@ $('insertSymbol').onclick=()=>{const def=symbolLibrary.find(x=>x.id===$('symbolS
 function renderAll(full=true){if(full){renderExposureSheet();const cb=$('cameraModeBtn');if(cb){cb.classList.toggle('active',cameraMode);cb.disabled=!!symbolEditId}renderLayers();renderInspector();renderTimeline();renderScenePicker();renderSymbolLibrary();renderResourceLibrary();$('selectionLabel').textContent=selectedIds.length>1?selectedIds.length+' layers selected':selected()?selected().name+' selected':'No selection';$('sceneSelect').disabled=!!symbolEditId;['addScene','renameScene','duplicateScene','deleteScene','fpsSelect','durationInput','exportVideo','exportPngSequence','exportStill','exportGif'].forEach(id=>{const el=$(id);if(el)el.disabled=!!symbolEditId});renderSymbolEditBanner()}draw();updatePlayhead();if(!restoringHistory)recordHistory()}
 function projectSnapshot(){return {format:'geed-hardwin-project',version:26,canvas:{width:W,height:H,preset:stagePreset},studioMode,resourceLibrary,fps:FPS,duration:DURATION,sceneIndex,nextId,nextGroupId,selectedId,selectedIds,frame,frameByFrame,nextSymbolId,symbolLibrary:symbolLibrary.map(def=>({...def,objects:(def.objects||[]).map(o=>({...o,img:undefined}))})),symbolEditId,symbolEditStack:symbolEditStack.map(x=>({...x,selectedIds:[...(x.selectedIds||[])]})),scenes:scenes.map(sc=>{const durationSeconds=sceneDurationSeconds(sc),sceneMax=FPS*durationSeconds;return {...sc,durationSeconds,workArea:normalizeWorkArea(sc.workArea,sceneMax),objects:sc.objects.map(o=>({...o,img:undefined}))}})}}
 const MAX_HISTORY_ENTRIES=20,MAX_HISTORY_CHARS=12000000; // Keep undo memory near 24 MB of UTF-16 text, while retaining the latest state.
-function recordHistory(){if(restoringHistory)return;const snap=JSON.stringify(projectSnapshot());if(history[historyIndex]===snap)return;history=history.slice(0,historyIndex+1);history.push(snap);let historyChars=history.reduce((total,item)=>total+item.length,0);while(history.length>1&&(history.length>MAX_HISTORY_ENTRIES||historyChars>MAX_HISTORY_CHARS)){historyChars-=history.shift().length}historyIndex=history.length-1;updateHistoryButtons();if(appReady)scheduleAutosave(snap);prunePrivateMaterialObjectUrls()}
+function recordHistory(){if(restoringHistory)return;const snap=JSON.stringify(projectSnapshot());if(history[historyIndex]===snap)return;const droppedFuture=historyIndex<history.length-1;history=history.slice(0,historyIndex+1);history.push(snap);let historyChars=history.reduce((total,item)=>total+item.length,0),trimmed=false;while(history.length>1&&(history.length>MAX_HISTORY_ENTRIES||historyChars>MAX_HISTORY_CHARS)){historyChars-=history.shift().length;trimmed=true}historyIndex=history.length-1;updateHistoryButtons();if(appReady)scheduleAutosave(snap);if(droppedFuture||trimmed)prunePrivateMaterialObjectUrls()}
 function prunePrivateMaterialObjectUrls(){
- const referenced=new Set(),add=item=>{if(item?.privateMaterialId)referenced.add(String(item.privateMaterialId))};
+ if(!privateMaterialObjectUrls.size)return;
+ const referenced=new Set(),retainedByHistory=new Set(),add=item=>{if(item?.privateMaterialId)referenced.add(String(item.privateMaterialId))};
  for(const asset of resourceLibrary.images||[])add(asset);
  for(const sc of scenes)for(const item of sc.objects||[])add(item);
  for(const def of symbolLibrary)for(const item of def.objects||[])add(item);
+ for(const snapshot of history){const matches=snapshot.matchAll(/\"privateMaterialId\":\"([^\"]+)\"/g);for(const match of matches)retainedByHistory.add(match[1])}
  for(const [id,url] of privateMaterialObjectUrls){
-  if(referenced.has(id)||history.some(snapshot=>snapshot.includes('"privateMaterialId":"'+id+'"')))continue;
+  if(referenced.has(id)||retainedByHistory.has(id))continue;
   URL.revokeObjectURL(url);privateMaterialObjectUrls.delete(id);
  }
 }
