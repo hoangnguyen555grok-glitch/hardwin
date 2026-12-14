@@ -1103,6 +1103,19 @@ function drawObjectWithMasks(o,f,editing,ghostAlpha,stateOverride,depth,siblings
  base.save();base.setTransform(1,0,0,1,0,0);base.globalAlpha=1;base.globalCompositeOperation=o.blendMode||'source-over';base.filter='none';base.drawImage(content,0,0);base.restore();
  }finally{ctx=base;contentSurface.release()}
 }
+const stageImageLoadState=new WeakMap();
+function requestStageImage(o){
+ if(!o||o.type!=='image'||o.img||!o.dataUrl||stageImageLoadState.has(o))return;
+ stageImageLoadState.set(o,'loading');
+ const image=new Image();image.decoding='async';
+ if(/^https:\/\//i.test(o.dataUrl))image.crossOrigin='anonymous';
+ image.onload=()=>{if(image.naturalWidth&&image.naturalHeight){o.img=image;stageImageLoadState.set(o,'loaded');draw()}else{stageImageLoadState.set(o,'failed')}};
+ image.onerror=()=>{o.img=null;stageImageLoadState.set(o,'failed');console.warn('Stage image could not be decoded:',o.name)};
+ image.src=o.dataUrl;
+}
+function releaseInactiveSceneImages(activeIndex=sceneIndex){
+ scenes.forEach((sc,index)=>{if(index!==activeIndex)for(const o of sc.objects||[]){if(o.type==='image'){o.img=null;stageImageLoadState.delete(o)}}});
+}
 function drawObject(o,f=frame,editing=true,ghostAlpha=1,stateOverride=null,depth=0,siblings=objects(),maskSource=false,skipOwnMasks=false,maskGuard=new Set()){
  if(depth>20||!o)return;
  if(o.type==='audio'||!o.visible||f<(o.inFrame??0)||f>(o.outFrame??MAX))return;
@@ -1134,7 +1147,7 @@ function drawObject(o,f=frame,editing=true,ghostAlpha=1,stateOverride=null,depth
  if(o.type==='rect'){ctx.fillStyle=o.color;ctx.fillRect(-w/2,-h/2,w,h);if(!maskSource){ctx.fillStyle='#ffffff22';ctx.fillRect(-w/2,-h/2,w,Math.max(8,h*.12))}}
  else if(o.type==='circle'){ctx.fillStyle=o.color;ctx.beginPath();ctx.arc(0,0,w/2,0,Math.PI*2);ctx.fill();if(!maskSource){ctx.fillStyle='#ffffff30';ctx.beginPath();ctx.arc(-w*.13,-h*.15,w*.16,0,Math.PI*2);ctx.fill()}}
  else if(o.type==='text'){ctx.fillStyle=o.color;ctx.font='700 '+(s.fontSize??o.fontSize)+'px '+(s.fontFamily??o.fontFamily??'Inter,system-ui,sans-serif');ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(o.text,0,0,w*1.5)}
- else if(o.type==='image'&&o.img&&o.img.complete){if(!drawCharacterSkinnedMesh(o,s,w,h,f,siblings,editing))ctx.drawImage(o.img,-w/2,-h/2,w,h)}
+ else if(o.type==='image'){if(!o.img)requestStageImage(o);if(o.img?.complete&&o.img.naturalWidth){if(!drawCharacterSkinnedMesh(o,s,w,h,f,siblings,editing))ctx.drawImage(o.img,-w/2,-h/2,w,h)}}
  else if(o.type==='path'&&Array.isArray(s.points||o.points)&&(s.points||o.points).length){const pts=s.points||o.points;ctx.strokeStyle=o.color||'#18243a';ctx.lineWidth=s.strokeWidth||o.strokeWidth||8;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(a.outX||a.outY||b.inX||b.inY)ctx.bezierCurveTo(a.x+(a.outX||0),a.y+(a.outY||0),b.x+(b.inX||0),b.y+(b.inY||0),b.x,b.y);else ctx.lineTo(b.x,b.y)}if((s.pathClosed??o.closed)||maskSource){const a=pts[pts.length-1],b=pts[0];if(a.outX||a.outY||b.inX||b.inY)ctx.bezierCurveTo(a.x+(a.outX||0),a.y+(a.outY||0),b.x+(b.inX||0),b.y+(b.inY||0),b.x,b.y);ctx.closePath();ctx.fillStyle=o.fillColor||o.color||'#24354a';ctx.fill()}ctx.stroke()}
  if(editing&&toolMode==='editPoints'&&o.type==='path'&&selectedIds.includes(o.id)){const pts=s.points||o.points;ctx.save();ctx.globalCompositeOperation='source-over';ctx.filter='none';ctx.globalAlpha=1;ctx.fillStyle='#ffffff';ctx.strokeStyle='#246ee8';ctx.lineWidth=2/Math.max(.1,s.scale);pts.forEach((p,i)=>{if(p.outX||p.outY){ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+p.outX,p.y+p.outY);ctx.stroke();ctx.beginPath();ctx.arc(p.x+p.outX,p.y+p.outY,4/Math.max(.1,s.scale),0,Math.PI*2);ctx.fill();ctx.stroke()}if(p.inX||p.inY){ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+p.inX,p.y+p.inY);ctx.stroke();ctx.beginPath();ctx.arc(p.x+p.inX,p.y+p.inY,4/Math.max(.1,s.scale),0,Math.PI*2);ctx.fill();ctx.stroke()}ctx.beginPath();ctx.arc(p.x,p.y,selectedPathPoint?.id===o.id&&selectedPathPoint.index===i?8/Math.max(.1,s.scale):5/Math.max(.1,s.scale),0,Math.PI*2);ctx.fillStyle=selectedPathPoint?.id===o.id&&selectedPathPoint.index===i?'#f5a623':'#ffffff';ctx.fill();ctx.stroke()});ctx.restore()}
  if(editing&&selectedIds.includes(o.id)&&o.type!=='bone'){ctx.globalCompositeOperation='source-over';ctx.filter='none';ctx.shadowBlur=0;ctx.shadowColor='transparent';ctx.globalAlpha=1;ctx.strokeStyle='#246ee8';ctx.lineWidth=2/s.scale;ctx.setLineDash([8,5]);ctx.strokeRect(-w/2-5,-h/2-5,w+10,h+10);ctx.setLineDash([]);ctx.fillStyle='#fff';ctx.strokeStyle='#246ee8';ctx.lineWidth=2/s.scale;ctx.beginPath();ctx.arc(w/2+5,h/2+5,7/s.scale,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.strokeStyle='#246ee8';ctx.beginPath();ctx.moveTo(0,-h/2-5);ctx.lineTo(0,-h/2-30);ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,-h/2-30,6/s.scale,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.strokeStyle='#f5a623';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(px,py);ctx.stroke();ctx.fillStyle='#f5a623';ctx.beginPath();ctx.arc(px,py,7/Math.max(.1,s.scale),0,Math.PI*2);ctx.fill()}
@@ -2344,7 +2357,7 @@ function createAudioPlayer(o){if(!o||o.type!=='audio'||!o.dataUrl)return null;le
 function splitAudioClip(o){const start=Number(o.audioStartFrame??o.inFrame??0),end=Number(o.outFrame??MAX);if(frame<=start||frame>=end){toast('Đặt playhead bên trong đoạn âm thanh để cắt');return}const right={...o,id:uid(),name:o.name+' · phần 2',audioStartFrame:frame,inFrame:frame,outFrame:end,audioOffsetFrame:(Number(o.audioOffsetFrame)||0)+(frame-start),fadeInFrames:0,fadeOutFrames:Number(o.fadeOutFrames)||0,keys:(o.keys||[]).map(k=>({...k,state:{...(k.state||{})}})),img:null};o.outFrame=frame;o.fadeOutFrames=0;objects().push(right);createAudioPlayer(right);selectedId=right.id;selectedIds=[right.id];renderAll();recordHistory();toast('Đã tách âm thanh thành hai đoạn')}
 function hydrateImages(){
  audioPlayers.forEach(a=>{a.pause();a.src=''});audioPlayers.clear();
- const hydrate=o=>{o.img=null;if(o.type==='image'&&o.dataUrl){const im=new Image();im.onload=()=>draw();if(/^https:\/\//i.test(o.dataUrl))im.crossOrigin='anonymous';im.src=o.dataUrl;o.img=im}else if(o.type==='audio')createAudioPlayer(o)};
+ const hydrate=o=>{o.img=null;if(o.type==='image')stageImageLoadState.delete(o);else if(o.type==='audio')createAudioPlayer(o)};
  for(const sc of scenes)for(const o of sc.objects)hydrate(o);
  for(const def of symbolLibrary)for(const o of def.objects||[])hydrate(o);
 }
@@ -2568,7 +2581,7 @@ function syncAudioPlayback(force=false){for(const o of objects().filter(x=>x.typ
  if(force||(p.paused&&!p.ended)){const offset=(Math.max(0,Number(o.audioOffsetFrame)||0)+elapsed)/FPS;try{if(force||Math.abs(p.currentTime-offset)>.15)p.currentTime=offset}catch(err){}p.play().catch(()=>{})}}}
 function tick(ts){if(!playing)return;if(!lastTick)lastTick=ts;const delta=ts-lastTick;lastTick=ts;frame+=delta/1000*FPS;const area=activeWorkArea();if(frame>area.end){if(loopPlayback){frame=area.start;audioPlayers.forEach(p=>p.pause());syncAudioPlayback(true)}else{frame=area.end;syncAudioPlayback();updatePlayhead();draw();pause();return}}syncAudioPlayback();updatePlayhead();draw();raf=requestAnimationFrame(tick)}
 $('loopPlayback').onclick=()=>{loopPlayback=!loopPlayback;$('loopPlayback').textContent='Loop: '+(loopPlayback?'On':'Off');$('loopPlayback').classList.toggle('active',loopPlayback);toast('Playback loop '+(loopPlayback?'enabled':'disabled'))};$('workAreaIn').onclick=()=>setWorkAreaBoundary('start');$('workAreaOut').onclick=()=>setWorkAreaBoundary('end');$('workAreaClear').onclick=clearWorkArea;$('playBtn').onclick=()=>{if(playing){pause();return}const area=activeWorkArea();if(frame<area.start||frame>area.end)setFrame(area.start);playing=true;lastTick=0;$('playBtn').textContent='Ⅱ';syncAudioPlayback(true);raf=requestAnimationFrame(tick)};$('stopBtn').onclick=()=>{pause();setFrame(activeWorkArea().start)};
- $('sceneSelect').onchange=e=>{sceneIndex=Number(e.target.value);selectOne(null);pause();setFrame(0);renderAll();toast('Scene opened')};
+ $('sceneSelect').onchange=e=>{const next=Math.max(0,Math.min(scenes.length-1,Number(e.target.value)||0));releaseInactiveSceneImages(next);sceneIndex=next;selectOne(null);pause();setFrame(0);renderAll();toast('Scene opened · chỉ ảnh của cảnh đang mở được giải mã')};
 $('addScene').onclick=()=>{scenes.push({name:'Scene '+String(scenes.length+1).padStart(2,'0'),objects:[],camera:defaultCamera(),workArea:{start:0,end:MAX}});sceneIndex=scenes.length-1;selectOne(null);pause();setFrame(0);renderAll();toast('New scene created')};
 $('renameScene').onclick=()=>{const name=$('sceneRename').value.trim();if(!name){toast('Enter a scene name');return}scene().name=name;renderAll();toast('Scene renamed')};
 $('duplicateScene').onclick=()=>{const clone=JSON.parse(JSON.stringify(scene()));clone.name=scene().name+' copy';const idMap=new Map(clone.objects.map(o=>[o.id,uid()]));clone.objects=clone.objects.map(o=>{const copy={...o,id:idMap.get(o.id),img:null,parentId:idMap.get(o.parentId)||o.parentId};const stack=rawMaskEntries(o).map(entry=>({...entry,id:idMap.get(entry.id)||entry.id}));if(stack.length)setObjectMaskStack(copy,stack);return copy});scenes.splice(sceneIndex+1,0,clone);sceneIndex++;selectOne(null);hydrateImages();renderAll();toast('Scene duplicated')};
