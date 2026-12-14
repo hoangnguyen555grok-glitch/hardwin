@@ -575,11 +575,26 @@ body{display:flex;flex-direction:column}
    <button data-motion-preset="wave" type="button">👋 Wave hand</button>
    <button data-motion-preset="dance" type="button">💃 Dance</button>
    <button data-motion-preset="crouch" type="button">🧎 Crouch</button>
+   <button data-motion-preset="breathe" type="button">🌬 Breathe / Idle</button>
+   <button data-motion-preset="nod" type="button">🙂 Head Nod</button>
+   <button data-motion-preset="lookAround" type="button">👀 Look Around</button>
   </div>
   <div class="video-preview-meta" style="padding:0 14px 14px"><span>Creates editable bone keyframes from the current playhead.</span></div>
  </div>
 </dialog>
 
+<dialog class="video-preview-dialog" id="manualRigDialog" aria-labelledby="manualRigTitle">
+ <div class="video-preview-shell">
+  <header class="video-preview-head"><div class="video-preview-head-copy"><strong id="manualRigTitle">Manual Cartoon Rig · nhân vật gấu / thú / mascot</strong><small>Chọn 6 layer ảnh đã tách để tạo xương, gắn bộ phận và điều khiển IK.</small></div><button id="closeManualRig" type="button">✕</button></header>
+  <div style="padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px">
+   <label class="ai-input-field">Đầu <select id="manualRigHead"></select></label><label class="ai-input-field">Thân <select id="manualRigTorso"></select></label>
+   <label class="ai-input-field">Tay trái <select id="manualRigLeftArm"></select></label><label class="ai-input-field">Tay phải <select id="manualRigRightArm"></select></label>
+   <label class="ai-input-field">Chân trái <select id="manualRigLeftLeg"></select></label><label class="ai-input-field">Chân phải <select id="manualRigRightLeg"></select></label>
+   <p style="grid-column:1/-1;color:#aab7c9;font-size:11px;line-height:1.6;margin:0">Mỗi ô phải trỏ tới một layer ảnh khác nhau. Tay/chân có thể là một mảnh liền; hệ thống tạo xương trên và dưới để bạn chỉnh tiếp. Ảnh gốc không bị xóa.</p>
+  </div>
+  <div class="video-preview-actions"><button id="cancelManualRig" type="button">Hủy</button><button id="createManualRig" class="primary" type="button">Tạo bộ xương & gắn layer</button></div>
+ </div>
+</dialog>
 
 <dialog class="video-preview-dialog" id="videoPreviewDialog" aria-labelledby="videoPreviewTitle">
   <div class="video-preview-shell">
@@ -1525,11 +1540,11 @@ function characterCutoutFindContext(requireRig=false){
  if(!groupId){const groupIds=[...new Set(all.filter(item=>item.characterId===characterId&&item.characterPart).map(item=>item.characterGroupId||item.groupId).filter(Boolean))];if(groupIds.length===1)groupId=groupIds[0];else if(groupIds.length>1)throw new Error('Chọn một nhóm nhân vật cụ thể để tiếp tục.')}
  const parts=all.filter(item=>item.characterId===characterId&&item.characterPart&&(item.characterGroupId||item.groupId)===groupId);
  const source=all.find(item=>item.characterId===characterId&&item.cutoutSourceBackup);
- if(parts.length!==6||!source)throw new Error('Không tìm thấy đủ 6 phần và ảnh nguồn dự phòng của nhân vật.');
- const meta=parts[0].characterImport?.autoCutout;
- if(!Array.isArray(meta?.poseLandmarks)||meta.poseLandmarks.length<29)throw new Error('Nhân vật này chưa lưu dữ liệu pose. Hãy chạy Auto Cutout trên bản mới.');
- const rig=parts.find(item=>item.characterRig)?.characterRig||source.characterRig||null;
- if(requireRig&&!rig)throw new Error('Hãy chạy Auto Skeleton trước.');
+ const rig=parts.find(item=>item.characterRig)?.characterRig||source?.characterRig||null;
+ if(parts.length!==6||(!source&&!rig?.manual))throw new Error('Cần đủ 6 layer bộ phận và một rig đã thiết lập.');
+ const meta=parts[0].characterImport?.autoCutout||null;
+ if(!rig?.manual&&(!Array.isArray(meta?.poseLandmarks)||meta.poseLandmarks.length<29||!source))throw new Error('Nhân vật này chưa có dữ liệu pose. Hãy dùng Auto Cutout hoặc tạo Manual Cartoon Rig.');
+ if(requireRig&&!rig)throw new Error('Hãy chạy Auto Skeleton hoặc Manual Cartoon Rig trước.');
  return {all,characterId,parts,source,meta,rig};
 }
 function characterCutoutLandmarkWorld(context,index,minVisibility=.1){
@@ -1547,6 +1562,36 @@ function characterCutoutCreateBone(name,start,end,parent,characterId,rigId){
  const bone={id:uid(),name:'Rig · '+name,type:'bone',x:localStart.x,y:localStart.y,width:length,height:18,scale:1,rotation,opacity:1,easing:'linear',motionBend:0,parallax:1,closed:false,brightness:100,contrast:100,saturation:100,blur:0,glow:0,blendMode:'source-over',color:'#e4b45e',keys:[],visible:true,locked:false,inFrame:0,outFrame:MAX,parentId:parent?.id||null,pivotX:0,pivotY:0,characterId,characterRigId:rigId,characterBoneName:name};
  bone.keys=[{frame:0,state:baseState(bone),easing:'linear'}];bone.restRotation=rotation;objects().push(bone);return bone;
 }
+function openManualCharacterRig(){
+ const selects=['manualRigHead','manualRigTorso','manualRigLeftArm','manualRigRightArm','manualRigLeftLeg','manualRigRightLeg'];
+ const images=objects().filter(item=>item.type==='image'&&!item.isMask&&!item.cutoutSourceBackup);
+ if(images.length<6){toast('Cần ít nhất 6 layer ảnh đã tách: đầu, thân, hai tay và hai chân.');return false}
+ const guesses={manualRigHead:/head|đầu/i,manualRigTorso:/torso|body|thân/i,manualRigLeftArm:/left.*arm|tay trái/i,manualRigRightArm:/right.*arm|tay phải/i,manualRigLeftLeg:/left.*leg|chân trái/i,manualRigRightLeg:/right.*leg|chân phải/i};
+ selects.forEach(id=>{const el=$(id),pattern=guesses[id];el.innerHTML='<option value="">— Chọn layer —</option>'+images.map(item=>'<option value="'+String(item.id).replace(/"/g,'&quot;')+'">'+String(item.name||'Image layer').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</option>').join('');const match=images.find(item=>pattern.test(item.name||''));el.value=match?.id||''});
+ $('manualRigDialog').showModal();return true;
+}
+function createManualCharacterRig(){
+ const ids=['manualRigHead','manualRigTorso','manualRigLeftArm','manualRigRightArm','manualRigLeftLeg','manualRigRightLeg'].map(id=>$(id).value);
+ if(ids.some(id=>!id)||new Set(ids).size!==6){toast('Hãy chọn 6 layer ảnh khác nhau cho đủ đầu, thân, hai tay và hai chân.');return false}
+ const parts=ids.map(id=>objects().find(item=>item.id===id));
+ if(parts.some(item=>!item||item.type!=='image'||item.locked||item.isMask||item.cutoutSourceBackup)){toast('Mỗi bộ phận phải là layer ảnh đang mở khóa.');return false}
+ const [head,torso,leftArm,rightArm,leftLeg,rightLeg]=parts,groupId='char-'+uid(),characterId='char-'+uid(),rigId='rig-'+uid();
+ const bounds=parts.map(item=>bridgeObjectBounds(item,frame)),center=b=>({x:(b.left+b.right)/2,y:(b.top+b.bottom)/2});
+ const [hb,tb,lab,rab,llb,rlb]=bounds,headC=center(hb),torsoC=center(tb),laC=center(lab),raC=center(rab),llC=center(llb),rlC=center(rlb);
+ const shoulderY=tb.top+(tb.bottom-tb.top)*.2,hipY=tb.top+(tb.bottom-tb.top)*.82,shoulder={x:torsoC.x,y:shoulderY},hips={x:torsoC.x,y:hipY};
+ const headBase={x:headC.x,y:hb.bottom-(hb.bottom-hb.top)*.12},headTop={x:headC.x,y:hb.top+(hb.bottom-hb.top)*.12},rigBones={};
+ const make=(name,start,end,parent)=>{const bone=characterCutoutCreateBone(name,start,end,parent,characterId,rigId);rigBones[name]=bone;return bone};
+ try{
+  const spine=make('spine',hips,shoulder,null),neck=make('neck',shoulder,headBase,spine);make('head',headBase,headTop,neck);
+  const arm=(side,box,c)=>{const start={x:side==='left'?tb.left+(tb.right-tb.left)*.12:tb.right-(tb.right-tb.left)*.12,y:shoulderY},elbow={x:(start.x+c.x)/2,y:(start.y+c.y)/2},wrist={x:side==='left'?box.right:box.left,y:c.y},upper=make(side+'UpperArm',start,elbow,spine);make(side+'Forearm',elbow,wrist,upper)};
+  const leg=(side,box,c)=>{const hip={x:c.x,y:hipY},knee={x:c.x,y:(hipY+c.y)/2},ankle={x:c.x,y:box.top+(box.bottom-box.top)*.88},upper=make(side+'Thigh',hip,knee,spine);make(side+'Shin',knee,ankle,upper)};
+  arm('left',lab,laC);arm('right',rab,raC);leg('left',llb,llC);leg('right',rlb,rlC);
+ }catch(error){const idsToRemove=new Set(Object.values(rigBones).map(item=>item.id)),arr=objects();arr.splice(0,arr.length,...arr.filter(item=>!idsToRemove.has(item.id)));toast('Không thể tạo bộ xương: '+error.message);return false}
+ const rig={id:rigId,characterId,characterGroupId:groupId,manual:true,createdAt:new Date().toISOString(),bones:Object.fromEntries(Object.entries(rigBones).map(([name,bone])=>[name,bone.id])),partBindings:{head:['head','neck'],torso:['spine','neck'],leftArm:['leftUpperArm','leftForearm'],rightArm:['rightUpperArm','rightForearm'],leftLeg:['leftThigh','leftShin'],rightLeg:['rightThigh','rightShin']}};
+ parts.forEach((part,index)=>{part.characterId=characterId;part.characterPart=['head','torso','leftArm','rightArm','leftLeg','rightLeg'][index];part.characterGroupId=groupId;part.groupId=groupId;part.isCharacter=true;part.filmRole='character';part.characterRig=rig;part.characterRigId=rigId;part.characterImport={...(part.characterImport||{}),manualRig:true};part.meshSkinning=null});
+ bridgeSortFilmObjects();selectedIds=parts.map(item=>item.id);selectedId=torso.id;renderAll();recordHistory();$('manualRigDialog').close();toast('Manual Cartoon Rig hoàn tất · 11 xương · 6 layer đã gắn. Tiếp theo dùng Mesh & Skinning rồi IK Control.');return true;
+}
+
 function createCharacterAutoSkeleton(){
  let context;
  try{context=characterCutoutFindContext(false)}catch(error){toast(error.message);return false}
@@ -1680,6 +1725,9 @@ function applyCharacterMotionPreset(preset){
   wave:{frames:[0,8,16,24,32,40],values:{rightUpperArm:[-18,-62,-78,-60,-78,-18],rightForearm:[18,-12,34,-12,34,18],leftUpperArm:[0,0,0,0,0,0],spine:[0,1,0,-1,0,0]}},
   dance:{frames:[0,6,12,18,24,30,36,42,48],values:{leftThigh:[16,-8,-16,8,16,-8,-16,8,16],rightThigh:[-16,8,16,-8,-16,8,16,-8,-16],leftShin:[0,8,12,4,0,8,12,4,0],rightShin:[12,4,0,8,12,4,0,8,12],leftUpperArm:[-25,-50,-15,25,50,15,-25,-50,-25],rightUpperArm:[25,15,-25,-50,-15,25,50,15,25],leftForearm:[10,45,15,10,45,15,10,45,10],rightForearm:[45,15,10,45,15,10,45,15,45],spine:[-4,2,4,-2,-4,2,4,-2,-4],neck:[2,-2,1,2,-2,1,2,-2,2],head:[-2,2,-1,-2,2,-1,-2,2,-2]}},
   crouch:{frames:[0,6,12,18,24],values:{leftThigh:[0,18,38,38,38],rightThigh:[0,-18,-38,-38,-38],leftShin:[0,-18,-38,-38,-38],rightShin:[0,18,38,38,38],leftUpperArm:[-8,-12,-18,-18,-18],rightUpperArm:[8,12,18,18,18],leftForearm:[0,18,38,38,38],rightForearm:[0,18,38,38,38],spine:[0,6,12,12,12],neck:[0,-3,-6,-6,-6],head:[0,3,6,6,6]}}
+   breathe:{frames:[0,8,16,24,32],values:{spine:[0,-2,0,2,0],neck:[0,1,0,-1,0],head:[0,1,0,-1,0],leftUpperArm:[0,-2,0,2,0],rightUpperArm:[0,2,0,-2,0]}},
+   nod:{frames:[0,6,12,18,24],values:{neck:[0,8,14,5,0],head:[0,12,22,8,0],spine:[0,1,2,1,0]}},
+   lookAround:{frames:[0,8,16,24,32,40],values:{neck:[0,-8,0,8,0,0],head:[0,-18,0,18,0,0],spine:[0,0,1,0,-1,0]}}
  };
  const spec=presets[preset];if(!spec){toast('Không nhận diện preset chuyển động');return false}
  const duration=spec.frames[spec.frames.length-1],start=frame+duration>MAX?0:frame;
@@ -2493,6 +2541,10 @@ function setTool(mode){toolMode=mode;ikDrag=null;const modes={addSelect:'select'
 function moveLayer(direction){const arr=objects(),i=arr.findIndex(o=>o.id===selectedId);if(i<0)return;const j=direction>0?Math.min(arr.length-1,i+1):Math.max(0,i-1);if(i===j)return;[arr[i],arr[j]]=[arr[j],arr[i]];renderAll()}
 $('addSelect').onclick=()=>setTool('select');$('addRect').onclick=()=>setTool(toolMode==='rect'?'select':'rect');$('addCircle').onclick=()=>setTool(toolMode==='circle'?'select':'circle');$('addText').onclick=()=>{setTool('select');makeObject('text',{name:'Text layer'})};$('uploadImage').onclick=()=>$('imageInput').click();$('importCharacter').onclick=()=>$('characterInput').click();$('addPencil').onclick=()=>setTool(toolMode==='pencil'?'select':'pencil');$('addPen').onclick=()=>setTool(toolMode==='pen'?'select':'pen');$('editPoints').onclick=()=>setTool(toolMode==='editPoints'?'select':'editPoints');$('addLine').onclick=()=>setTool(toolMode==='line'?'select':'line');$('addPolygon').onclick=()=>setTool(toolMode==='polygon'?'select':'polygon');$('addStar').onclick=()=>setTool(toolMode==='star'?'select':'star');$('addBone').onclick=()=>setTool(toolMode==='bone'?'select':'bone');$('ikTool').onclick=()=>setTool(toolMode==='ik'?'select':'ik');
 $('autoSkeleton').onclick=createCharacterAutoSkeleton;
+ $('bearManualRig').onclick=openManualCharacterRig;
+ $('closeManualRig').onclick=()=>$('manualRigDialog').close();
+ $('cancelManualRig').onclick=()=>$('manualRigDialog').close();
+ $('createManualRig').onclick=createManualCharacterRig;
 $('meshSkinning').onclick=createCharacterMeshSkinning;
 $('ikControl').onclick=activateCharacterIK;
 $('motionPresets').onclick=openCharacterMotionPresets;
