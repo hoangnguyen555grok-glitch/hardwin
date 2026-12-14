@@ -1533,7 +1533,9 @@ function characterCutoutBuildParts(state,landmarks,maskData,maskWidth,maskHeight
   const croppedContext=croppedCanvas.getContext('2d');croppedContext.drawImage(partCanvas,crop.x,crop.y,crop.width,crop.height,0,0,crop.width,crop.height);
   let dataUrl;try{dataUrl=croppedCanvas.toDataURL('image/png')}catch(error){throw new Error('Không thể xuất phần '+part.name+' thành PNG: '+(error?.message||'Canvas export failed'))}
   generated.push({...part,dataUrl,crop,visiblePixels:visible});
+  regionCanvas.width=regionCanvas.height=0;partCanvas.width=partCanvas.height=0;croppedCanvas.width=croppedCanvas.height=0;
  }
+ matteCanvas.width=matteCanvas.height=0;outputCanvas.width=outputCanvas.height=0;
  return {parts:generated,foregroundPixels};
 }
 
@@ -1774,8 +1776,9 @@ async function imageEditorAutoCutout(){
   const inputContext=inputCanvas.getContext('2d');if(!inputContext)throw new Error('Trình duyệt không tạo được canvas xử lý.');
   inputContext.drawImage(state.workCanvas,0,0,inputWidth,inputHeight);
   const landmarker=await loadCharacterPoseLandmarker();
+  if(imageEditorState!==state)throw new Error('Image Editor đã đóng trước khi hoàn tất.');
   toast('Auto Cutout · đang nhận diện tư thế và mặt nạ nhân vật…');
-  const result=landmarker.detect(inputCanvas);
+  let result;try{result=landmarker.detect(inputCanvas)}finally{inputCanvas.width=inputCanvas.height=0}
   let landmarks,mask,maskWidth,maskHeight,maskData;
   try{
    landmarks=result.landmarks?.[0]?.map(point=>({...point}));
@@ -1785,6 +1788,7 @@ async function imageEditorAutoCutout(){
    maskWidth=mask.width;maskHeight=mask.height;maskData=new Float32Array(mask.getAsFloat32Array());
    if(!maskWidth||!maskHeight||maskData.length!==maskWidth*maskHeight)throw new Error('Mặt nạ AI trả về không hợp lệ.');
   }finally{mask?.close?.();result.close?.()}
+  if(imageEditorState!==state)throw new Error('Image Editor đã đóng trước khi hoàn tất.');
   const outputScale=Math.min(1,1536/Math.max(state.width,state.height)),outputWidth=Math.max(1,Math.round(state.width*outputScale)),outputHeight=Math.max(1,Math.round(state.height*outputScale));
   const built=characterCutoutBuildParts(state,landmarks,maskData,maskWidth,maskHeight,outputWidth,outputHeight);
   const imageParts=await Promise.all(built.parts.map(part=>new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve({...part,image});image.onerror=()=>reject(new Error('Không tải được PNG của '+part.name));image.src=part.dataUrl})));
@@ -1792,7 +1796,7 @@ async function imageEditorAutoCutout(){
   const sourceObject=state.object,template={...sourceObject,keys:(sourceObject.keys||[]).map(key=>({...key,state:{...(key.state||{})}}))};
   const characterId=sourceObject.characterId||'char-'+uid(),groupId='char-'+uid(),timestamp=new Date().toISOString();
   const cutoutMeta={method:'mediapipe-pose-landmarker-lite',version:1,createdAt:timestamp,sourceWidth:state.width,sourceHeight:state.height,processedWidth:outputWidth,processedHeight:outputHeight,poseLandmarks:landmarks.slice(0,33).map(point=>({x:point.x,y:point.y,z:Number(point.z)||0,visibility:Number(point.visibility??1)})),parts:imageParts.map(part=>part.key)};
-  sourceObject.visible=false;sourceObject.name=(sourceObject.name||'Character')+' · source backup';sourceObject.characterId=characterId;sourceObject.characterGroupId=groupId;sourceObject.isCharacter=true;sourceObject.filmRole='character';sourceObject.characterImport={...(sourceObject.characterImport||{}),autoCutout:cutoutMeta};sourceObject.cutoutSourceBackup=true;
+  sourceObject.visible=false;sourceObject.name=(sourceObject.name||'Character')+' · source backup';sourceObject.characterId=characterId;sourceObject.characterGroupId=groupId;sourceObject.isCharacter=true;sourceObject.filmRole='character';sourceObject.characterImport={...(sourceObject.characterImport||{}),autoCutout:cutoutMeta};sourceObject.cutoutSourceBackup=true;sourceObject.img=null;
   const partIds=[];
   imageParts.forEach(part=>{
    const assetId='img-'+uid(),partName='Character · '+part.name,asset={id:assetId,name:partName,dataUrl:part.dataUrl,width:part.crop.width,height:part.crop.height,size:Math.round(part.dataUrl.length*.75),kind:'character-part',characterId,characterPart:part.key,characterImport:{...(template.characterImport||{}),autoCutout:cutoutMeta,crop:part.crop}};
@@ -1829,7 +1833,7 @@ async function imageEditorExtractSelection(){
  partContext.drawImage(state.workCanvas,0,0);partContext.globalCompositeOperation='destination-in';partContext.drawImage(mask,0,0);
  bodyContext.drawImage(state.workCanvas,0,0);bodyContext.globalCompositeOperation='destination-out';bodyContext.drawImage(mask,0,0);
  let partUrl,bodyUrl;
- try{partUrl=partCanvas.toDataURL('image/png');bodyUrl=bodyCanvas.toDataURL('image/png')}catch(error){toast('Không thể xuất vùng chọn · '+(error?.message||'Canvas export failed'));return}
+ try{partUrl=partCanvas.toDataURL('image/png');bodyUrl=bodyCanvas.toDataURL('image/png')}catch(error){toast('Không thể xuất vùng chọn · '+(error?.message||'Canvas export failed'));return}finally{partCanvas.width=partCanvas.height=bodyCanvas.width=bodyCanvas.height=0}
  state.processing=true;imageEditorUpdateHistoryButtons();
  const loadImage=url=>new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error('Không tải được ảnh layer vừa tách.'));image.src=url});
  try{
@@ -1919,7 +1923,12 @@ function releaseCharacterPoseLandmarker(){
  if(pending)pending.then(landmarker=>landmarker?.close?.()).catch(()=>{});
 }
 function closeImageEditor(){
- imageEditorState=null;$('imageEditorModal').hidden=true;
+ const state=imageEditorState;imageEditorState=null;$('imageEditorModal').hidden=true;
+ if(state){
+  for(const canvas of [state.workCanvas,state.selectionCanvas])if(canvas){canvas.width=0;canvas.height=0}
+  if(state.actions)state.actions.length=0;if(state.redo)state.redo.length=0;
+  if(state.sourceImage){state.sourceImage.onload=null;state.sourceImage.onerror=null;state.sourceImage.removeAttribute('src')}
+ }
  releaseCharacterPoseLandmarker();
 }
 function applyImageEditor(){
@@ -1929,7 +1938,7 @@ function applyImageEditor(){
  if(!state.actions.length&&x===0&&y===0&&width===state.width&&height===state.height){closeImageEditor();toast('No image changes to apply');return}
  const output=document.createElement('canvas');output.width=width;output.height=height;
  const outputContext=output.getContext('2d');outputContext.drawImage(state.workCanvas,x,y,width,height,0,0,width,height);
- let dataUrl;try{dataUrl=output.toDataURL('image/png')}catch(err){toast('Could not save this image · '+(err?.message||'Canvas export failed'));return}
+ let dataUrl;try{dataUrl=output.toDataURL('image/png')}catch(err){toast('Could not save this image · '+(err?.message||'Canvas export failed'));return}finally{output.width=0;output.height=0}
  const image=new Image(),object=state.object,oldWidth=state.width,oldHeight=state.height,edgeActions=state.actions.filter(action=>action.type==='edge');
  image.onload=()=>{
   const cropCenterX=x+width/2-oldWidth/2,cropCenterY=y+height/2-oldHeight/2,ratioX=width/oldWidth,ratioY=height/oldHeight,oldPivotX=Number(object.pivotX)||0,oldPivotY=Number(object.pivotY)||0;
