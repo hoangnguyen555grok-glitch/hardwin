@@ -1099,7 +1099,7 @@ function generateFaceActingKeys(face,style='natural',durationFrames=null){
   [0,0,0,0,.92,0,0],[.13,-.48,-.08,-.025,.88,.04,.02],[.27,-.18,.02,0,.035,.08,0],[.39,.18,-.04,.025,.92,.02,-.02],[.54,.58,-.1,.035,.84,-.04,.02],[.7,.12,.04,0,.035,.1,.03],[.82,-.12,-.02,-.015,.92,.02,0],[1,0,0,0,.92,0,0]
  ];
  let count=0;
- const schedule=buildMotionFrameSchedule(phases.map(([t])=>Math.round(duration*t)),duration);
+ const cycleDuration=Math.round(FPS*5.2),schedule=buildMotionFrameSchedule(phases.map(([t])=>Math.round(cycleDuration*t)),duration);
  schedule.forEach(({offset,index})=>{
   const [,gx,gy,tilt,open,brow,smile]=phases[index],at=Math.min(end,start+offset);
   writeFaceKey(face,at,{
