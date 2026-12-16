@@ -1030,6 +1030,34 @@ function applyFaceExpression(face,preset){
  const patch=expressions[preset];if(!face||face.type!=='face'||!patch)throw new Error('Không nhận diện biểu cảm khuôn mặt.');
  writeFaceKey(face,frame,patch);renderAll();recordHistory();toast('Đã tạo biểu cảm '+preset+' tại frame '+(frame+1));
 }
+function generateFaceActingKeys(face,style='natural'){
+ if(!face||face.type!=='face')throw new Error('Chọn Face Rig trước.');
+ const start=Math.max(0,Math.round(frame)),end=Math.min(MAX,Math.round(Number(face.outFrame??MAX)));
+ const duration=Math.min(Math.round(FPS*5.2),end-start);
+ if(duration<Math.round(FPS*1.2))throw new Error('Đoạn Face Rig còn lại quá ngắn để tạo diễn xuất.');
+ const base=stateAt(face,start),intensity=style==='thinking'?1.18:1;
+ const phases=style==='thinking'?[
+  [0,0,0,0,0,0,0],[.14,-.58,-.18,-.025,.8,-.12,.06],[.31,-.52,-.2,0,.55,-.08,.08],[.48,.06,-.08,.025,.92,.04,.02],[.65,.58,-.14,.035,.86,.1,-.04],[.82,.12,.08,0,.035,-.16,.04],[1,0,0,0,.92,0,0]
+ ]:[
+  [0,0,0,0,.92,0,0],[.13,-.48,-.08,-.025,.88,.04,.02],[.27,-.18,.02,0,.035,.08,0],[.39,.18,-.04,.025,.92,.02,-.02],[.54,.58,-.1,.035,.84,-.04,.02],[.7,.12,.04,0,.035,.1,.03],[.82,-.12,-.02,-.015,.92,.02,0],[1,0,0,0,.92,0,0]
+ ];
+ let count=0;
+ phases.forEach(([t,gx,gy,tilt,open,brow,smile])=>{
+  const at=Math.min(end,start+Math.round(duration*t));
+  writeFaceKey(face,at,{
+   eyeLookX:gx,eyeLookY:gy,eyeOpen:open,
+   rotation:(Number(base.rotation)||0)+tilt*intensity,
+   x:(Number(base.x)||0)+gx*Number(face.width||100)*.018,
+   y:(Number(base.y)||0)+gy*Number(face.height||100)*.018,
+   scale:(Number(base.scale)||1)*(1+Math.abs(gy)*.006),
+   browTilt:brow,mouthSmile:smile,mouthOpen:0,mouthShape:'auto'
+  });count++;
+ });
+ writeFaceKey(face,end,{eyeLookX:0,eyeLookY:0,eyeOpen:.92,rotation:Number(base.rotation)||0,x:Number(base.x)||0,y:Number(base.y)||0,scale:Number(base.scale)||1,browTilt:0,mouthSmile:0,mouthOpen:0,mouthShape:'auto'});
+ renderAll();recordHistory();
+ toast('Đã tạo '+count+' nhịp diễn xuất '+(style==='thinking'?'suy nghĩ':'tự nhiên')+' · '+(duration/FPS).toFixed(1)+' giây');
+ return {keyframes:count+1,startFrame:start,endFrame:end,durationFrames:duration,style};
+}
 function generateFaceBlinkKeys(face){
  if(!face||face.type!=='face')throw new Error('Chọn Face Rig trước.');
  const start=Math.max(0,Math.round(Number(face.inFrame)||0)),end=Math.min(MAX,Math.round(Number(face.outFrame??MAX)));
@@ -1231,6 +1259,8 @@ function bindFaceRigInspector(face){
  setNumeric('faceEyeY','faceEyeY',-.42,.12,100);
  setNumeric('faceMouthY','faceMouthY',.02,.48,100);
  const shape=$('faceMouthShape');if(shape)shape.onchange=e=>{writeFaceKey(face,frame,{mouthShape:e.target.value});renderAll();recordHistory()};
+ const acting=$('faceGenerateActing');if(acting)acting.onclick=()=>{try{generateFaceActingKeys(face,'natural')}catch(error){toast(error?.message||'Không tạo được diễn xuất')}};
+ const thinking=$('faceGenerateThinking');if(thinking)thinking.onclick=()=>{try{generateFaceActingKeys(face,'thinking')}catch(error){toast(error?.message||'Không tạo được diễn xuất')}};
  const blink=$('faceGenerateBlinks');if(blink)blink.onclick=()=>generateFaceBlinkKeys(face);
  document.querySelectorAll('[data-face-expression]').forEach(button=>button.onclick=()=>applyFaceExpression(face,button.dataset.faceExpression));
  const visemes=$('faceGenerateVisemes');if(visemes)visemes.onclick=()=>{try{createTranscriptVisemeKeys(face,$('faceAudioSource')?.value||'',$('faceTranscript')?.value||'')}catch(error){toast(error?.message||'Không tạo được khẩu hình từ lời thoại')}};
@@ -1609,7 +1639,7 @@ function renderInspector(){const o=selected(),box=$('inspector');if(cameraMode){
  <div class='field'><label>Khoảng cách mắt · %</label><input id='faceEyeGap' type='range' min='8' max='38' value="${Math.round((s.faceEyeGap??.215)*100)}"></div><div class='field'><label>Độ cao mắt · %</label><input id='faceEyeY' type='range' min='-42' max='12' value="${Math.round((s.faceEyeY??-.16)*100)}"></div><div class='field'><label>Độ cao miệng · %</label><input id='faceMouthY' type='range' min='2' max='48' value="${Math.round((s.faceMouthY??.235)*100)}"></div>
  <div class='field'><label>Kiểu miệng</label><select id='faceMouthShape'><option value='auto' ${s.mouthShape==='auto'?'selected':''}>Tự động / nói chuyện</option><option value='round' ${s.mouthShape==='round'?'selected':''}>Tròn / ngạc nhiên</option><option value='wide' ${s.mouthShape==='wide'?'selected':''}>Mở rộng</option><option value='smile' ${s.mouthShape==='smile'?'selected':''}>Cười</option><option value='frown' ${s.mouthShape==='frown'?'selected':''}>Buồn</option><option value='flat' ${s.mouthShape==='flat'?'selected':''}>Khép ngang</option></select></div>
  <div class='sectiontitle'>Expression presets</div><div class='inspectorActions' style='flex-wrap:wrap'><button type='button' data-face-expression='neutral'>Neutral</button><button type='button' data-face-expression='happy'>Happy</button><button type='button' data-face-expression='sad'>Sad</button><button type='button' data-face-expression='surprised'>Surprised</button><button type='button' data-face-expression='angry'>Angry</button><button type='button' data-face-expression='talking'>Talking</button></div>
- <div class='sectiontitle'>Timeline automation</div><div class='inspectorActions'><button id='faceGenerateBlinks'>✧ Tạo nhịp chớp mắt</button></div>
+ <div class='sectiontitle'>Diễn xuất tự động</div><div class='smallmuted'>Tạo chuỗi liếc mắt, chớp mắt, nghiêng đầu và chuyển biểu cảm nhẹ trong 5 giây tại vị trí playhead.</div><div class='inspectorActions' style='flex-wrap:wrap'><button id='faceGenerateActing'>✧ Diễn xuất tự nhiên</button><button id='faceGenerateThinking'>◉ Đang suy nghĩ</button><button id='faceGenerateBlinks'>Tạo nhịp chớp mắt</button></div>
  <div class='field'><label>Track thoại</label><select id='faceAudioSource'>${objects().filter(item=>item.type==='audio'&&item.dataUrl).map(item=>'<option value="'+escapeAttr(item.id)+'">'+escapeHtml(item.name)+'</option>').join('')}</select></div>
  <div class='inspectorActions'><button id='faceGenerateLipSync' class='primary' ${objects().some(item=>item.type==='audio'&&item.dataUrl)?'':'disabled'}>♫ Tạo khẩu hình theo thoại</button></div>
  <div class='sectiontitle'>Khẩu hình theo văn bản</div><div class='field' style='display:block'><label>Lời thoại / transcript</label><textarea id='faceTranscript' rows='3' maxlength='3000' placeholder='Nhập câu nhân vật nói, ví dụ: Xin chào các bạn!'></textarea></div><div class='inspectorActions'><button id='faceGenerateVisemes' class='primary'>Aa Tạo khẩu hình từ lời thoại</button></div>
