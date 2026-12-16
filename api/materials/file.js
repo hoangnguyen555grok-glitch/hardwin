@@ -48,7 +48,7 @@ function isSafePublicImageUrl(raw) {
   // and local/reserved hostnames to prevent SSRF into private networks.
   if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443')) return false;
   if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') ||
-      host.endsWith('.internal') || /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host) || host.includes(':')) return false;
+      host.endsWith('.internal') || host.endsWith('.test') || host.endsWith('.invalid') || /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host) || host.includes(':')) return false;
   return !url.hash;
 }
 
