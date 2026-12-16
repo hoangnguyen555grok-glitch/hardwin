@@ -727,6 +727,7 @@ async function loadCommunityAssetCatalog(){
 
 let imageEditorState=null;
 let characterPoseLandmarkerPromise=null;
+let faceDetectorPromise=null;
 let resourceLibrary={images:[],fonts:[]},fontLoadPromises=new Map();
 let scenes=[{name:'Scene 01',durationSeconds:DURATION,objects:[],camera:defaultCamera()}],sceneIndex=0,selectedId=null,selectedIds=[],nextGroupId=1,frame=0,playing=false,raf=0,lastTick=0,loopPlayback=true,nextId=1,drag=null,transformDrag=null;
 let toolMode='select',drawing=null,keyDrag=null,pointDrag=null,selectedPathPoint=null,ikDrag=null,penHandleDrag=null,cameraMode=false,cameraDrag=null,cameraHistoryTimer=null,frameByFrame=false,symbolLibrary=[],nextSymbolId=1,symbolEditId=null,symbolEditStack=[],exposureOpen=false,exposurePageStart=0,exposureAnchor=null,exposureRange=null,exposureRangeClipboard=null,history=[],historyIndex=-1,restoringHistory=false,appReady=false,autosaveTimer=null,autosaveRestorePromise=Promise.resolve(),onionSkin=false,onionPrevCount=1,onionNextCount=1,onionPrevOpacity=.18,onionNextOpacity=.10,onionSelectedOnly=false,celEdgeDrag=null,audioPlayers=new Map();
@@ -995,6 +996,40 @@ function drawFaceRig(o,s,w,h){
  }
  ctx.restore();ctx.restore();
 }
+async function autoAlignFaceRig(face){
+ if(!face||face.type!=='face')throw new Error('Chọn Face Rig trước.');
+ const parent=objects().find(item=>item.id===face.parentId);
+ if(!parent||parent.type!=='image'||!parent.img?.complete||!parent.img.naturalWidth)throw new Error('Face Rig cần gắn trực tiếp vào layer ảnh đầu đã tải xong. Với xương đầu, hãy căn chỉnh thủ công.');
+ const button=$('faceAutoAlign');if(button){button.disabled=true;button.textContent='⏳ Đang nhận diện…'}
+ try{
+  if(!faceDetectorPromise){
+   faceDetectorPromise=(async()=>{
+    const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+    const fileset=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    return vision.FaceDetector.createFromOptions(fileset,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/face_detector.tflite',delegate:'CPU'},runningMode:'IMAGE',minDetectionConfidence:.45});
+   })().catch(error=>{faceDetectorPromise=null;throw error});
+  }
+  const detector=await faceDetectorPromise;
+  const result=detector.detect(parent.img),detections=result?.detections||[];
+  if(!detections.length)throw new Error('Không tìm thấy khuôn mặt rõ trong layer ảnh. Hãy chọn ảnh cận đầu hoặc căn chỉnh thủ công.');
+  const detection=detections.slice().sort((a,b)=>(b.boundingBox?.width||0)*(b.boundingBox?.height||0)-(a.boundingBox?.width||0)*(a.boundingBox?.height||0))[0];
+  const box=detection.boundingBox;
+  if(!box||!(box.width>0&&box.height>0))throw new Error('Kết quả nhận diện khuôn mặt không hợp lệ.');
+  const imageWidth=parent.img.naturalWidth,imageHeight=parent.img.naturalHeight;
+  const centerX=box.originX+box.width/2,centerY=box.originY+box.height/2;
+  const padX=1.48,padY=1.58;
+  const patch={
+   x:(centerX/imageWidth-.5)*Number(parent.width||imageWidth),
+   y:(centerY/imageHeight-.5)*Number(parent.height||imageHeight),
+   width:Math.max(56,Math.min(Number(parent.width)||640,box.width/imageWidth*Number(parent.width||imageWidth)*padX)),
+   height:Math.max(48,Math.min(Number(parent.height)||560,box.height/imageHeight*Number(parent.height||imageHeight)*padY))
+  };
+  writeFaceKey(face,frame,patch);face.width=patch.width;face.height=patch.height;
+  renderAll();recordHistory();
+  toast('Đã tự căn Face Rig theo khuôn mặt · bạn có thể tinh chỉnh lại nếu cần.');
+  return {x:patch.x,y:patch.y,width:patch.width,height:patch.height,confidence:detection.categories?.[0]?.score??null};
+ }finally{if(button){button.disabled=false;button.textContent='◎ Tự nhận diện & căn khuôn mặt'}}
+}
 function createFaceRigFromSelection(){
  const parent=selected();
  if(!parent){toast('Chọn layer ảnh đầu hoặc xương đầu trước khi tạo Face Rig');return false}
@@ -1247,6 +1282,7 @@ function createSubtitleVisemeKeys(face,audioId,subtitleText){
  return {keyframes:keyframes.size,cues:usedCues,skippedCues,startFrame:Math.min(...keyframes.keys()),endFrame:Math.max(...keyframes.keys()),method:'srt-vtt-timestamp-alignment'};
 }
 function bindFaceRigInspector(face){
+ const autoAlign=$('faceAutoAlign');if(autoAlign)autoAlign.onclick=async()=>{try{await autoAlignFaceRig(face)}catch(error){toast(error?.message||'Không thể tự căn khuôn mặt')}};
  const setNumeric=(id,property,min,max,scale=1)=>{
   const element=$(id);if(!element)return;
   const apply=()=>{const value=Math.max(min,Math.min(max,Number(element.value)/scale));writeFaceKey(face,frame,{[property]:value});draw()};
@@ -1635,6 +1671,7 @@ function renderInspector(){const o=selected(),box=$('inspector');if(cameraMode){
  <div class='face-rig-panel' style="display:${o.type==='face'?'block':'none'}">
  <div class='divider'></div><div class='sectiontitle'>Facial animation rig</div>
  <div class='smallmuted'>Gắn Face Rig vào layer đầu hoặc xương đầu. Chỉnh X/Y và kích thước để đặt mắt, lông mày và miệng khớp với nhân vật.</div>
+ <div class='inspectorActions'><button type='button' id='faceAutoAlign' class='primary'>◎ Tự nhận diện & căn khuôn mặt</button></div><div class='smallmuted'>Nhận diện chạy ngay trong trình duyệt bằng mô hình MediaPipe tải khi bạn bấm nút; ảnh không được gửi lên dịch vụ AI.</div>
  <div class='pair'><div class='field'><label>Mắt mở · %</label><input id='faceEyeOpen' type='range' min='0' max='125' value="${Math.round((s.eyeOpen??.92)*100)}"></div><div class='field'><label>Kích thước mắt · %</label><input id='faceEyeScale' type='range' min='45' max='170' value="${Math.round((s.eyeScale??1)*100)}"></div></div>
  <div class='pair'><div class='field'><label>Miệng mở · %</label><input id='faceMouthOpen' type='range' min='0' max='100' value="${Math.round((s.mouthOpen??0)*100)}"></div><div class='field'><label>Nụ cười · %</label><input id='faceSmile' type='range' min='-100' max='100' value="${Math.round((s.mouthSmile??0)*100)}"></div></div>
  <div class='field'><label>Lông mày · biểu cảm</label><input id='faceBrow' type='range' min='-100' max='100' value="${Math.round((s.browTilt??0)*100)}"></div>
