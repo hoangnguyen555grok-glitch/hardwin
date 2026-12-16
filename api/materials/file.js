@@ -43,12 +43,12 @@ function canReadMaterial(page, userId, dataSourceId = DEFAULT_DATA_SOURCE_ID) {
 function isSafePublicImageUrl(raw) {
   let url;
   try { url = new URL(String(raw || '')); } catch { return false; }
-  const host = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, '');
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
   // Only public HTTPS hostnames are fetched server-side. Reject literal IPs
   // and local/reserved hostnames to prevent SSRF into private networks.
   if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443')) return false;
   if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') ||
-      host.endsWith('.internal') || host.endsWith('.test') || host.endsWith('.invalid') || /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host) || host.includes(':')) return false;
+      host.endsWith('.internal') || host.endsWith('.test') || host.endsWith('.invalid') || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(':')) return false;
   return !url.hash;
 }
 
