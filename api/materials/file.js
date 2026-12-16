@@ -40,17 +40,20 @@ function canReadMaterial(page, userId, dataSourceId = DEFAULT_DATA_SOURCE_ID) {
   return !owner || owner === userId || !UUID_RE.test(owner);
 }
 
-function isAllowedMaterialPreviewUrl(raw) {
+function isSafePublicImageUrl(raw) {
   let url;
   try { url = new URL(String(raw || '')); } catch { return false; }
-  const host = url.hostname.toLowerCase();
-  const path = url.pathname;
-  return url.protocol === 'https:' &&
-    !url.username && !url.password && !url.port &&
-    (host === 'hoathinhgau.com' || host === 'www.hoathinhgau.com') &&
-    path.startsWith('/cdn/images/material/cover-material/') &&
-    /\.(?:avif|bmp|gif|jpe?g|png|webp)$/i.test(path) &&
-    !url.hash;
+  const host = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, '');
+  // Only public HTTPS hostnames are fetched server-side. Reject literal IPs
+  // and local/reserved hostnames to prevent SSRF into private networks.
+  if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443')) return false;
+  if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') ||
+      host.endsWith('.internal') || /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host) || host.includes(':')) return false;
+  return !url.hash;
+}
+
+function isAllowedMaterialPreviewUrl(raw) {
+  return isSafePublicImageUrl(raw);
 }
 
 function getNotionImageFile(page) {
@@ -62,11 +65,19 @@ function getNotionImageFile(page) {
 }
 
 function getMaterialImageSource(page) {
+  // URL-only materials are first-class. The image is fetched transiently for
+  // editing and streamed to the browser; it is never persisted as an asset.
   const previewUrl = page?.properties?.['Link xem trước']?.url;
   if (previewUrl && isAllowedMaterialPreviewUrl(previewUrl)) {
     const pathname = new URL(previewUrl).pathname;
     const name = pathname.slice(pathname.lastIndexOf('/') + 1) || 'material-preview';
     return { name, url: previewUrl, source: 'preview' };
+  }
+  const originalUrl = page?.properties?.['Link tệp gốc']?.url;
+  if (originalUrl && isSafePublicImageUrl(originalUrl)) {
+    const pathname = new URL(originalUrl).pathname;
+    const name = pathname.slice(pathname.lastIndexOf('/') + 1) || 'material-image';
+    return { name, url: originalUrl, source: 'external' };
   }
   return getNotionImageFile(page);
 }
@@ -128,12 +139,21 @@ module.exports = async function handler(req, res) {
     const file = getMaterialImageSource(page);
     if (!file) return send(res, 404, { error: 'Vật liệu chưa có ảnh xem trước hoặc tệp ảnh được hỗ trợ.' });
 
-    const upstream = await fetch(file.url, {
-      method: 'GET',
-      redirect: 'error',
-      signal: AbortSignal.timeout(20000)
-    });
-    if (!upstream.ok) return send(res, 502, { error: 'Nguồn ảnh xem trước hoặc Notion không cung cấp được ảnh.' });
+    let upstreamUrl = file.url;
+    let upstream;
+    for (let redirectCount = 0; redirectCount <= 3; redirectCount++) {
+      if (!isSafePublicImageUrl(upstreamUrl)) return send(res, 400, { error: 'Đường dẫn ảnh không phải HTTPS công khai an toàn.' });
+      upstream = await fetch(upstreamUrl, {
+        method: 'GET', redirect: 'manual',
+        headers: { accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif,image/*;q=0.8' },
+        signal: AbortSignal.timeout(20000)
+      });
+      if (![301, 302, 303, 307, 308].includes(upstream.status)) break;
+      const location = upstream.headers.get('location');
+      if (!location || redirectCount === 3) return send(res, 502, { error: 'Nguồn ảnh chuyển hướng quá nhiều lần hoặc thiếu địa chỉ đích.' });
+      upstreamUrl = new URL(location, upstreamUrl).href;
+    }
+    if (!upstream?.ok) return send(res, 502, { error: 'Nguồn ảnh xem trước hoặc Notion không cung cấp được ảnh.' });
 
     const mimeType = imageMimeType(upstream.headers.get('content-type'), file.name);
     if (!mimeType) return send(res, 415, { error: 'Định dạng tệp này chưa được hỗ trợ trong Edit.' });
@@ -163,7 +183,7 @@ module.exports = async function handler(req, res) {
 };
 
 module.exports._test = {
-  isAllowedNotionFileUrl, isAllowedMaterialPreviewUrl, canReadMaterial,
+  isAllowedNotionFileUrl, isAllowedMaterialPreviewUrl, isSafePublicImageUrl, canReadMaterial,
   getNotionImageFile, getMaterialImageSource, imageMimeType,
   MAX_IMAGE_BYTES, DEFAULT_DATA_SOURCE_ID
 };
