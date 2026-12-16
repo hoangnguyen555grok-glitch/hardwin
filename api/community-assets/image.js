@@ -219,5 +219,5 @@ module.exports = async function handler(req, res) {
 
 module.exports._test = {
   normalizeNotionPageId, selectCommunityImageFile, selectStaticImageSource,
-  safePublicHttpsUrl, NOTION_VERSION
+  safePublicHttpsUrl, proxyImageBytes, NOTION_VERSION
 };
