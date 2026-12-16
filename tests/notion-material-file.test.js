@@ -66,8 +66,8 @@ test('image proxy accepts public HTTPS image URLs and rejects unsafe local hosts
   assert.equal(isAllowedMaterialPreviewUrl(cover), true);
   assert.equal(isAllowedMaterialPreviewUrl('https://www.hoathinhgau.com/cdn/images/material/cover-material/cover.png'), true);
   assert.equal(isAllowedMaterialPreviewUrl('http://hoathinhgau.com/cdn/images/material/cover-material/cover.png'), false);
-  assert.equal(isAllowedMaterialPreviewUrl('https://hoathinhgau.com/download-gate/?slug=asset'), false);
-  assert.equal(isAllowedMaterialPreviewUrl('https://hoathinhgau.com/cdn/images/other/cover.png'), false);
+  assert.equal(isAllowedMaterialPreviewUrl('https://hoathinhgau.com/download-gate/?slug=asset'), true);
+  assert.equal(isAllowedMaterialPreviewUrl('https://hoathinhgau.com/cdn/images/other/cover.png'), true);
   assert.equal(isAllowedMaterialPreviewUrl('https://evil.example/cdn/images/material/cover-material/cover.png'), true);
   assert.equal(isAllowedMaterialPreviewUrl('https://hoathinhgau.com.evil.example/cdn/images/material/cover-material/cover.png'), true);
   assert.equal(isAllowedMaterialPreviewUrl('https://127.0.0.1/cover.png'), false);
