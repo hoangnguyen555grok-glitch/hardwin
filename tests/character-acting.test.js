@@ -56,7 +56,7 @@ test('Face Rig inspector exposes both acting presets and action handlers',()=>{
  assert.ok(html.includes("generateFaceActingKeys(face,'thinking')"));
 });
 
-test('inline editor JavaScript parses after acting automation changes',()=>{
+test('body motion presets include a multi-joint speaking gesture sequence',()=>{\n assert.ok(html.includes('speak:{frames:[0,6,12,18,24,30,36,42,48,54,60]'));\n assert.ok(html.includes('data-motion-preset="speak"'));\n assert.ok(html.includes('rightUpperArm:[-12,-24,-38,-20,-8,-28,-42,-18,-10,-20,-12]'));\n assert.ok(html.includes('rightForearm:[18,32,12,38,22,42,16,34,20,30,18]'));\n});\n\ntest('inline editor JavaScript parses after acting automation changes',()=>{
  const start=html.indexOf('<script>');
  const end=html.indexOf('</script>',start);
  assert.ok(start>=0&&end>start);
