@@ -31,7 +31,7 @@ function normalizeNotionPageId(value) {
 function isPrivateOrReservedHost(hostname) {
   const host = String(hostname || '').toLowerCase();
   if (!host || host === 'localhost' || host.endsWith('.localhost') ||
-      host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.test')) return true;
+      host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.test') || host.endsWith('.invalid')) return true;
   if (host.includes(':') || host.startsWith('[') || host.endsWith(']')) return true;
   const octetsText = host.split('.');
   const isIpv4 = octetsText.length === 4 && octetsText.every(part =>
