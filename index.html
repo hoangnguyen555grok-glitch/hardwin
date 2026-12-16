@@ -1240,6 +1240,21 @@ function vietnameseWordVisemes(word){
  result.push('M');
  return result.filter((shape,index)=>index===0||shape!==result[index-1]);
 }
+function subtitleWordTimings(text,start,end){
+ const tokens=String(text||'').match(/[\\p{L}\\p{N}]+|[,.!?;:…]+/gu)||[];
+ const span=Math.max(0,Math.round(end)-Math.round(start)),weights=tokens.map(token=>{
+  if(/^[\\p{L}\\p{N}]+$/u.test(token))return Math.max(2,Array.from(token).length);
+  return /[.!?…]/u.test(token)?2.4:/[;:]/u.test(token)?1.6:1;
+ });
+ const total=weights.reduce((sum,value)=>sum+value,0)||1;
+ let elapsed=0;
+ return tokens.map((token,index)=>{
+  const tokenStart=Math.round(start+span*elapsed/total);
+  elapsed+=weights[index];
+  const tokenEnd=index===tokens.length-1?Math.round(end):Math.round(start+span*elapsed/total);
+  return {token,start:tokenStart,end:tokenEnd,pause:! /^[\\p{L}\\p{N}]+$/u.test(token)};
+ }).filter(item=>item.end>item.start||!item.pause);
+}
 function createSubtitleVisemeKeys(face,audioId,subtitleText){
  if(!face||face.type!=='face')throw new Error('Chọn Face Rig trước.');
  const audio=objects().find(item=>item.id===audioId&&item.type==='audio');
@@ -1258,19 +1273,15 @@ function createSubtitleVisemeKeys(face,audioId,subtitleText){
   if(end<=start){skippedCues++;continue}
   const words=cue.text.match(/[\p{L}\p{N}]+/gu)||[];
   if(!words.length){skippedCues++;continue}
-  const weights=words.map(word=>Math.max(2,Array.from(word).length));
-  const total=weights.reduce((sum,value)=>sum+value,0)||1;
-  let cursor=start;
-  words.forEach((word,index)=>{
-   const wordStart=cursor;
-   const wordEnd=index===words.length-1?end:Math.min(end,wordStart+Math.max(1,Math.round((end-start)*weights[index]/total)));
-   const shapes=vietnameseWordVisemes(word),span=Math.max(1,wordEnd-wordStart);
+  const timings=subtitleWordTimings(cue.text,start,end);
+  for(const timing of timings){
+   if(timing.pause){keyframes.set(timing.start,{mouthShape:'M',mouthOpen:0,mouthSmile:0});continue}
+   const shapes=vietnameseWordVisemes(timing.token),span=Math.max(1,timing.end-timing.start);
    shapes.forEach((shape,shapeIndex)=>{
-    const at=Math.min(end,wordStart+Math.floor(span*shapeIndex/Math.max(1,shapes.length)));
+    const at=Math.min(end,timing.start+Math.floor(span*shapeIndex/Math.max(1,shapes.length)));
     keyframes.set(at,{mouthShape:shape,mouthOpen:shapeOpen[shape]??0,mouthSmile:0});
    });
-   cursor=wordEnd;
-  });
+  }
   keyframes.set(end,{mouthShape:'M',mouthOpen:0,mouthSmile:0});
   usedCues++;
  }
