@@ -18,7 +18,7 @@ test('editor and public library merge public Notion assets with the static catal
   assert.match(editor, /fetch\('\/api\/community-assets'/);
   assert.match(editor, /href="\/library\.html"/);
   assert.match(page, /Kho vật liệu/);
-  assert.deepEqual(catalog.assets, []);
+  assert.ok(catalog.assets.some(asset => asset.id === 'bg-nature-demo-01' && asset.status === 'published'));
   assert.equal(catalog.schemaVersion, 2);
 });
 
