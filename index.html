@@ -429,7 +429,7 @@ body{display:flex;flex-direction:column}
         <button class="tool" id="addPolygon"><span class="ico">⬡</span>Polygon</button><button class="tool" id="addStar"><span class="ico">★</span>Star</button><button class="tool" id="addBone"><span class="ico">⌁</span>Bone</button><button class="tool" id="ikTool"><span class="ico">◎</span>IK move</button>
         <button class="tool character-import" id="autoSkeleton"><span class="ico">🦴</span>Auto Skeleton</button>
         <button class="tool" id="meshSkinning"><span class="ico">▦</span>Mesh & Skinning</button><button class="tool" id="ikControl"><span class="ico">🕹</span>IK Control</button>
-        <button class="tool character-import" id="motionPresets"><span class="ico">▶</span>Motion Presets</button>
+        <button class="tool character-import" id="motionPresets"><span class="ico">▶</span>Motion Presets</button><button class="tool character-import" id="addFaceRig"><span class="ico">☺</span>Face Rig</button>
         <button class="tool" id="rigKeyframe"><span class="ico">◆</span>Rig Key</button><button class="tool" id="rigExport"><span class="ico">⇧</span>Export Video</button>
         <button class="tool" id="addAudio"><span class="ico">♫</span>Audio</button><button class="tool" id="frameModeBtn" style="grid-column:1/-1">Frame-by-frame: OFF</button><button class="tool" id="duplicateFrameBtn" style="grid-column:1/-1" title="Copy visible artwork to the next frame">Duplicate artwork → next frame</button>
       </div>
@@ -803,7 +803,7 @@ function setCameraEasing(mode){
  key.easing=mode;renderAll();recordHistory();toast('Camera interpolation: '+mode);
 }
 function rawCanvasPoint(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
-function baseState(o){return {x:o.x,y:o.y,scale:o.scale,flipX:!!o.flipX,flipY:!!o.flipY,rotation:o.rotation,opacity:o.opacity,width:o.width,height:o.height,brightness:o.brightness??100,contrast:o.contrast??100,saturation:o.saturation??100,blur:o.blur??0,glow:o.glow??0,fontSize:o.fontSize??64,strokeWidth:o.strokeWidth??8,volume:o.volume??.8,parallax:o.parallax??1,fontFamily:o.fontFamily||'Inter,system-ui,sans-serif',pathClosed:!!o.closed,points:Array.isArray(o.points)?o.points.map(p=>({...p})):undefined}}
+function baseState(o){return {x:o.x,y:o.y,scale:o.scale,flipX:!!o.flipX,flipY:!!o.flipY,rotation:o.rotation,opacity:o.opacity,width:o.width,height:o.height,brightness:o.brightness??100,contrast:o.contrast??100,saturation:o.saturation??100,blur:o.blur??0,glow:o.glow??0,fontSize:o.fontSize??64,strokeWidth:o.strokeWidth??8,volume:o.volume??.8,parallax:o.parallax??1,eyeOpen:o.eyeOpen??.92,mouthOpen:o.mouthOpen??0,mouthSmile:o.mouthSmile??0,browTilt:o.browTilt??0,eyeScale:o.eyeScale??1,eyeLookX:o.eyeLookX??0,eyeLookY:o.eyeLookY??0,mouthShape:o.mouthShape||'auto',fontFamily:o.fontFamily||'Inter,system-ui,sans-serif',pathClosed:!!o.closed,points:Array.isArray(o.points)?o.points.map(p=>({...p})):undefined}}
 function sortedKeys(o){return [...o.keys].sort((a,b)=>a.frame-b.frame)}
 function easeProgress(t,mode){
  if(mode==='easeIn')return t*t;
@@ -934,7 +934,171 @@ function stateAt(o,f){
  const sa={...base,...a.state},sb={...base,...b.state},mix=k=>sa[k]+(sb[k]-sa[k])*t;
  let x=mix('x'),y=mix('y');const bend=Number(o.motionBend)||0;
  if(bend){const dx=sb.x-sa.x,dy=sb.y-sa.y,len=Math.hypot(dx,dy)||1,cx=(sa.x+sb.x)/2-dy/len*bend,cy=(sa.y+sb.y)/2+dx/len*bend,u=1-t;x=u*u*sa.x+2*u*t*cx+t*t*sb.x;y=u*u*sa.y+2*u*t*cy+t*t*sb.y}
- const closedA=!!(sa.pathClosed??o.closed),closedB=!!(sb.pathClosed??o.closed),pathClosed=t<.5?closedA:closedB,morphClosed=closedA&&closedB;let points;if(Array.isArray(sa.points)&&Array.isArray(sb.points)){const count=Math.max(closedA||closedB?3:2,Math.min(96,Math.max(sa.points.length,sb.points.length))),pa=sa.points.length===count?sa.points.map(p=>({...p})):resamplePath(sa.points,count,closedA),rawPb=sb.points.length===count?sb.points.map(p=>({...p})):resamplePath(sb.points,count,closedB),pb=alignMorphPath(pa,rawPb,morphClosed);points=pa.map((p,i)=>{const q=pb[i],mix=k=>(p[k]??0)+((q[k]??0)-(p[k]??0))*t;return {x:mix('x'),y:mix('y'),inX:mix('inX'),inY:mix('inY'),outX:mix('outX'),outY:mix('outY'),mode:t<.5?pathPointMode(p):pathPointMode(q)}})}else points=t<1?sa.points:sb.points;return {x,y,scale:mix('scale'),flipX:t<.5?!!sa.flipX:!!sb.flipX,flipY:t<.5?!!sa.flipY:!!sb.flipY,rotation:mix('rotation'),opacity:mix('opacity'),width:mix('width'),height:mix('height'),brightness:mix('brightness'),contrast:mix('contrast'),saturation:mix('saturation'),blur:mix('blur'),glow:mix('glow'),fontSize:mix('fontSize'),strokeWidth:mix('strokeWidth'),volume:mix('volume'),parallax:mix('parallax'),fontFamily:t<.5?(sa.fontFamily??o.fontFamily??'Inter,system-ui,sans-serif'):(sb.fontFamily??o.fontFamily??'Inter,system-ui,sans-serif'),pathClosed,points};
+ const closedA=!!(sa.pathClosed??o.closed),closedB=!!(sb.pathClosed??o.closed),pathClosed=t<.5?closedA:closedB,morphClosed=closedA&&closedB;let points;if(Array.isArray(sa.points)&&Array.isArray(sb.points)){const count=Math.max(closedA||closedB?3:2,Math.min(96,Math.max(sa.points.length,sb.points.length))),pa=sa.points.length===count?sa.points.map(p=>({...p})):resamplePath(sa.points,count,closedA),rawPb=sb.points.length===count?sb.points.map(p=>({...p})):resamplePath(sb.points,count,closedB),pb=alignMorphPath(pa,rawPb,morphClosed);points=pa.map((p,i)=>{const q=pb[i],mix=k=>(p[k]??0)+((q[k]??0)-(p[k]??0))*t;return {x:mix('x'),y:mix('y'),inX:mix('inX'),inY:mix('inY'),outX:mix('outX'),outY:mix('outY'),mode:t<.5?pathPointMode(p):pathPointMode(q)}})}else points=t<1?sa.points:sb.points;return {x,y,scale:mix('scale'),flipX:t<.5?!!sa.flipX:!!sb.flipX,flipY:t<.5?!!sa.flipY:!!sb.flipY,rotation:mix('rotation'),opacity:mix('opacity'),width:mix('width'),height:mix('height'),brightness:mix('brightness'),contrast:mix('contrast'),saturation:mix('saturation'),blur:mix('blur'),glow:mix('glow'),fontSize:mix('fontSize'),strokeWidth:mix('strokeWidth'),volume:mix('volume'),parallax:mix('parallax'),eyeOpen:mix('eyeOpen'),mouthOpen:mix('mouthOpen'),mouthSmile:mix('mouthSmile'),browTilt:mix('browTilt'),eyeScale:mix('eyeScale'),eyeLookX:mix('eyeLookX'),eyeLookY:mix('eyeLookY'),mouthShape:t<.5?(sa.mouthShape??o.mouthShape??'auto'):(sb.mouthShape??o.mouthShape??'auto'),fontFamily:t<.5?(sa.fontFamily??o.fontFamily??'Inter,system-ui,sans-serif'):(sb.fontFamily??o.fontFamily??'Inter,system-ui,sans-serif'),pathClosed,points};
+}
+function drawFaceRig(o,s,w,h){
+ const clamp=(value,min,max)=>Math.max(min,Math.min(max,Number(value)||0));
+ const eyeOpen=clamp(s.eyeOpen??.92,0,1.25),eyeScale=clamp(s.eyeScale??1,.45,1.7),lookX=clamp(s.eyeLookX??0,-1,1),lookY=clamp(s.eyeLookY??0,-1,1);
+ const mouthOpen=clamp(s.mouthOpen??0,0,1),smile=clamp(s.mouthSmile??0,-1,1),brow=clamp(s.browTilt??0,-1,1),shape=s.mouthShape||'auto';
+ const eyeY=-h*.16,eyeGap=w*.215,eyeW=w*.135*eyeScale,eyeH=Math.max(.7,h*.135*eyeOpen),irisR=Math.max(1,Math.min(eyeW*.46,eyeH*.82));
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+ const drawEye=x=>{
+  ctx.save();
+  if(eyeOpen<.065){
+   ctx.strokeStyle='#34232b';ctx.lineWidth=Math.max(1.5,h*.018);ctx.beginPath();ctx.moveTo(x-eyeW,eyeY);ctx.quadraticCurveTo(x,eyeY+h*.035,x+eyeW,eyeY);ctx.stroke();
+  }else{
+   ctx.fillStyle='#fffaf5';ctx.strokeStyle='#35242b';ctx.lineWidth=Math.max(1,h*.012);
+   ctx.beginPath();ctx.ellipse(x,eyeY,eyeW,eyeH,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+   ctx.save();ctx.beginPath();ctx.ellipse(x,eyeY,eyeW*.9,eyeH*.9,0,0,Math.PI*2);ctx.clip();
+   const irisX=x+lookX*eyeW*.34,irisY=eyeY+lookY*eyeH*.26+eyeH*.12;
+   ctx.fillStyle=o.eyeColor||'#24a6b8';ctx.beginPath();ctx.ellipse(irisX,irisY,irisR,Math.max(1,irisR*1.22),0,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#17141c';ctx.beginPath();ctx.ellipse(irisX,irisY+irisR*.12,irisR*.48,irisR*.77,0,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(irisX-irisR*.28,irisY-irisR*.38,Math.max(1,irisR*.24),0,Math.PI*2);ctx.fill();
+   ctx.beginPath();ctx.arc(irisX+irisR*.34,irisY+irisR*.3,Math.max(.6,irisR*.1),0,Math.PI*2);ctx.fill();
+   ctx.restore();
+   ctx.strokeStyle='#34232b';ctx.lineWidth=Math.max(1,h*.012);ctx.beginPath();ctx.ellipse(x,eyeY,eyeW,eyeH,0,Math.PI*1.08,Math.PI*1.92);ctx.stroke();
+  }
+  ctx.restore();
+ };
+ [-1,1].forEach(side=>{
+  const x=side*eyeGap,tilt=brow*side;
+  ctx.save();ctx.translate(x,-h*.335);ctx.rotate(tilt*.22);
+  ctx.strokeStyle='#39252b';ctx.lineWidth=Math.max(1.8,h*.025);ctx.beginPath();ctx.moveTo(-eyeW*.78,0);ctx.quadraticCurveTo(0,-h*.045*eyeOpen,eyeW*.78,0);ctx.stroke();ctx.restore();
+  drawEye(x);
+  ctx.strokeStyle='#ec9a9e';ctx.lineWidth=Math.max(1,h*.012);ctx.globalAlpha=.42;ctx.beginPath();ctx.moveTo(x-eyeW*.65,h*.045);ctx.lineTo(x+eyeW*.65,h*.045);ctx.stroke();ctx.globalAlpha=1;
+ });
+ const mouthY=h*.235,mouthW=w*.205,mouthH=Math.max(0,h*.19*mouthOpen),smileOffset=smile*h*.09;
+ ctx.save();ctx.translate(0,mouthY);
+ if(shape==='round'||(shape==='auto'&&mouthOpen>.68)){
+  const round=Math.max(.035,mouthOpen);
+  ctx.fillStyle='#5a1829';ctx.strokeStyle='#421e27';ctx.lineWidth=Math.max(1,h*.012);
+  ctx.beginPath();ctx.ellipse(0,0,mouthW*(shape==='round'?.55:.55+round*.18),Math.max(h*.025,mouthH*(shape==='round'?.85:1)),0,0,Math.PI*2);ctx.fill();ctx.stroke();
+  if(mouthOpen>.42){ctx.fillStyle='#d56b80';ctx.beginPath();ctx.ellipse(0,mouthH*.42,mouthW*.25,Math.max(1,h*.022),0,0,Math.PI*2);ctx.fill()}
+ }else if(shape==='wide'){
+  ctx.fillStyle='#5a1829';ctx.strokeStyle='#421e27';ctx.lineWidth=Math.max(1,h*.012);
+  ctx.beginPath();ctx.ellipse(0,0,mouthW,Math.max(h*.025,mouthH*.72),0,0,Math.PI*2);ctx.fill();ctx.stroke();
+ }else{
+  const curve=shape==='frown'?-Math.abs(smileOffset)-h*.025:shape==='flat'?0:shape==='smile'?Math.abs(smileOffset)+h*.02:smileOffset;
+  ctx.strokeStyle='#692c39';ctx.lineWidth=Math.max(1.8,h*.018);ctx.beginPath();ctx.moveTo(-mouthW,curve);ctx.quadraticCurveTo(0,curve+(shape==='frown'?-h*.07:h*.07),mouthW,curve);ctx.stroke();
+  if(mouthOpen>.16&&shape==='auto'){
+   ctx.fillStyle='#5a1829';ctx.beginPath();ctx.ellipse(0,0,mouthW*.78,Math.max(h*.025,mouthH*.52),0,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle='#421e27';ctx.lineWidth=Math.max(1,h*.01);ctx.stroke();
+  }
+ }
+ ctx.restore();ctx.restore();
+}
+function createFaceRigFromSelection(){
+ const parent=selected();
+ if(!parent){toast('Chọn layer ảnh đầu hoặc xương đầu trước khi tạo Face Rig');return false}
+ if(!['image','bone'].includes(parent.type)){toast('Face Rig cần gắn vào layer ảnh đầu hoặc xương đầu');return false}
+ if(parent.type==='image'&&!parent.width&&!parent.height){toast('Layer đầu chưa có kích thước hợp lệ');return false}
+ const width=Math.max(56,Math.min(640,(Number(parent.width)||140)*.76)),height=Math.max(48,Math.min(560,(Number(parent.height)||110)*.72));
+ const face=makeObject('face',{
+  name:'Face Rig · '+String(parent.name||'Character').slice(0,48),
+  parentId:parent.id,x:parent.type==='bone'?Math.max(0,(Number(parent.width)||0)*.48):0,y:0,
+  width,height,inFrame:Math.max(frame,Number(parent.inFrame)||0),outFrame:Math.min(MAX,Number(parent.outFrame??MAX)),
+  eyeColor:'#24a6b8',eyeOpen:.92,mouthOpen:0,mouthSmile:0,browTilt:0,eyeScale:1,mouthShape:'auto'
+ });
+ face.keys=[{frame,state:baseState(face),easing:'easeInOut'}];
+ renderAll();recordHistory();toast('Đã gắn Face Rig lên '+parent.name+' · hãy chỉnh X/Y để khớp khuôn mặt');return true;
+}
+function writeFaceKey(face,at,patch){
+ const f=Math.max(0,Math.min(MAX,Math.round(Number(at)||0)));
+ const index=face.keys.findIndex(key=>key.frame===f);
+ const prior=index>=0?{...face.keys[index].state}:stateAt(face,f);
+ const state={...prior,...patch};
+ if(index>=0)face.keys[index]={...face.keys[index],state,easing:face.keys[index].easing||'easeInOut'};
+ else face.keys.push({frame:f,state,easing:easingAt(face,f)||'easeInOut'});
+ face.keys.sort((a,b)=>a.frame-b.frame);
+ return state;
+}
+function applyFaceExpression(face,preset){
+ const expressions={
+  neutral:{eyeOpen:.92,mouthOpen:0,mouthSmile:0,browTilt:0,mouthShape:'auto'},
+  happy:{eyeOpen:.96,mouthOpen:.04,mouthSmile:.92,browTilt:.12,mouthShape:'smile'},
+  sad:{eyeOpen:.68,mouthOpen:0,mouthSmile:-.82,browTilt:-.72,mouthShape:'frown'},
+  surprised:{eyeOpen:1.22,mouthOpen:.86,mouthSmile:0,browTilt:.82,mouthShape:'round'},
+  angry:{eyeOpen:.72,mouthOpen:.08,mouthSmile:-.48,browTilt:-1,mouthShape:'flat'},
+  talking:{eyeOpen:.92,mouthOpen:.42,mouthSmile:0,browTilt:0,mouthShape:'auto'}
+ };
+ const patch=expressions[preset];if(!face||face.type!=='face'||!patch)throw new Error('Không nhận diện biểu cảm khuôn mặt.');
+ writeFaceKey(face,frame,patch);renderAll();recordHistory();toast('Đã tạo biểu cảm '+preset+' tại frame '+(frame+1));
+}
+function generateFaceBlinkKeys(face){
+ if(!face||face.type!=='face')throw new Error('Chọn Face Rig trước.');
+ const start=Math.max(0,Math.round(Number(face.inFrame)||0)),end=Math.min(MAX,Math.round(Number(face.outFrame??MAX)));
+ let at=start+Math.round(FPS*1.15),count=0,cycle=0;
+ while(at+4<=end&&count<100){
+  writeFaceKey(face,at,{eyeOpen:face.eyeOpen??.92});
+  writeFaceKey(face,at+2,{eyeOpen:.035});
+  writeFaceKey(face,at+4,{eyeOpen:.92});
+  count++;cycle++;
+  at+=Math.round(FPS*(2.65+(cycle%3)*.42));
+  if(cycle%4===0)at+=Math.round(FPS*.28);
+ }
+ renderAll();recordHistory();toast('Đã tạo '+count+' nhịp chớp mắt trên timeline');
+ return count;
+}
+async function generateFaceLipSync(face,audioId){
+ if(!face||face.type!=='face')throw new Error('Chọn Face Rig trước.');
+ const audio=objects().find(item=>item.id===audioId&&item.type==='audio');
+ if(!audio?.dataUrl)throw new Error('Chọn một track thoại có dữ liệu âm thanh.');
+ const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+ if(!AudioContextClass)throw new Error('Trình duyệt không hỗ trợ phân tích âm thanh.');
+ let audioContext=null,audioBuffer=null;
+ try{
+  audioContext=new AudioContextClass();
+  const response=await fetch(audio.dataUrl);
+  if(!response.ok)throw new Error('Không đọc được track âm thanh.');
+  const encoded=await response.arrayBuffer();
+  audioBuffer=await audioContext.decodeAudioData(encoded.slice(0));
+  const channels=Array.from({length:audioBuffer.numberOfChannels},(_,index)=>audioBuffer.getChannelData(index));
+  const sampleRate=audioBuffer.sampleRate,totalSamples=audioBuffer.length,start=Math.max(0,Math.round(Number(audio.audioStartFrame??audio.inFrame??0))),end=Math.min(MAX,Math.round(Number(audio.outFrame??MAX))),offset=Math.max(0,Number(audio.audioOffsetFrame)||0);
+  const step=Math.max(2,Math.round(FPS/8)),windowSamples=Math.max(256,Math.round(sampleRate*Math.min(.085,Math.max(.035,step/FPS*.72))));
+  const samples=[];
+  for(let at=start;at<=end;at+=step){
+   const time=(offset+at-start)/FPS,center=Math.round(time*sampleRate),left=Math.max(0,center-Math.floor(windowSamples/2)),right=Math.min(totalSamples,center+Math.ceil(windowSamples/2));
+   if(right<=left){samples.push({frame:at,rms:0});continue}
+   let sum=0,count=0;
+   for(const channel of channels)for(let index=left;index<right;index+=4){const value=channel[index]||0;sum+=value*value;count++}
+   samples.push({frame:at,rms:count?Math.sqrt(sum/count):0});
+  }
+  const levels=samples.map(item=>item.rms).sort((a,b)=>a-b),peak=levels[Math.floor(Math.max(0,levels.length-1)*.92)]||0,noiseFloor=Math.max(.002,peak*.045);
+  let smoothed=0;
+  for(const item of samples){
+   const target=peak>noiseFloor?Math.max(0,Math.min(.98,(item.rms-noiseFloor)/(peak*.72))):0;
+   smoothed+=(target>smoothed?0.62:0.34)*(target-smoothed);
+   writeFaceKey(face,item.frame,{mouthOpen:smoothed,mouthShape:'auto'});
+  }
+  writeFaceKey(face,end,{mouthOpen:0,mouthShape:'auto'});
+  renderAll();recordHistory();
+  toast('Đã tạo khẩu hình theo biên độ thoại · '+samples.length+' điểm trên timeline');
+  return {keyframes:samples.length,peakRms:peak,startFrame:start,endFrame:end};
+ }finally{
+  audioBuffer=null;
+  if(audioContext&&audioContext.state!=='closed')await audioContext.close().catch(()=>{});
+ }
+}
+function bindFaceRigInspector(face){
+ const setNumeric=(id,property,min,max,scale=1)=>{
+  const element=$(id);if(!element)return;
+  const apply=()=>{const value=Math.max(min,Math.min(max,Number(element.value)/scale));writeFaceKey(face,frame,{[property]:value});draw()};
+  element.oninput=apply;element.onchange=()=>{apply();renderTimeline();renderInspector();recordHistory()};
+ };
+ setNumeric('faceEyeOpen','eyeOpen',0,1.25,100);
+ setNumeric('faceMouthOpen','mouthOpen',0,1,100);
+ setNumeric('faceSmile','mouthSmile',-1,1,100);
+ setNumeric('faceBrow','browTilt',-1,1,100);
+ setNumeric('faceEyeScale','eyeScale',.45,1.7,100);
+ const shape=$('faceMouthShape');if(shape)shape.onchange=e=>{writeFaceKey(face,frame,{mouthShape:e.target.value});renderAll();recordHistory()};
+ const blink=$('faceGenerateBlinks');if(blink)blink.onclick=()=>generateFaceBlinkKeys(face);
+ document.querySelectorAll('[data-face-expression]').forEach(button=>button.onclick=()=>applyFaceExpression(face,button.dataset.faceExpression));
+ const sync=$('faceGenerateLipSync');if(sync)sync.onclick=async()=>{
+  const audioId=$('faceAudioSource')?.value||'';
+  if(!audioId){toast('Chọn track thoại trước');return}
+  sync.disabled=true;const label=sync.textContent;sync.textContent='Đang phân tích thoại…';
+  try{await generateFaceLipSync(face,audioId)}catch(error){toast(error?.message||'Không thể tạo khẩu hình tự động')}finally{sync.disabled=false;sync.textContent=label}
+ };
 }
 function nextStageImagePlacement(width,height){
  const count=objects().filter(item=>item&&item.type==='image'&&!item.parentId&&item.visible!==false&&frame>=(item.inFrame??0)&&frame<=(item.outFrame??MAX)).length;
@@ -950,7 +1114,7 @@ function nextStageImagePlacement(width,height){
  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
  return {x:clamp(W*point.x,minX,maxX),y:clamp(H*point.y,minY,maxY),index:count};
 }
-function makeObject(type,extra={}){const o={id:uid(),name:extra.name||({rect:'Rectangle',circle:'Circle',text:'Text',image:'Image'}[type]||'Object'),type,x:symbolEditId?0:W/2,y:symbolEditId?0:H/2,parentId:null,pivotX:0,pivotY:0,width:type==='text'?300:type==='circle'?170:240,height:type==='text'?80:type==='circle'?170:160,scale:1,rotation:0,opacity:1,easing:'linear',motionBend:0,parallax:1,closed:false,brightness:100,contrast:100,saturation:100,blur:0,glow:0,blendMode:'source-over',audioStartFrame:frame,volume:.8,color:type==='circle'?'#4d8ff0':type==='text'?'#18243a':'#f2a65a',text:'Your text',fontSize:64,src:null,img:null,keys:[],visible:true,locked:false,inFrame:frame,outFrame:type==='image'?MAX:(frameByFrame&&type!=='audio'?frame:MAX),...extra};o.keys=[{frame,state:baseState(o),easing:o.easing}];objects().push(o);selectedId=o.id;selectedIds=[o.id];renderAll();toast(`${o.name} added`);return o}
+function makeObject(type,extra={}){const o={id:uid(),name:extra.name||({rect:'Rectangle',circle:'Circle',text:'Text',image:'Image',face:'Facial Rig'}[type]||'Object'),type,x:symbolEditId?0:W/2,y:symbolEditId?0:H/2,parentId:null,pivotX:0,pivotY:0,width:type==='text'?300:type==='circle'?170:240,height:type==='text'?80:type==='circle'?170:160,scale:1,rotation:0,opacity:1,easing:'linear',motionBend:0,parallax:1,closed:false,brightness:100,contrast:100,saturation:100,blur:0,glow:0,blendMode:'source-over',audioStartFrame:frame,volume:.8,color:type==='circle'?'#4d8ff0':type==='text'?'#18243a':'#f2a65a',text:'Your text',fontSize:64,eyeOpen:.92,mouthOpen:0,mouthSmile:0,browTilt:0,eyeScale:1,eyeLookX:0,eyeLookY:0,mouthShape:'auto',eyeColor:'#24a6b8',src:null,img:null,keys:[],visible:true,locked:false,inFrame:frame,outFrame:type==='image'?MAX:(frameByFrame&&type!=='audio'?frame:MAX),...extra};o.keys=[{frame,state:baseState(o),easing:o.easing}];objects().push(o);selectedId=o.id;selectedIds=[o.id];renderAll();toast(`${o.name} added`);return o}
 function addKey(o,f=frame){const s=stateAt(o,f);const i=o.keys.findIndex(k=>k.frame===f);if(i>=0)o.keys[i]={frame:f,state:s,easing:o.keys[i].easing||o.easing};else o.keys.push({frame:f,state:s,easing:easingAt(o,f)});o.keys.sort((a,b)=>a.frame-b.frame);renderAll();toast(`Keyframe added at ${f}`)}
 function easingAt(o,f){const key=sortedKeys(o).filter(k=>k.frame<=f).pop();return (key&&key.easing)||o.easing||'linear'}
 function currentState(o){return stateAt(o,frame)}
@@ -1152,6 +1316,7 @@ function drawObject(o,f=frame,editing=true,ghostAlpha=1,stateOverride=null,depth
  else if(o.type==='circle'){ctx.fillStyle=o.color;ctx.beginPath();ctx.arc(0,0,w/2,0,Math.PI*2);ctx.fill();if(!maskSource){ctx.fillStyle='#ffffff30';ctx.beginPath();ctx.arc(-w*.13,-h*.15,w*.16,0,Math.PI*2);ctx.fill()}}
  else if(o.type==='text'){ctx.fillStyle=o.color;ctx.font='700 '+(s.fontSize??o.fontSize)+'px '+(s.fontFamily??o.fontFamily??'Inter,system-ui,sans-serif');ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(o.text,0,0,w*1.5)}
  else if(o.type==='image'){if(!o.img)requestStageImage(o);if(o.img?.complete&&o.img.naturalWidth){if(!drawCharacterSkinnedMesh(o,s,w,h,f,siblings,editing))ctx.drawImage(o.img,-w/2,-h/2,w,h)}}
+ else if(o.type==='face')drawFaceRig(o,s,w,h);
  else if(o.type==='path'&&Array.isArray(s.points||o.points)&&(s.points||o.points).length){const pts=s.points||o.points;ctx.strokeStyle=o.color||'#18243a';ctx.lineWidth=s.strokeWidth||o.strokeWidth||8;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(a.outX||a.outY||b.inX||b.inY)ctx.bezierCurveTo(a.x+(a.outX||0),a.y+(a.outY||0),b.x+(b.inX||0),b.y+(b.inY||0),b.x,b.y);else ctx.lineTo(b.x,b.y)}if((s.pathClosed??o.closed)||maskSource){const a=pts[pts.length-1],b=pts[0];if(a.outX||a.outY||b.inX||b.inY)ctx.bezierCurveTo(a.x+(a.outX||0),a.y+(a.outY||0),b.x+(b.inX||0),b.y+(b.inY||0),b.x,b.y);ctx.closePath();ctx.fillStyle=o.fillColor||o.color||'#24354a';ctx.fill()}ctx.stroke()}
  if(editing&&toolMode==='editPoints'&&o.type==='path'&&selectedIds.includes(o.id)){const pts=s.points||o.points;ctx.save();ctx.globalCompositeOperation='source-over';ctx.filter='none';ctx.globalAlpha=1;ctx.fillStyle='#ffffff';ctx.strokeStyle='#246ee8';ctx.lineWidth=2/Math.max(.1,s.scale);pts.forEach((p,i)=>{if(p.outX||p.outY){ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+p.outX,p.y+p.outY);ctx.stroke();ctx.beginPath();ctx.arc(p.x+p.outX,p.y+p.outY,4/Math.max(.1,s.scale),0,Math.PI*2);ctx.fill();ctx.stroke()}if(p.inX||p.inY){ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+p.inX,p.y+p.inY);ctx.stroke();ctx.beginPath();ctx.arc(p.x+p.inX,p.y+p.inY,4/Math.max(.1,s.scale),0,Math.PI*2);ctx.fill();ctx.stroke()}ctx.beginPath();ctx.arc(p.x,p.y,selectedPathPoint?.id===o.id&&selectedPathPoint.index===i?8/Math.max(.1,s.scale):5/Math.max(.1,s.scale),0,Math.PI*2);ctx.fillStyle=selectedPathPoint?.id===o.id&&selectedPathPoint.index===i?'#f5a623':'#ffffff';ctx.fill();ctx.stroke()});ctx.restore()}
  if(editing&&selectedIds.includes(o.id)&&o.type!=='bone'){ctx.globalCompositeOperation='source-over';ctx.filter='none';ctx.shadowBlur=0;ctx.shadowColor='transparent';ctx.globalAlpha=1;ctx.strokeStyle='#246ee8';ctx.lineWidth=2/s.scale;ctx.setLineDash([8,5]);ctx.strokeRect(-w/2-5,-h/2-5,w+10,h+10);ctx.setLineDash([]);ctx.fillStyle='#fff';ctx.strokeStyle='#246ee8';ctx.lineWidth=2/s.scale;ctx.beginPath();ctx.arc(w/2+5,h/2+5,7/s.scale,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.strokeStyle='#246ee8';ctx.beginPath();ctx.moveTo(0,-h/2-5);ctx.lineTo(0,-h/2-30);ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,-h/2-30,6/s.scale,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.strokeStyle='#f5a623';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(px,py);ctx.stroke();ctx.fillStyle='#f5a623';ctx.beginPath();ctx.arc(px,py,7/Math.max(.1,s.scale),0,Math.PI*2);ctx.fill()}
@@ -1233,7 +1398,7 @@ async function mergeSelectedImages(){
  finally{output.width=0;output.height=0;if(button)button.disabled=!selectedImagesCanMerge()}
 }
 
-function renderLayers(){const list=$('assetList');$('assetCount').textContent=objects().length;const mergeButton=$('mergeSelectedImages');if(mergeButton)mergeButton.disabled=!selectedImagesCanMerge();if(!objects().length){list.innerHTML='<div class="empty">Your images, shapes and text<br/>will appear here.</div>'}else{list.innerHTML='';objects().forEach(o=>{const frameVisible=o.visible&&!(Array.isArray(o.hiddenFrames)&&o.hiddenFrames.includes(frame));const el=document.createElement('div');el.className='assetitem'+(selectedIds.includes(o.id)?' layeritem selected':'');el.innerHTML=`<span class="thumb">${o.isCharacter?'🧍':o.type==='audio'?'♫':o.type==='bone'?'⌁':o.type==='text'?'T':o.type==='image'?'▧':o.type==='circle'?'●':o.type==='path'?'✎':'▰'}</span><span class="itemname"></span><button class="layerToggle" title="${frameVisible?'Hide':'Show'} at this frame" style="padding:3px 5px;font-size:10px">${frameVisible?'◉':'○'}</button><button class="layerLock" title="${o.locked?'Unlock':'Lock'}" style="padding:3px 5px;font-size:10px">${o.locked?'🔒':'◇'}</button>`;el.querySelector('.itemname').textContent=(o.parentId?'↳ ':'')+o.name;el.style.marginLeft=(layerDepth(o,objects())*14)+'px';el.title=o.parentId?'Child layer · parent: '+(objects().find(x=>x.id===o.parentId)?.name||'unknown'):'Root layer';el.onclick=e=>{const members=o.groupId?objects().filter(x=>x.groupId===o.groupId).map(x=>x.id):[o.id];if(e.ctrlKey||e.metaKey||e.shiftKey){const set=new Set(selectedIds);if(members.every(id=>set.has(id)))members.forEach(id=>set.delete(id));else members.forEach(id=>set.add(id));selectedIds=[...set];selectedId=selectedIds.includes(o.id)?o.id:(selectedIds[0]||null)}else{selectedIds=members;selectedId=o.id}renderAll()};el.querySelector('.layerToggle').onclick=e=>{e.stopPropagation();o.visible=!o.visible;renderAll()};el.querySelector('.layerLock').onclick=e=>{e.stopPropagation();o.locked=!o.locked;renderAll()};list.appendChild(el)})}}
+function renderLayers(){const list=$('assetList');$('assetCount').textContent=objects().length;const mergeButton=$('mergeSelectedImages');if(mergeButton)mergeButton.disabled=!selectedImagesCanMerge();if(!objects().length){list.innerHTML='<div class="empty">Your images, shapes and text<br/>will appear here.</div>'}else{list.innerHTML='';objects().forEach(o=>{const frameVisible=o.visible&&!(Array.isArray(o.hiddenFrames)&&o.hiddenFrames.includes(frame));const el=document.createElement('div');el.className='assetitem'+(selectedIds.includes(o.id)?' layeritem selected':'');el.innerHTML=`<span class="thumb">${o.isCharacter?'🧍':o.type==='audio'?'♫':o.type==='bone'?'⌁':o.type==='face'?'☺':o.type==='text'?'T':o.type==='image'?'▧':o.type==='circle'?'●':o.type==='path'?'✎':'▰'}</span><span class="itemname"></span><button class="layerToggle" title="${frameVisible?'Hide':'Show'} at this frame" style="padding:3px 5px;font-size:10px">${frameVisible?'◉':'○'}</button><button class="layerLock" title="${o.locked?'Unlock':'Lock'}" style="padding:3px 5px;font-size:10px">${o.locked?'🔒':'◇'}</button>`;el.querySelector('.itemname').textContent=(o.parentId?'↳ ':'')+o.name;el.style.marginLeft=(layerDepth(o,objects())*14)+'px';el.title=o.parentId?'Child layer · parent: '+(objects().find(x=>x.id===o.parentId)?.name||'unknown'):'Root layer';el.onclick=e=>{const members=o.groupId?objects().filter(x=>x.groupId===o.groupId).map(x=>x.id):[o.id];if(e.ctrlKey||e.metaKey||e.shiftKey){const set=new Set(selectedIds);if(members.every(id=>set.has(id)))members.forEach(id=>set.delete(id));else members.forEach(id=>set.add(id));selectedIds=[...set];selectedId=selectedIds.includes(o.id)?o.id:(selectedIds[0]||null)}else{selectedIds=members;selectedId=o.id}renderAll()};el.querySelector('.layerToggle').onclick=e=>{e.stopPropagation();o.visible=!o.visible;renderAll()};el.querySelector('.layerLock').onclick=e=>{e.stopPropagation();o.locked=!o.locked;renderAll()};list.appendChild(el)})}}
 function commitPathPoints(o,points){
  const st=currentState(o);st.points=points.map(p=>({...p}));
  const key=o.keys.find(k=>k.frame===frame);if(key)key.state=st;else o.keys.push({frame,state:st,easing:easingAt(o,frame)});
@@ -1291,6 +1456,18 @@ function renderInspector(){const o=selected(),box=$('inspector');if(cameraMode){
  <div class="pair"><div class="field"><label>Bright %</label><input id="p_brightness" type="number" min="0" max="250" value="${s.brightness??100}"></div><div class="field"><label>Contrast %</label><input id="p_contrast" type="number" min="0" max="250" value="${s.contrast??100}"></div></div>
  <div class="pair"><div class="field"><label>Saturate %</label><input id="p_saturation" type="number" min="0" max="250" value="${s.saturation??100}"></div><div class="field"><label>Blur px</label><input id="p_blur" type="number" min="0" max="30" step="1" value="${s.blur??0}"></div></div>
  <div class="field"><label>Glow</label><input id="p_glow" type="number" min="0" max="40" value="${s.glow??0}"></div>
+ <div class='face-rig-panel' style="display:${o.type==='face'?'block':'none'}">
+ <div class='divider'></div><div class='sectiontitle'>Facial animation rig</div>
+ <div class='smallmuted'>Gắn Face Rig vào layer đầu hoặc xương đầu. Chỉnh X/Y và kích thước để đặt mắt, lông mày và miệng khớp với nhân vật.</div>
+ <div class='pair'><div class='field'><label>Mắt mở · %</label><input id='faceEyeOpen' type='range' min='0' max='125' value="${Math.round((s.eyeOpen??.92)*100)}"></div><div class='field'><label>Kích thước mắt · %</label><input id='faceEyeScale' type='range' min='45' max='170' value="${Math.round((s.eyeScale??1)*100)}"></div></div>
+ <div class='pair'><div class='field'><label>Miệng mở · %</label><input id='faceMouthOpen' type='range' min='0' max='100' value="${Math.round((s.mouthOpen??0)*100)}"></div><div class='field'><label>Nụ cười · %</label><input id='faceSmile' type='range' min='-100' max='100' value="${Math.round((s.mouthSmile??0)*100)}"></div></div>
+ <div class='field'><label>Lông mày · biểu cảm</label><input id='faceBrow' type='range' min='-100' max='100' value="${Math.round((s.browTilt??0)*100)}"></div>
+ <div class='field'><label>Kiểu miệng</label><select id='faceMouthShape'><option value='auto' ${s.mouthShape==='auto'?'selected':''}>Tự động / nói chuyện</option><option value='round' ${s.mouthShape==='round'?'selected':''}>Tròn / ngạc nhiên</option><option value='wide' ${s.mouthShape==='wide'?'selected':''}>Mở rộng</option><option value='smile' ${s.mouthShape==='smile'?'selected':''}>Cười</option><option value='frown' ${s.mouthShape==='frown'?'selected':''}>Buồn</option><option value='flat' ${s.mouthShape==='flat'?'selected':''}>Khép ngang</option></select></div>
+ <div class='sectiontitle'>Expression presets</div><div class='inspectorActions' style='flex-wrap:wrap'><button type='button' data-face-expression='neutral'>Neutral</button><button type='button' data-face-expression='happy'>Happy</button><button type='button' data-face-expression='sad'>Sad</button><button type='button' data-face-expression='surprised'>Surprised</button><button type='button' data-face-expression='angry'>Angry</button><button type='button' data-face-expression='talking'>Talking</button></div>
+ <div class='sectiontitle'>Timeline automation</div><div class='inspectorActions'><button id='faceGenerateBlinks'>✧ Tạo nhịp chớp mắt</button></div>
+ <div class='field'><label>Track thoại</label><select id='faceAudioSource'>${objects().filter(item=>item.type==='audio'&&item.dataUrl).map(item=>'<option value="'+escapeAttr(item.id)+'">'+escapeHtml(item.name)+'</option>').join('')}</select></div>
+ <div class='inspectorActions'><button id='faceGenerateLipSync' class='primary' ${objects().some(item=>item.type==='audio'&&item.dataUrl)?'':'disabled'}>♫ Tạo khẩu hình theo thoại</button></div>
+ <div class='smallmuted'>Tự động phân tích độ lớn tiếng nói để mở/khép miệng theo timeline. Đây là đồng bộ theo biên độ, chưa nhận diện chính xác từng âm vị. Âm thanh chỉ được phân tích tạm trong trình duyệt; không tải lên thư viện.</div></div>
  ${o.type==='text'?`<div class="field"><label>Text</label><input id="p_text" value="${escapeAttr(o.text)}"></div><div class="field"><label>Font</label><select id="p_fontFamily"><option value="Inter,system-ui,sans-serif">System / Inter</option>${resourceLibrary.fonts.map(font=>'<option value="'+escapeAttr(font.family)+'" '+((s.fontFamily??o.fontFamily)===font.family?'selected':'')+'>'+escapeHtml(font.name)+'</option>').join('')}</select></div><div class="field"><label>Size</label><input id="p_fontSize" type="number" min="12" max="180" value="${s.fontSize??o.fontSize}"></div>`:''}
  ${o.type==='audio'?`<div class="audio-edit-panel"><div class="sectiontitle">Chỉnh sửa âm thanh</div><div class="audio-edit-guide"><strong>Bắt đầu nhanh</strong><ol><li>Kéo thân đoạn trên timeline để đổi vị trí.</li><li>Kéo mép trái hoặc phải để chỉnh điểm đầu và điểm cuối.</li><li>Đặt playhead vào giữa đoạn rồi chọn Cắt đoạn.</li></ol></div><div class="audio-edit-group-title">1 · Vị trí và thời lượng</div><div class="pair"><div class="field"><label>Điểm bắt đầu · frame</label><input id="p_audioStart" type="number" min="0" max="${MAX-1}" value="${o.audioStartFrame??o.inFrame??0}"></div><div class="field"><label>Điểm kết thúc · frame</label><input id="p_audioEnd" type="number" min="${(o.inFrame??0)+1}" max="${MAX}" value="${o.outFrame??MAX}"></div></div><div class="audio-edit-group-title">2 · Âm lượng và chuyển tiếp</div><div class="field"><label>Âm lượng</label><input id="p_volume" type="range" min="0" max="1" step="0.01" value="${s.volume??o.volume??.8}"></div><div class="pair"><div class="field"><label>Fade in · giây</label><input id="p_fadeIn" type="number" min="0" max="10" step="0.1" value="${((o.fadeInFrames||0)/FPS).toFixed(1)}"></div><div class="field"><label>Fade out · giây</label><input id="p_fadeOut" type="number" min="0" max="10" step="0.1" value="${((o.fadeOutFrames||0)/FPS).toFixed(1)}"></div></div><div class="audio-edit-group-title">3 · Tách đoạn</div><div class="inspectorActions"><button id="p_splitAudio" class="primary">✂ Cắt tại vị trí playhead</button></div><div class="smallmuted">Fade in làm tiếng lớn dần ở đầu đoạn; Fade out làm tiếng nhỏ dần ở cuối đoạn. Di chuyển playhead đến đúng điểm muốn cắt trước khi bấm nút.</div></div>`:''}
  <div class="divider"></div>${o.type==='symbol'?`<div class="sectiontitle">MovieClip playback</div><div class="pair"><div class="field"><label>Speed</label><input id="p_clipSpeed" type="number" min="0.1" max="4" step="0.1" value="${Number(o.playbackSpeed)||1}"></div><div class="field"><label>Phase offset</label><input id="p_clipOffset" type="number" min="0" max="${Math.max(0,symbolDuration(o.symbolId)-1)}" step="1" value="${Number(o.playbackOffset)||0}"></div></div><div class="field"><label>Playback mode</label><select id="p_clipMode"><option value="loop" ${(o.playbackMode||'loop')==='loop'?'selected':''}>Loop</option><option value="once" ${o.playbackMode==='once'?'selected':''}>Play once</option><option value="pingpong" ${o.playbackMode==='pingpong'?'selected':''}>Ping-pong</option><option value="singleFrame" ${o.playbackMode==='singleFrame'?'selected':''}>Single Frame · Frame Picker</option></select></div><div class="field"><label>Graphic Symbol frame</label><select id="p_symbolFrame">${Array.from({length:Math.min(600,symbolDuration(o.symbolId))},(_,i)=>'<option value="'+i+'" '+(i===symbolPickerFrame(o,frame,symbolLibrary.find(d=>d.id===o.symbolId)||{duration:1})?'selected':'')+'>Frame '+(i+1)+'</option>').join('')}</select></div><div class="inspectorActions"><button id="setSymbolFrameKey" class="primary">Set Frame Key</button><button id="clearSymbolFrameKey">Remove Frame Key</button></div><div class="smallmuted">${(o.framePickerKeys||[]).length} frame-picker keys · Single Frame mode selects mouth, eye or hand poses.</div><div class="inspectorActions"><button id="editSymbol" class="primary">Edit MovieClip timeline</button></div><div class="divider"></div><div class="sectiontitle">Symbol variants</div><div class="field"><label>Swap to</label><select id="p_swapSymbol">\${symbolLibrary.map(def=>'<option value="'+escapeAttr(def.id)+'" '+(def.id===o.symbolId?'selected':'')+'>'+escapeHtml(def.name)+'</option>').join('')}</select></div><div class="inspectorActions"><button id="swapSymbol" \${symbolLibrary.length>1?'':'disabled'}>Swap instance</button><button id="duplicateSymbolDef">Duplicate as variant</button></div><div class="smallmuted">Swap changes the artwork source while keeping this instance’s position, scale, rotation and timeline keys.</div>`:''}${o.type==='path'?`<div class="divider"></div><div class="sectiontitle">Vector path · ${(s.points||o.points||[]).length} anchors</div><div class="smallmuted">Click a segment in Edit path points to insert an anchor. Drag the anchor or its Bézier handles to refine the curve.</div><div class="inspectorActions"><button id="pathAddPoint">Add point</button><button id="pathDeletePoint" ${selectedPathPointData?'':'disabled'}>Delete point</button></div>${selectedPathPointData?`<div class="smallmuted">Anchor ${selectedPathPointIndex+1} · X / Y and handle offsets</div><div class="pair"><div class="field"><label>Point X</label><input id="pathPointX" type="number" step="0.1" value="${selectedPathPointData.x.toFixed(2)}"></div><div class="field"><label>Point Y</label><input id="pathPointY" type="number" step="0.1" value="${selectedPathPointData.y.toFixed(2)}"></div></div><div class="field"><label>Handle mode</label><select id="pathPointMode"><option value="corner" ${pathPointMode(selectedPathPointData)==='corner'?'selected':''}>Corner · independent</option><option value="smooth" ${pathPointMode(selectedPathPointData)==='smooth'?'selected':''}>Smooth · tangent</option><option value="symmetric" ${pathPointMode(selectedPathPointData)==='symmetric'?'selected':''}>Symmetric · mirrored</option></select></div><div class="pair"><div class="field"><label>In X</label><input id="pathInX" type="number" step="0.1" value="${Number(selectedPathPointData.inX||0).toFixed(2)}"></div><div class="field"><label>In Y</label><input id="pathInY" type="number" step="0.1" value="${Number(selectedPathPointData.inY||0).toFixed(2)}"></div></div><div class="pair"><div class="field"><label>Out X</label><input id="pathOutX" type="number" step="0.1" value="${Number(selectedPathPointData.outX||0).toFixed(2)}"></div><div class="field"><label>Out Y</label><input id="pathOutY" type="number" step="0.1" value="${Number(selectedPathPointData.outY||0).toFixed(2)}"></div></div>`:'<div class="smallmuted">Select an anchor in Edit path points to edit exact coordinates and handles.</div>'}<div class="inspectorActions"><button id="togglePathClosed">${(s.pathClosed??o.closed)?'Open path':'Close & fill path'}</button></div>`:''}${o.type==='image'?'<div class="divider"></div><div class="sectiontitle">Image editing</div><div class="smallmuted">Crop the image or erase unwanted pixels to transparency.</div><div class="inspectorActions"><button id="openImageEditor" class="primary">Open image editor</button></div>':''}<div class="inspectorActions"><button id="duplicateObj">Duplicate</button><button id="deleteObj">Delete</button><button id="createSymbol">Convert to Symbol</button></div><div class="inspectorActions"><button id="hideObj">${o.visible?'Hide':'Show'}</button><button id="lockObj">${o.locked?'Unlock':'Lock'}</button><button id="centerObj">Center</button></div><div class="inspectorActions"><button id="bringFront">Bring front</button><button id="sendBack">Send back</button></div>`;
@@ -1306,7 +1483,7 @@ function renderInspector(){const o=selected(),box=$('inspector');if(cameraMode){
  $('p_motionBend').onchange=e=>{o.motionBend=Math.max(-600,Math.min(600,Number(e.target.value)||0));renderAll()};$('p_parallax').onchange=e=>setProperty('parallax',Math.max(0,Math.min(2,Number(e.target.value)||0)));
  ['brightness','contrast','saturation'].forEach(k=>{const el=$('p_'+k);el.onchange=e=>{setProperty(k,Math.max(0,Math.min(250,Number(e.target.value)||0)))}});
  $('p_blur').onchange=e=>{setProperty('blur',Math.max(0,Math.min(30,Number(e.target.value)||0)))};
- $('p_glow').onchange=e=>{setProperty('glow',Math.max(0,Math.min(40,Number(e.target.value)||0)))};
+ $('p_glow').onchange=e=>{setProperty('glow',Math.max(0,Math.min(40,Number(e.target.value)||0)))};if(o.type==='face')bindFaceRigInspector(o);
  $('p_color').oninput=e=>{o.color=e.target.value;draw()};$('p_color').onchange=()=>renderAll();$('p_blendMode').onchange=e=>{o.blendMode=e.target.value;renderAll()};if(o.type==='audio'){
  $('p_audioStart').onchange=e=>{const next=Math.max(0,Math.min((o.outFrame??MAX)-1,Number(e.target.value)||0)),delta=next-(o.audioStartFrame??o.inFrame??0);o.audioStartFrame=next;o.inFrame=next;o.outFrame=Math.max(next+1,Math.min(MAX,(o.outFrame??MAX)+delta));renderAll();recordHistory()};
  $('p_audioEnd').onchange=e=>{o.outFrame=Math.max((o.inFrame??0)+1,Math.min(MAX,Number(e.target.value)||MAX));renderAll();recordHistory()};
@@ -2661,7 +2838,7 @@ $('autoSkeleton').onclick=createCharacterAutoSkeleton;
  $('createManualRig').onclick=createManualCharacterRig;
 $('meshSkinning').onclick=createCharacterMeshSkinning;
 $('ikControl').onclick=activateCharacterIK;
-$('motionPresets').onclick=openCharacterMotionPresets;
+$('motionPresets').onclick=openCharacterMotionPresets;$('addFaceRig').onclick=createFaceRigFromSelection;
 $('rigKeyframe').onclick=addCharacterRigKeyframe;
 $('rigExport').onclick=()=>exportVideo(false);
 $('closeMotionPresets').onclick=()=>$('motionPresetDialog').close();
