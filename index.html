@@ -583,6 +583,7 @@ body{display:flex;flex-direction:column}
    <button data-motion-preset="nod" type="button">🙂 Head Nod</button>
    <button data-motion-preset="lookAround" type="button">👀 Look Around</button>
    <button data-motion-preset="speak" type="button">🗣️ Speaking Gestures</button>
+   <button id="dialoguePerformance" class="primary" type="button">🎬 Dialogue Performance · Body + Face</button>
   </div>
   <div class="video-preview-meta" style="padding:0 14px 14px"><span>Creates editable bone keyframes from the current playhead.</span></div>
  </div>
@@ -2191,6 +2192,24 @@ function applyCharacterMotionPreset(preset){
  }
  frame=start;renderAll();recordHistory();$('motionPresetDialog').close();toast('Đã tạo preset '+preset+' · '+spec.frames.length+' keyframes trên timeline');return true;
 }
+
+function generateDialoguePerformance(){
+ let context;
+ try{context=characterCutoutFindContext(true)}catch(error){toast(error.message);return false}
+ const headBoneId=context.rig.bones?.head;
+ const faces=context.all.filter(item=>item.type==='face'&&(!headBoneId||item.parentId===headBoneId));
+ const face=faces.find(item=>item.id===selectedId)||faces[0]||null;
+ const start=frame;
+ if(!applyCharacterMotionPreset('speak'))return false;
+ if(face){
+  try{generateFaceActingKeys(face,'natural');toast('Đã tạo diễn xuất hội thoại: cử chỉ cơ thể + ánh mắt + biểu cảm. Khẩu hình có thể đồng bộ riêng bằng SRT/VTT hoặc track thoại.');}
+  catch(error){toast('Đã tạo cử chỉ cơ thể; Face Rig chưa tạo được diễn xuất: '+(error?.message||'lỗi không xác định'))}
+ }else{
+  toast('Đã tạo cử chỉ cơ thể. Muốn thêm ánh mắt và biểu cảm, hãy gắn Face Rig vào xương đầu rồi chạy lại.');
+ }
+ frame=start;renderAll();recordHistory();return true;
+}
+
 function openCharacterMotionPresets(){
  try{characterCutoutFindContext(true);$('motionPresetDialog').showModal()}catch(error){toast(error.message)}
 }
@@ -3024,6 +3043,7 @@ $('rigKeyframe').onclick=addCharacterRigKeyframe;
 $('rigExport').onclick=()=>exportVideo(false);
 $('closeMotionPresets').onclick=()=>$('motionPresetDialog').close();
 $('motionPresetDialog').querySelectorAll('[data-motion-preset]').forEach(button=>button.onclick=()=>applyCharacterMotionPreset(button.dataset.motionPreset));
+$('dialoguePerformance').onclick=generateDialoguePerformance;
 $('imageInput').onchange=e=>{const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{const dataUrl=reader.result,img=new Image();img.onload=()=>{const asset={id:'img-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),name:file.name,dataUrl,width:img.width,height:img.height,size:file.size};resourceLibrary.images.push(asset);const scale=Math.min(520/img.width,420/img.height,1);makeObject('image',{name:file.name,width:img.width*scale,height:img.height*scale,src:file.name,img,dataUrl,assetId:asset.id});renderResourceLibrary()};img.onerror=()=>toast('Image could not be loaded');img.src=dataUrl};reader.onerror=()=>toast('Image could not be read');reader.readAsDataURL(file);e.target.value=''};
 function inspectCharacterPngTransparency(img){const maxSize=160,ratio=Math.min(1,maxSize/Math.max(img.width,img.height)),width=Math.max(1,Math.round(img.width*ratio)),height=Math.max(1,Math.round(img.height*ratio)),sample=document.createElement('canvas');sample.width=width;sample.height=height;const sampleCtx=sample.getContext('2d',{willReadFrequently:true});sampleCtx.clearRect(0,0,width,height);sampleCtx.drawImage(img,0,0,width,height);const pixels=sampleCtx.getImageData(0,0,width,height).data;let transparent=0,partial=0;for(let i=3;i<pixels.length;i+=4){if(pixels[i]===0)transparent++;else if(pixels[i]<255)partial++}const total=width*height;return {hasTransparency:transparent>0,transparentPixelRatio:total?transparent/total:0,partialAlphaPixelRatio:total?partial/total:0,sampleWidth:width,sampleHeight:height}}
 $('characterInput').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;if(file.type!=='image/png'&&!/\.png$/i.test(file.name)){toast('Character import chỉ nhận ảnh PNG');return}try{const signature=new Uint8Array(await file.slice(0,8).arrayBuffer()),pngSignature=[137,80,78,71,13,10,26,10];if(!pngSignature.every((value,index)=>signature[index]===value)){toast('Tệp này không phải PNG hợp lệ');return}const reader=new FileReader();reader.onload=()=>{const dataUrl=reader.result,img=new Image();img.onload=()=>{try{const alpha=inspectCharacterPngTransparency(img),characterId='char-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),characterImport={version:1,originalFileName:file.name,mimeType:'image/png',width:img.width,height:img.height,hasTransparency:alpha.hasTransparency,transparentPixelRatio:alpha.transparentPixelRatio,partialAlphaPixelRatio:alpha.partialAlphaPixelRatio,inspectedAt:new Date().toISOString()},asset={id:characterId,name:file.name,dataUrl,width:img.width,height:img.height,size:file.size,kind:'character',characterId,characterImport};resourceLibrary.images.push(asset);const scale=Math.min(360/img.width,560/img.height,1),layer=makeObject('image',{name:'Character · '+file.name,width:img.width*scale,height:img.height*scale,src:file.name,img,dataUrl,assetId:asset.id,isCharacter:true,filmRole:'character',characterId,characterImport});bridgeSortFilmObjects();selectOne(layer.id);renderResourceLibrary();renderAll();recordHistory();toast(alpha.hasTransparency?'Character imported · Film role set to Character':'Character imported · Film role set to Character; background cleanup may be needed')}catch(err){console.error(err);toast('Could not inspect this PNG for transparency')}};img.onerror=()=>toast('PNG image could not be decoded');img.src=dataUrl};reader.onerror=()=>toast('PNG file could not be read');reader.readAsDataURL(new Blob([file],{type:'image/png'}))}catch(err){console.error(err);toast('Could not read the PNG file')}};
