@@ -28,9 +28,12 @@ test('personal handoff stores only the material ID, not a temporary signed file 
 });
 
 test('editor rechecks private material access with the signed-in Supabase access token', () => {
-  assert.match(editor, /window\.GeedHardwinAuth\?\.getAccessToken\?\.\(\)/);
-  assert.match(editor, /const authHeaders=token\?\{authorization:'Bearer '\+token\}:\{\}/);
-  assert.match(editor, /fetch\('\/api\/materials',\{headers:authHeaders,cache:'no-store'\}\)/);
+  assert.match(editor, /async function waitForGeedHardwinAuth\(timeoutMs=/);
+  assert.match(editor, /const auth=await waitForGeedHardwinAuth\(\)/);
+  assert.match(editor, /let token=await auth\.getAccessToken\(\)/);
+  assert.match(editor, /const request=\(\)=>fetch\('\/api\/materials'/);
+  assert.match(editor, /authorization:'Bearer '\+token/);
+  assert.match(editor, /response\.status===401&&token/);
   assert.match(editor, /isOperatorAuthenticated/);
   assert.match(editor, /materials\.find\(entry=>entry&&entry\.id===materialId\)/);
 });

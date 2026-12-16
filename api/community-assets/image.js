@@ -31,7 +31,7 @@ function normalizeNotionPageId(value) {
 function isPrivateOrReservedHost(hostname) {
   const host = String(hostname || '').toLowerCase();
   if (!host || host === 'localhost' || host.endsWith('.localhost') ||
-      host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.test')) return true;
+      host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.test') || host.endsWith('.invalid')) return true;
   if (host.includes(':') || host.startsWith('[') || host.endsWith(']')) return true;
   const octetsText = host.split('.');
   const isIpv4 = octetsText.length === 4 && octetsText.every(part =>
@@ -54,7 +54,7 @@ function safePublicHttpsUrl(raw) {
   if (typeof raw !== 'string' || !raw.trim()) return null;
   try {
     const url = new URL(raw);
-    if (url.protocol !== 'https:' || url.username || url.password || isPrivateOrReservedHost(url.hostname)) {
+    if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443') || url.hash || isPrivateOrReservedHost(url.hostname)) {
       return null;
     }
     return url.href;
@@ -109,16 +109,30 @@ function selectStaticImageSource(assetId, previewOnly = false) {
 }
 
 async function proxyImageBytes(file, res) {
-  const upstream = await fetch(file.url, {
-    method: 'GET',
-    redirect: 'follow',
-    headers: {
-      'user-agent': UA,
-      accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
-    },
-    signal: AbortSignal.timeout(20000)
-  });
-  if (!upstream.ok) return send(res, 502, { error: 'Máy chủ lưu ảnh không cung cấp được tệp.' });
+  let upstreamUrl = file.url;
+  let upstream;
+  for (let redirectCount = 0; redirectCount <= 3; redirectCount++) {
+    if (!safePublicHttpsUrl(upstreamUrl)) {
+      return send(res, 400, { error: 'Đường dẫn ảnh chuyển hướng không phải HTTPS công khai an toàn.' });
+    }
+    upstream = await fetch(upstreamUrl, {
+      method: 'GET',
+      redirect: 'manual',
+      headers: {
+        'user-agent': UA,
+        accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
+      },
+      signal: AbortSignal.timeout(20000)
+    });
+    if (![301, 302, 303, 307, 308].includes(upstream.status)) break;
+    const location = upstream.headers.get('location');
+    if (!location || redirectCount === 3) {
+      return send(res, 502, { error: 'Nguồn ảnh chuyển hướng quá nhiều lần hoặc thiếu địa chỉ đích.' });
+    }
+    try { upstreamUrl = new URL(location, upstreamUrl).href; }
+    catch { return send(res, 502, { error: 'Nguồn ảnh có địa chỉ chuyển hướng không hợp lệ.' }); }
+  }
+  if (!upstream?.ok) return send(res, 502, { error: 'Máy chủ lưu ảnh không cung cấp được tệp.' });
 
   const mime = imageMimeType(upstream.headers.get('content-type'), file.name || file.url);
   if (!mime) return send(res, 415, { error: 'Định dạng ảnh này chưa được hỗ trợ trong Edit.' });
@@ -205,5 +219,5 @@ module.exports = async function handler(req, res) {
 
 module.exports._test = {
   normalizeNotionPageId, selectCommunityImageFile, selectStaticImageSource,
-  safePublicHttpsUrl, NOTION_VERSION
+  safePublicHttpsUrl, proxyImageBytes, NOTION_VERSION
 };
