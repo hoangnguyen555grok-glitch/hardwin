@@ -1726,10 +1726,15 @@ function createCharacterMeshSkinning(){
   if(!bones.length){toast('Không tìm thấy xương gắn với '+part.name);return false}
   const objectMatrix=objectWorldMatrix(part,frame,all),boneBindings=bones.map(bone=>({id:bone.id,inverseBindMatrix:characterCutoutMatrixPlain(invertMatrix(objectWorldMatrix(bone,frame,all)))}));
   const segments=bones.map(bone=>({bone,start:objectWorldMatrix(bone,frame,all),end:boneTipWorld(bone,frame)}));
-  const st=stateAt(part,frame),width=Number(st.width??part.width)||1,height=Number(st.height??part.height)||1,columns=7,rows=9,vertices=[];
+  const st=stateAt(part,frame),width=Number(st.width??part.width)||1,height=Number(st.height??part.height)||1;
+  // Adapt mesh density to the actual part size while keeping draw cost bounded.
+  // Small parts start at 9×11; large parts grow gradually up to 15×17.
+  const columns=Math.max(9,Math.min(15,Math.ceil(width/56)+1));
+  const rows=Math.max(11,Math.min(17,Math.ceil(height/48)+1));
+  const vertices=[];
   for(let row=0;row<rows;row++)for(let column=0;column<columns;column++){
    const u=column/(columns-1),v=row/(rows-1),local={x:(u-.5)*width,y:(v-.5)*height},world=matrixPoint(objectMatrix,local.x,local.y);
-   const ranked=segments.map((segment,index)=>({index,distance:characterCutoutDistanceToSegment(world,{x:segment.start.e,y:segment.start.f},segment.end)})).sort((a,b)=>a.distance-b.distance).slice(0,Math.min(2,segments.length));
+   const ranked=segments.map((segment,index)=>({index,distance:characterCutoutDistanceToSegment(world,{x:segment.start.e,y:segment.start.f},segment.end)})).sort((a,b)=>a.distance-b.distance).slice(0,Math.min(3,segments.length));
    let total=0;const raw=ranked.map(entry=>1/Math.max(1,entry.distance*entry.distance+18));raw.forEach(value=>total+=value);
    const weights=ranked.map((entry,index)=>({boneIndex:entry.index,weight:raw[index]/total}));
    vertices.push({u,v,bindWorld:world,weights});
@@ -1738,7 +1743,7 @@ function createCharacterMeshSkinning(){
   created.push(part);
  }
  selectedIds=parts.map(part=>part.id);selectedId=parts.find(part=>part.characterPart==='torso')?.id||parts[0]?.id||null;
- renderAll();recordHistory();toast('Mesh & Skinning hoàn tất · đã tạo lưới '+created.length+' layer, mỗi lưới '+(7*9)+' điểm và gắn trọng số xương');return true;
+ renderAll();recordHistory();toast('Mesh & Skinning hoàn tất · lưới thích ứng theo kích thước từng bộ phận, tối đa 3 ảnh hưởng xương mỗi điểm');return true;
 }
 function drawImageMeshTriangle(context,image,source,destination){
  const [p0,p1,p2]=source,[q0,q1,q2]=destination,den=(p1.x-p0.x)*(p2.y-p0.y)-(p2.x-p0.x)*(p1.y-p0.y);
