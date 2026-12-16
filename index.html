@@ -949,7 +949,7 @@ function drawFaceRig(o,s,w,h){
   }else{
    ctx.fillStyle='#fffaf5';ctx.strokeStyle='#35242b';ctx.lineWidth=Math.max(1,h*.012);
    ctx.beginPath();ctx.ellipse(x,eyeY,eyeW,eyeH,0,0,Math.PI*2);ctx.fill();ctx.stroke();
-   ctx.beginPath();ctx.ellipse(x,eyeY,eyeW*.9,eyeH*.9,0,0,Math.PI*2);ctx.clip();
+   ctx.save();ctx.beginPath();ctx.ellipse(x,eyeY,eyeW*.9,eyeH*.9,0,0,Math.PI*2);ctx.clip();
    const irisX=x+lookX*eyeW*.34,irisY=eyeY+lookY*eyeH*.26+eyeH*.12;
    ctx.fillStyle=o.eyeColor||'#24a6b8';ctx.beginPath();ctx.ellipse(irisX,irisY,irisR,Math.max(1,irisR*1.22),0,0,Math.PI*2);ctx.fill();
    ctx.fillStyle='#17141c';ctx.beginPath();ctx.ellipse(irisX,irisY+irisR*.12,irisR*.48,irisR*.77,0,0,Math.PI*2);ctx.fill();
@@ -1067,7 +1067,7 @@ async function generateFaceLipSync(face,audioId){
   let smoothed=0;
   for(const item of samples){
    const target=peak>noiseFloor?Math.max(0,Math.min(.98,(item.rms-noiseFloor)/(peak*.72))):0;
-   smoothed+=(target>smoothed?.62:.34)*(target-smoothed);
+   smoothed+=(target>smoothed?0.62:0.34)*(target-smoothed);
    writeFaceKey(face,item.frame,{mouthOpen:smoothed,mouthShape:'auto'});
   }
   writeFaceKey(face,end,{mouthOpen:0,mouthShape:'auto'});
