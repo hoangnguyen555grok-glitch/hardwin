@@ -73,7 +73,7 @@ test('body motion presets include a multi-joint speaking gesture sequence', () =
 test('dialogue performance combines body speaking preset with linked face acting', () => {
   assert.ok(html.includes('async function generateDialoguePerformance()'));
   assert.ok(html.includes("applyCharacterMotionPreset('speak',{durationFrames})"));
-  assert.ok(html.includes("generateFaceActingKeys(face,'natural')"));
+  assert.ok(html.includes("generateFaceActingKeys(face,'natural',durationFrames)"));
   assert.ok(html.includes('id="dialoguePerformance"'));
   assert.ok(html.includes("item.type==='face'&&(!headBoneId||item.parentId===headBoneId)"));
 });
