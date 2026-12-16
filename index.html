@@ -1122,7 +1122,7 @@ function releaseInactiveSceneImages(activeIndex=sceneIndex){
 }
 function drawObject(o,f=frame,editing=true,ghostAlpha=1,stateOverride=null,depth=0,siblings=objects(),maskSource=false,skipOwnMasks=false,maskGuard=new Set()){
  if(depth>20||!o)return;
- if(o.type==='audio'||!o.visible||f<(o.inFrame??0)||f>(o.outFrame??MAX))return;
+ if(o.type==='audio'||!o.visible||f<(o.inFrame??0)||f>(o.outFrame??MAX)||(Array.isArray(o.hiddenFrames)&&o.hiddenFrames.includes(f)))return;
  const s=stateOverride||stateAt(o,f),w=s.width??o.width,h=s.height??o.height,px=Number(o.pivotX)||0,py=Number(o.pivotY)||0;
  if(o.isMask&&!maskSource){
   if(editing&&selectedIds.includes(o.id))drawMaskOutline(o,f);
@@ -1193,7 +1193,7 @@ function draw(exportMode=false,transparent=false,outputScale=1){
 function selectedImagesCanMerge(){
  const items=selectedObjects(),ids=new Set(items.map(item=>item.id)),all=objects();
  if(items.length<2||items.length>12)return false;
- if(items.some(item=>item.type!=='image'||item.parentId||item.isCharacter||item.characterRig||item.meshSkinning||item.isMask||rawMaskEntries(item).length||Number(item.parallax??1)!==1||item.visible===false||frame<(item.inFrame??0)||frame>(item.outFrame??MAX)))return false;
+ if(items.some(item=>item.type!=='image'||item.parentId||item.isCharacter||item.characterRig||item.meshSkinning||item.isMask||rawMaskEntries(item).length||Number(item.parallax??1)!==1||item.visible===false||(Array.isArray(item.hiddenFrames)&&item.hiddenFrames.includes(frame))||frame<(item.inFrame??0)||frame>(item.outFrame??MAX)))return false;
  if(all.some(item=>item.parentId&&ids.has(item.parentId)))return false;
  return true;
 }
@@ -1225,7 +1225,7 @@ async function mergeSelectedImages(){
   await new Promise((resolve,reject)=>{mergedImage.onload=resolve;mergedImage.onerror=()=>reject(new Error('Không thể đọc ảnh ghép vừa tạo.'));mergedImage.src=dataUrl});
   const mergedName='Ghép ảnh · Frame '+(frame+1);
   const merged=makeObject('image',{name:mergedName,x:W/2,y:H/2,width:W,height:H,scale:1,rotation:0,opacity:1,parallax:1,src:mergedName,img:mergedImage,dataUrl,inFrame:frame,outFrame:frame,visible:true,locked:false});
-  ordered.forEach(item=>{item.visible=false;item.name=(item.name||'Image')+' · bản gốc';});
+  ordered.forEach(item=>{item.hiddenFrames=[...new Set([...(Array.isArray(item.hiddenFrames)?item.hiddenFrames:[]),frame])];item.name=(item.name||'Image')+' · bản gốc';});
   renderAll();recordHistory();
   toast('Đã ghép '+ordered.length+' ảnh thành một layer tĩnh ở frame '+(frame+1)+' · các layer gốc được giữ ẩn, không bị xóa. Dùng Undo để quay lại.');
   return merged;
@@ -1233,7 +1233,7 @@ async function mergeSelectedImages(){
  finally{output.width=0;output.height=0;if(button)button.disabled=!selectedImagesCanMerge()}
 }
 
-function renderLayers(){const list=$('assetList');$('assetCount').textContent=objects().length;const mergeButton=$('mergeSelectedImages');if(mergeButton)mergeButton.disabled=!selectedImagesCanMerge();if(!objects().length){list.innerHTML='<div class="empty">Your images, shapes and text<br/>will appear here.</div>'}else{list.innerHTML='';objects().forEach(o=>{const el=document.createElement('div');el.className='assetitem'+(selectedIds.includes(o.id)?' layeritem selected':'');el.innerHTML=`<span class="thumb">${o.isCharacter?'🧍':o.type==='audio'?'♫':o.type==='bone'?'⌁':o.type==='text'?'T':o.type==='image'?'▧':o.type==='circle'?'●':o.type==='path'?'✎':'▰'}</span><span class="itemname"></span><button class="layerToggle" title="${o.visible?'Hide':'Show'}" style="padding:3px 5px;font-size:10px">${o.visible?'◉':'○'}</button><button class="layerLock" title="${o.locked?'Unlock':'Lock'}" style="padding:3px 5px;font-size:10px">${o.locked?'🔒':'◇'}</button>`;el.querySelector('.itemname').textContent=(o.parentId?'↳ ':'')+o.name;el.style.marginLeft=(layerDepth(o,objects())*14)+'px';el.title=o.parentId?'Child layer · parent: '+(objects().find(x=>x.id===o.parentId)?.name||'unknown'):'Root layer';el.onclick=e=>{const members=o.groupId?objects().filter(x=>x.groupId===o.groupId).map(x=>x.id):[o.id];if(e.ctrlKey||e.metaKey||e.shiftKey){const set=new Set(selectedIds);if(members.every(id=>set.has(id)))members.forEach(id=>set.delete(id));else members.forEach(id=>set.add(id));selectedIds=[...set];selectedId=selectedIds.includes(o.id)?o.id:(selectedIds[0]||null)}else{selectedIds=members;selectedId=o.id}renderAll()};el.querySelector('.layerToggle').onclick=e=>{e.stopPropagation();o.visible=!o.visible;renderAll()};el.querySelector('.layerLock').onclick=e=>{e.stopPropagation();o.locked=!o.locked;renderAll()};list.appendChild(el)})}}
+function renderLayers(){const list=$('assetList');$('assetCount').textContent=objects().length;const mergeButton=$('mergeSelectedImages');if(mergeButton)mergeButton.disabled=!selectedImagesCanMerge();if(!objects().length){list.innerHTML='<div class="empty">Your images, shapes and text<br/>will appear here.</div>'}else{list.innerHTML='';objects().forEach(o=>{const frameVisible=o.visible&&!(Array.isArray(o.hiddenFrames)&&o.hiddenFrames.includes(frame));const el=document.createElement('div');el.className='assetitem'+(selectedIds.includes(o.id)?' layeritem selected':'');el.innerHTML=`<span class="thumb">${o.isCharacter?'🧍':o.type==='audio'?'♫':o.type==='bone'?'⌁':o.type==='text'?'T':o.type==='image'?'▧':o.type==='circle'?'●':o.type==='path'?'✎':'▰'}</span><span class="itemname"></span><button class="layerToggle" title="${frameVisible?'Hide':'Show'} at this frame" style="padding:3px 5px;font-size:10px">${frameVisible?'◉':'○'}</button><button class="layerLock" title="${o.locked?'Unlock':'Lock'}" style="padding:3px 5px;font-size:10px">${o.locked?'🔒':'◇'}</button>`;el.querySelector('.itemname').textContent=(o.parentId?'↳ ':'')+o.name;el.style.marginLeft=(layerDepth(o,objects())*14)+'px';el.title=o.parentId?'Child layer · parent: '+(objects().find(x=>x.id===o.parentId)?.name||'unknown'):'Root layer';el.onclick=e=>{const members=o.groupId?objects().filter(x=>x.groupId===o.groupId).map(x=>x.id):[o.id];if(e.ctrlKey||e.metaKey||e.shiftKey){const set=new Set(selectedIds);if(members.every(id=>set.has(id)))members.forEach(id=>set.delete(id));else members.forEach(id=>set.add(id));selectedIds=[...set];selectedId=selectedIds.includes(o.id)?o.id:(selectedIds[0]||null)}else{selectedIds=members;selectedId=o.id}renderAll()};el.querySelector('.layerToggle').onclick=e=>{e.stopPropagation();o.visible=!o.visible;renderAll()};el.querySelector('.layerLock').onclick=e=>{e.stopPropagation();o.locked=!o.locked;renderAll()};list.appendChild(el)})}}
 function commitPathPoints(o,points){
  const st=currentState(o);st.points=points.map(p=>({...p}));
  const key=o.keys.find(k=>k.frame===frame);if(key)key.state=st;else o.keys.push({frame,state:st,easing:easingAt(o,frame)});
