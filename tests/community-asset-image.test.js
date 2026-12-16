@@ -36,11 +36,12 @@ test('only approved, publicly licensed image files can be proxied as editor orig
   assert.equal(selectCommunityImageFile(page({ status: 'Mới' })), null);
   assert.equal(selectCommunityImageFile(page({ license: 'Chưa rõ' })), null);
   assert.equal(selectCommunityImageFile(page({ type: 'Âm thanh' })), null);
-  assert.equal(selectCommunityImageFile(page({ fileUrl: 'https://example.com/asset.jpeg' })), null);
+  assert.equal(selectCommunityImageFile(page({ fileUrl: 'https://example.com/asset.jpeg' }))?.source, 'external');
 });
 
-test('preview-only requests accept only the allow-listed public cover preview', () => {
+test('preview-only requests accept public HTTPS covers and reject unsafe hosts', () => {
   assert.equal(selectCommunityImageFile(page({ status: 'Mới', fileUrl: 'https://cdn.example.com/original.fla', preview: previewUrl }), true)?.source, 'preview');
-  assert.equal(selectCommunityImageFile(page({ status: 'Mới', fileUrl: null, preview: 'https://example.com/cover.jpg' }), true), null);
+  assert.equal(selectCommunityImageFile(page({ status: 'Mới', fileUrl: null, preview: 'https://example.com/cover.jpg' }), true)?.source, 'preview');
+  assert.equal(selectCommunityImageFile(page({ status: 'Mới', fileUrl: null, preview: 'https://127.0.0.1/cover.jpg' }), true), null);
   assert.equal(selectCommunityImageFile(page({ status: 'Mới', fileUrl: 'https://cdn.example.com/original.fla' }), true), null);
 });
