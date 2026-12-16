@@ -9,7 +9,7 @@ const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 function harness(start=30,end=600){
  const face={id:'face',type:'face',inFrame:0,outFrame:end,width:200,height:180,x:0,y:0,scale:1,rotation:0,keys:[]};
  const context={frame:start,FPS:30,MAX:1800,face,renderAll(){},recordHistory(){},toast(){},stateAt(o){return {x:o.x,y:o.y,scale:o.scale,rotation:o.rotation,eyeOpen:.92,eyeLookX:0,eyeLookY:0,browTilt:0,mouthSmile:0,mouthOpen:0,mouthShape:'auto'}},writeFaceKey(o,at,patch){o.keys.push({frame:at,state:patch})}};
- const from=html.indexOf('function generateFaceActingKeys(face,style=\\'natural\\'){');
+ const from=html.indexOf("function generateFaceActingKeys(face,style='natural'){");
  const to=html.indexOf('\nfunction generateFaceBlinkKeys(face){',from);
  assert.ok(from>=0&&to>from,'acting helper block exists');
  vm.createContext(context);
