@@ -721,7 +721,7 @@ async function loadCommunityAssetCatalog(){
 
 let imageEditorState=null;
 let characterPoseLandmarkerPromise=null;
-let resourceLibrary={images:[],fonts:[]},fontLoadPromises=new Map();
+let resourceLibrary={images:[],fonts:[]},fontLoadPromises=new Map(),privateMaterialObjectUrls=new Map();
 let scenes=[{name:'Scene 01',durationSeconds:DURATION,objects:[],camera:defaultCamera()}],sceneIndex=0,selectedId=null,selectedIds=[],nextGroupId=1,frame=0,playing=false,raf=0,lastTick=0,loopPlayback=true,nextId=1,drag=null,transformDrag=null;
 let toolMode='select',drawing=null,keyDrag=null,pointDrag=null,selectedPathPoint=null,ikDrag=null,penHandleDrag=null,cameraMode=false,cameraDrag=null,cameraHistoryTimer=null,frameByFrame=false,symbolLibrary=[],nextSymbolId=1,symbolEditId=null,symbolEditStack=[],exposureOpen=false,exposurePageStart=0,exposureAnchor=null,exposureRange=null,exposureRangeClipboard=null,history=[],historyIndex=-1,restoringHistory=false,appReady=false,autosaveTimer=null,autosaveRestorePromise=Promise.resolve(),onionSkin=false,onionPrevCount=1,onionNextCount=1,onionPrevOpacity=.18,onionNextOpacity=.10,onionSelectedOnly=false,celEdgeDrag=null,audioPlayers=new Map();
 const scene=()=>scenes[sceneIndex],objects=()=>symbolEditId?(symbolLibrary.find(d=>d.id===symbolEditId)?.objects||[]):scene().objects;
@@ -2360,7 +2360,19 @@ $('insertSymbol').onclick=()=>{const def=symbolLibrary.find(x=>x.id===$('symbolS
 function renderAll(full=true){if(full){renderExposureSheet();const cb=$('cameraModeBtn');if(cb){cb.classList.toggle('active',cameraMode);cb.disabled=!!symbolEditId}renderLayers();renderInspector();renderTimeline();renderScenePicker();renderSymbolLibrary();renderResourceLibrary();$('selectionLabel').textContent=selectedIds.length>1?selectedIds.length+' layers selected':selected()?selected().name+' selected':'No selection';$('sceneSelect').disabled=!!symbolEditId;['addScene','renameScene','duplicateScene','deleteScene','fpsSelect','durationInput','exportVideo','exportPngSequence','exportStill','exportGif'].forEach(id=>{const el=$(id);if(el)el.disabled=!!symbolEditId});renderSymbolEditBanner()}draw();updatePlayhead();if(!restoringHistory)recordHistory()}
 function projectSnapshot(){return {format:'geed-hardwin-project',version:26,canvas:{width:W,height:H,preset:stagePreset},studioMode,resourceLibrary,fps:FPS,duration:DURATION,sceneIndex,nextId,nextGroupId,selectedId,selectedIds,frame,frameByFrame,nextSymbolId,symbolLibrary:symbolLibrary.map(def=>({...def,objects:(def.objects||[]).map(o=>({...o,img:undefined}))})),symbolEditId,symbolEditStack:symbolEditStack.map(x=>({...x,selectedIds:[...(x.selectedIds||[])]})),scenes:scenes.map(sc=>{const durationSeconds=sceneDurationSeconds(sc),sceneMax=FPS*durationSeconds;return {...sc,durationSeconds,workArea:normalizeWorkArea(sc.workArea,sceneMax),objects:sc.objects.map(o=>({...o,img:undefined}))}})}}
 const MAX_HISTORY_ENTRIES=20,MAX_HISTORY_CHARS=12000000; // Keep undo memory near 24 MB of UTF-16 text, while retaining the latest state.
-function recordHistory(){if(restoringHistory)return;const snap=JSON.stringify(projectSnapshot());if(history[historyIndex]===snap)return;history=history.slice(0,historyIndex+1);history.push(snap);let historyChars=history.reduce((total,item)=>total+item.length,0);while(history.length>1&&(history.length>MAX_HISTORY_ENTRIES||historyChars>MAX_HISTORY_CHARS)){historyChars-=history.shift().length}historyIndex=history.length-1;updateHistoryButtons();if(appReady)scheduleAutosave(snap)}
+function recordHistory(){if(restoringHistory)return;const snap=JSON.stringify(projectSnapshot());if(history[historyIndex]===snap)return;const droppedFuture=historyIndex<history.length-1;history=history.slice(0,historyIndex+1);history.push(snap);let historyChars=history.reduce((total,item)=>total+item.length,0),trimmed=false;while(history.length>1&&(history.length>MAX_HISTORY_ENTRIES||historyChars>MAX_HISTORY_CHARS)){historyChars-=history.shift().length;trimmed=true}historyIndex=history.length-1;updateHistoryButtons();if(appReady)scheduleAutosave(snap);if(droppedFuture||trimmed)prunePrivateMaterialObjectUrls()}
+function prunePrivateMaterialObjectUrls(){
+ if(!privateMaterialObjectUrls.size)return;
+ const referenced=new Set(),retainedByHistory=new Set(),add=item=>{if(item?.privateMaterialId)referenced.add(String(item.privateMaterialId))};
+ for(const asset of resourceLibrary.images||[])add(asset);
+ for(const sc of scenes)for(const item of sc.objects||[])add(item);
+ for(const def of symbolLibrary)for(const item of def.objects||[])add(item);
+ for(const snapshot of history){const matches=snapshot.matchAll(/\"privateMaterialId\":\"([^\"]+)\"/g);for(const match of matches)retainedByHistory.add(match[1])}
+ for(const [id,url] of privateMaterialObjectUrls){
+  if(referenced.has(id)||retainedByHistory.has(id))continue;
+  URL.revokeObjectURL(url);privateMaterialObjectUrls.delete(id);
+ }
+}
 function updateHistoryButtons(){const u=$('undoBtn'),r=$('redoBtn');if(u)u.disabled=historyIndex<=0;if(r)r.disabled=historyIndex<0||historyIndex>=history.length-1}
 function createAudioPlayer(o){if(!o||o.type!=='audio'||!o.dataUrl)return null;let player=audioPlayers.get(o.id);if(!player){player=new Audio();player.crossOrigin='anonymous';player.preload='auto';player.src=o.dataUrl;audioPlayers.set(o.id,player)}return player}
 function splitAudioClip(o){const start=Number(o.audioStartFrame??o.inFrame??0),end=Number(o.outFrame??MAX);if(frame<=start||frame>=end){toast('Đặt playhead bên trong đoạn âm thanh để cắt');return}const right={...o,id:uid(),name:o.name+' · phần 2',audioStartFrame:frame,inFrame:frame,outFrame:end,audioOffsetFrame:(Number(o.audioOffsetFrame)||0)+(frame-start),fadeInFrames:0,fadeOutFrames:Number(o.fadeOutFrames)||0,keys:(o.keys||[]).map(k=>({...k,state:{...(k.state||{})}})),img:null};o.outFrame=frame;o.fadeOutFrames=0;objects().push(right);createAudioPlayer(right);selectedId=right.id;selectedIds=[right.id];renderAll();recordHistory();toast('Đã tách âm thanh thành hai đoạn')}
@@ -3470,8 +3482,6 @@ async function bridgeAddCommunityAsset(args={}){
 }
 
 
-const privateMaterialObjectUrls = new Map();
-
 async function fetchPrivateMaterialImageUrl(materialId){
  const token=await window.GeedHardwinAuth?.getAccessToken?.();
  const operatorReady=await window.GeedHardwinAuth?.isOperatorAuthenticated?.();
@@ -3641,7 +3651,7 @@ async function consumePrivateMaterialHandoff(knownMaterials=null){
   sessionStorage.removeItem('geedPrivateMaterialHandoff');
   toast(result.created?.type==='image'?'Đã đưa '+(result.created?.name||'ảnh')+' lên sân khấu. Layer ảnh đã được chọn.':'Đã đưa '+(result.created?.name||'vật liệu cá nhân')+' vào Edit.');
   recordHistory();
- }catch(error){toast((error?.message||'Không thể đưa vật liệu cá nhân vào Edit.')+' Vật liệu vẫn được giữ để bạn có thể thử lại.')}
+ }catch(error){prunePrivateMaterialObjectUrls();toast((error?.message||'Không thể đưa vật liệu cá nhân vào Edit.')+' Vật liệu vẫn được giữ để bạn có thể thử lại.')}
 }
 
 function bridgeAnimateCommunityImage(args={}){
@@ -3674,7 +3684,7 @@ async function bridgeAddPrivateMaterial(args={}){
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))throw new Error('Mã vật liệu cá nhân không hợp lệ.');
  const items=await fetchPrivateMaterials(),item=items.find(entry=>entry&&entry.id===id);
  if(!item)throw new Error('Không tìm thấy vật liệu trong thư viện Notion của tài khoản hiện tại.');
- return bridgeInsertPrivateMaterial(item);
+ try{return await bridgeInsertPrivateMaterial(item)}catch(error){prunePrivateMaterialObjectUrls();throw error}
 }
 function bridgeSetSelectedProperties(args={}){
  const o=selected();if(!o||selectedIds.length!==1)throw new Error('Chọn đúng một layer trước khi chỉnh thuộc tính.');
