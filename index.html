@@ -1241,9 +1241,9 @@ function vietnameseWordVisemes(word){
  return result.filter((shape,index)=>index===0||shape!==result[index-1]);
 }
 function subtitleWordTimings(text,start,end){
- const tokens=String(text||'').match(/[\\p{L}\\p{N}]+|[,.!?;:…]+/gu)||[];
+ const tokens=String(text||'').match(/[\p{L}\p{N}]+|[,.!?;:…]+/gu)||[];
  const span=Math.max(0,Math.round(end)-Math.round(start)),weights=tokens.map(token=>{
-  if(/^[\\p{L}\\p{N}]+$/u.test(token))return Math.max(2,Array.from(token).length);
+  if(/^[\p{L}\p{N}]+$/u.test(token))return Math.max(2,Array.from(token).length);
   return /[.!?…]/u.test(token)?2.4:/[;:]/u.test(token)?1.6:1;
  });
  const total=weights.reduce((sum,value)=>sum+value,0)||1;
@@ -1252,7 +1252,7 @@ function subtitleWordTimings(text,start,end){
   const tokenStart=Math.round(start+span*elapsed/total);
   elapsed+=weights[index];
   const tokenEnd=index===tokens.length-1?Math.round(end):Math.round(start+span*elapsed/total);
-  return {token,start:tokenStart,end:tokenEnd,pause:! /^[\\p{L}\\p{N}]+$/u.test(token)};
+  return {token,start:tokenStart,end:tokenEnd,pause:! /^[\p{L}\p{N}]+$/u.test(token)};
  }).filter(item=>item.end>item.start||!item.pause);
 }
 function createSubtitleVisemeKeys(face,audioId,subtitleText){
