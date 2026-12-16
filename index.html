@@ -1128,6 +1128,94 @@ function createTranscriptVisemeKeys(face,audioId,transcript){
  toast('Đã tạo '+created+' keyframe khẩu hình theo '+usable.length+' nhịp chữ. Căn lại timing nếu cần.');
  return {keyframes:created,visemes:usable.length,startFrame:start,endFrame:end,method:'transcript-timed-visemes'};
 }
+function parseSubtitleTimestamp(value){
+ const match=String(value||'').trim().match(/^(?:(\d{1,}):)?([0-5]?\d):([0-5]?\d)[,.](\d{1,3})$/);
+ if(!match)return null;
+ const hours=Number(match[1]||0),minutes=Number(match[2]),seconds=Number(match[3]),millis=Number(String(match[4]).padEnd(3,'0'));
+ return hours*3600+minutes*60+seconds+millis/1000;
+}
+function parseSubtitleCues(input){
+ const source=String(input||'').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').slice(0,250000);
+ const blocks=source.split(/\n\s*\n/),cues=[];
+ for(const block of blocks){
+  const lines=block.split('\n').map(line=>line.trim()).filter(Boolean);
+  const timeIndex=lines.findIndex(line=>line.includes('-->'));
+  if(timeIndex<0)continue;
+  const timing=lines[timeIndex].split('-->');
+  if(timing.length!==2)continue;
+  const start=parseSubtitleTimestamp(timing[0]),end=parseSubtitleTimestamp(timing[1].trim().split(/\s+/)[0]);
+  if(start===null||end===null||end<=start)continue;
+  const text=lines.slice(timeIndex+1).join(' ').replace(/\{\\an\d+\}/g,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/\s+/g,' ').trim();
+  if(!text)continue;
+  cues.push({start,end,text});
+  if(cues.length>=2000)break;
+ }
+ return cues.sort((a,b)=>a.start-b.start||a.end-b.end);
+}
+function vietnameseWordVisemes(word){
+ const normalized=String(word||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').toLowerCase();
+ const letters=normalized.match(/[a-z]+/g)?.join('')||'';
+ if(!letters)return ['M'];
+ const vowelGroups=letters.match(/[aăâeêioôơuưy]+/g)||[];
+ const result=[];
+ const initial=(letters.match(/^[^aăâeêioôơuưy]+/)||[''])[0];
+ if(initial){
+  const first=initial[0];
+  result.push(/[bmp]/.test(first)?'M':/[fv]/.test(first)?'F':'L');
+ }
+ if(vowelGroups.length){
+  const vowels=Array.from(vowelGroups[0]);
+  const shapeFor=char=>/[aăâ]/.test(char)?'A':/[eê]/.test(char)?'E':/[iy]/.test(char)?'I':/[oôơ]/.test(char)?'O':'U';
+  const first=shapeFor(vowels[0]),last=shapeFor(vowels[vowels.length-1]);
+  result.push(first);
+  if(last!==first&&vowels.length>1)result.push(last);
+ }else result.push('M');
+ const final=(letters.match(/[a-z]+$/)||[''])[0].slice(initial.length+(vowelGroups[0]||'').length);
+ if(/[bmp]$/.test(final))result.push('M');
+ else if(final)result.push('L');
+ result.push('M');
+ return result.filter((shape,index)=>index===0||shape!==result[index-1]);
+}
+function createSubtitleVisemeKeys(face,audioId,subtitleText){
+ if(!face||face.type!=='face')throw new Error('Chọn Face Rig trước.');
+ const audio=objects().find(item=>item.id===audioId&&item.type==='audio');
+ if(!audio)throw new Error('Chọn track thoại trước.');
+ const cues=parseSubtitleCues(subtitleText);
+ if(!cues.length)throw new Error('Không tìm thấy phụ đề SRT/VTT hợp lệ. Hãy kiểm tra mốc thời gian và nội dung.');
+ const clipStart=Math.max(0,Math.round(Number(audio.audioStartFrame??audio.inFrame??0)));
+ const clipEnd=Math.min(MAX,Math.round(Number(audio.outFrame??MAX)));
+ const sourceOffset=Math.max(0,Number(audio.audioOffsetFrame)||0)/FPS;
+ if(clipEnd<=clipStart)throw new Error('Track thoại không có thời lượng hợp lệ.');
+ const keyframes=new Map(),shapeOpen={A:.88,E:.48,I:.34,O:.94,U:.68,M:0,F:.12,L:.38};
+ let usedCues=0,skippedCues=0;
+ for(const cue of cues){
+  const start=Math.max(clipStart,clipStart+Math.round((cue.start-sourceOffset)*FPS));
+  const end=Math.min(clipEnd,clipStart+Math.round((cue.end-sourceOffset)*FPS));
+  if(end<=start){skippedCues++;continue}
+  const words=cue.text.match(/[\p{L}\p{N}]+/gu)||[];
+  if(!words.length){skippedCues++;continue}
+  const weights=words.map(word=>Math.max(2,Array.from(word).length));
+  const total=weights.reduce((sum,value)=>sum+value,0)||1;
+  let cursor=start;
+  words.forEach((word,index)=>{
+   const wordStart=cursor;
+   const wordEnd=index===words.length-1?end:Math.min(end,wordStart+Math.max(1,Math.round((end-start)*weights[index]/total)));
+   const shapes=vietnameseWordVisemes(word),span=Math.max(1,wordEnd-wordStart);
+   shapes.forEach((shape,shapeIndex)=>{
+    const at=Math.min(end,wordStart+Math.floor(span*shapeIndex/Math.max(1,shapes.length)));
+    keyframes.set(at,{mouthShape:shape,mouthOpen:shapeOpen[shape]??0,mouthSmile:0});
+   });
+   cursor=wordEnd;
+  });
+  keyframes.set(end,{mouthShape:'M',mouthOpen:0,mouthSmile:0});
+  usedCues++;
+ }
+ if(!keyframes.size)throw new Error('Các phụ đề không trùng thời gian với đoạn audio đã chọn.');
+ [...keyframes.entries()].sort((a,b)=>a[0]-b[0]).forEach(([at,state])=>writeFaceKey(face,at,state));
+ renderAll();recordHistory();
+ toast('Đã đồng bộ '+keyframes.size+' keyframe từ '+usedCues+' câu phụ đề có mốc thời gian.');
+ return {keyframes:keyframes.size,cues:usedCues,skippedCues,startFrame:Math.min(...keyframes.keys()),endFrame:Math.max(...keyframes.keys()),method:'srt-vtt-timestamp-alignment'};
+}
 function bindFaceRigInspector(face){
  const setNumeric=(id,property,min,max,scale=1)=>{
   const element=$(id);if(!element)return;
@@ -1146,6 +1234,9 @@ function bindFaceRigInspector(face){
  const blink=$('faceGenerateBlinks');if(blink)blink.onclick=()=>generateFaceBlinkKeys(face);
  document.querySelectorAll('[data-face-expression]').forEach(button=>button.onclick=()=>applyFaceExpression(face,button.dataset.faceExpression));
  const visemes=$('faceGenerateVisemes');if(visemes)visemes.onclick=()=>{try{createTranscriptVisemeKeys(face,$('faceAudioSource')?.value||'',$('faceTranscript')?.value||'')}catch(error){toast(error?.message||'Không tạo được khẩu hình từ lời thoại')}};
+ const subtitleButton=$('faceGenerateSubtitles');if(subtitleButton)subtitleButton.onclick=()=>{try{createSubtitleVisemeKeys(face,$('faceAudioSource')?.value||'',$('faceSubtitleText')?.value||'')}catch(error){toast(error?.message||'Không thể đồng bộ phụ đề')}};
+ const loadSubtitle=$('faceLoadSubtitleFile');if(loadSubtitle)loadSubtitle.onclick=()=> $('faceSubtitleFile')?.click();
+ const subtitleFile=$('faceSubtitleFile');if(subtitleFile)subtitleFile.onchange=async()=>{const file=subtitleFile.files?.[0];if(!file)return;if(file.size>250000){toast('Tệp phụ đề quá lớn (tối đa 250 KB)');subtitleFile.value='';return}try{$('faceSubtitleText').value=await file.text();const cues=parseSubtitleCues($('faceSubtitleText').value);toast('Đã nạp '+cues.length+' câu phụ đề có mốc thời gian')}catch(error){toast('Không đọc được tệp phụ đề')}finally{subtitleFile.value=''}};
  const sync=$('faceGenerateLipSync');if(sync)sync.onclick=async()=>{
   const audioId=$('faceAudioSource')?.value||'';
   if(!audioId){toast('Chọn track thoại trước');return}
@@ -1523,7 +1614,9 @@ function renderInspector(){const o=selected(),box=$('inspector');if(cameraMode){
  <div class='inspectorActions'><button id='faceGenerateLipSync' class='primary' ${objects().some(item=>item.type==='audio'&&item.dataUrl)?'':'disabled'}>♫ Tạo khẩu hình theo thoại</button></div>
  <div class='sectiontitle'>Khẩu hình theo văn bản</div><div class='field' style='display:block'><label>Lời thoại / transcript</label><textarea id='faceTranscript' rows='3' maxlength='3000' placeholder='Nhập câu nhân vật nói, ví dụ: Xin chào các bạn!'></textarea></div><div class='inspectorActions'><button id='faceGenerateVisemes' class='primary'>Aa Tạo khẩu hình từ lời thoại</button></div>
  <div class='smallmuted'>Tạo các hình miệng A/E/I/O/U/M/F/L và phân bố theo thời lượng track đã chọn. Đây là căn thời gian ước lượng từ văn bản, chưa phải nhận diện âm vị từ giọng nói; hãy chỉnh keyframe để khớp chính xác với tiếng Việt thực tế. Mọi xử lý diễn ra trong trình duyệt.</div>
- <div class='smallmuted'>Phân tích biên độ âm thanh tạo chuyển động mở/khép miệng; dùng kết hợp với lời thoại để tinh chỉnh nhịp nói.</div></div>
+ <div class='divider'></div><div class='sectiontitle'>Đồng bộ theo phụ đề SRT / VTT</div><div class='smallmuted'>Nhập phụ đề có mốc thời gian để đặt khẩu hình theo từng câu. Thời gian phụ đề được đối chiếu với điểm đầu và phần cắt của track audio.</div><div class='field' style='display:block'><label>Nội dung SRT / VTT</label><textarea id='faceSubtitleText' rows='5' maxlength='250000' placeholder='1&#10;00:00:00,000 --> 00:00:02,200&#10;Xin chào các bạn!&#10;&#10;2&#10;00:00:02,300 --> 00:00:04,000&#10;Chúng ta bắt đầu nhé.' style='width:100%;resize:vertical;background:#111720;color:#edf2f8;border:1px solid #303846;border-radius:6px;padding:8px;font:11px ui-monospace,monospace'></textarea></div><input id='faceSubtitleFile' type='file' accept='.srt,.vtt,.txt,text/plain,text/vtt' hidden><div class='inspectorActions'><button type='button' id='faceLoadSubtitleFile'>Nạp tệp SRT/VTT</button><button type='button' id='faceGenerateSubtitles' class='primary'>♫ Đồng bộ theo phụ đề</button></div>
+ <div class='smallmuted'>Mỗi câu dùng thời gian bắt đầu/kết thúc trong phụ đề. Hình miệng trong mỗi từ vẫn là ước lượng từ chữ, không phải phân tích âm thanh/âm vị chính xác. Tệp được đọc cục bộ trong trình duyệt.</div>
+ <div class='smallmuted'>Phân tích biên độ âm thanh tạo chuyển động mở/khép miệng; có thể kết hợp với phụ đề để tinh chỉnh nhịp nói.</div></div></div>
  ${o.type==='text'?`<div class="field"><label>Text</label><input id="p_text" value="${escapeAttr(o.text)}"></div><div class="field"><label>Font</label><select id="p_fontFamily"><option value="Inter,system-ui,sans-serif">System / Inter</option>${resourceLibrary.fonts.map(font=>'<option value="'+escapeAttr(font.family)+'" '+((s.fontFamily??o.fontFamily)===font.family?'selected':'')+'>'+escapeHtml(font.name)+'</option>').join('')}</select></div><div class="field"><label>Size</label><input id="p_fontSize" type="number" min="12" max="180" value="${s.fontSize??o.fontSize}"></div>`:''}
  ${o.type==='audio'?`<div class="audio-edit-panel"><div class="sectiontitle">Chỉnh sửa âm thanh</div><div class="audio-edit-guide"><strong>Bắt đầu nhanh</strong><ol><li>Kéo thân đoạn trên timeline để đổi vị trí.</li><li>Kéo mép trái hoặc phải để chỉnh điểm đầu và điểm cuối.</li><li>Đặt playhead vào giữa đoạn rồi chọn Cắt đoạn.</li></ol></div><div class="audio-edit-group-title">1 · Vị trí và thời lượng</div><div class="pair"><div class="field"><label>Điểm bắt đầu · frame</label><input id="p_audioStart" type="number" min="0" max="${MAX-1}" value="${o.audioStartFrame??o.inFrame??0}"></div><div class="field"><label>Điểm kết thúc · frame</label><input id="p_audioEnd" type="number" min="${(o.inFrame??0)+1}" max="${MAX}" value="${o.outFrame??MAX}"></div></div><div class="audio-edit-group-title">2 · Âm lượng và chuyển tiếp</div><div class="field"><label>Âm lượng</label><input id="p_volume" type="range" min="0" max="1" step="0.01" value="${s.volume??o.volume??.8}"></div><div class="pair"><div class="field"><label>Fade in · giây</label><input id="p_fadeIn" type="number" min="0" max="10" step="0.1" value="${((o.fadeInFrames||0)/FPS).toFixed(1)}"></div><div class="field"><label>Fade out · giây</label><input id="p_fadeOut" type="number" min="0" max="10" step="0.1" value="${((o.fadeOutFrames||0)/FPS).toFixed(1)}"></div></div><div class="audio-edit-group-title">3 · Tách đoạn</div><div class="inspectorActions"><button id="p_splitAudio" class="primary">✂ Cắt tại vị trí playhead</button></div><div class="smallmuted">Fade in làm tiếng lớn dần ở đầu đoạn; Fade out làm tiếng nhỏ dần ở cuối đoạn. Di chuyển playhead đến đúng điểm muốn cắt trước khi bấm nút.</div></div>`:''}
  <div class="divider"></div>${o.type==='symbol'?`<div class="sectiontitle">MovieClip playback</div><div class="pair"><div class="field"><label>Speed</label><input id="p_clipSpeed" type="number" min="0.1" max="4" step="0.1" value="${Number(o.playbackSpeed)||1}"></div><div class="field"><label>Phase offset</label><input id="p_clipOffset" type="number" min="0" max="${Math.max(0,symbolDuration(o.symbolId)-1)}" step="1" value="${Number(o.playbackOffset)||0}"></div></div><div class="field"><label>Playback mode</label><select id="p_clipMode"><option value="loop" ${(o.playbackMode||'loop')==='loop'?'selected':''}>Loop</option><option value="once" ${o.playbackMode==='once'?'selected':''}>Play once</option><option value="pingpong" ${o.playbackMode==='pingpong'?'selected':''}>Ping-pong</option><option value="singleFrame" ${o.playbackMode==='singleFrame'?'selected':''}>Single Frame · Frame Picker</option></select></div><div class="field"><label>Graphic Symbol frame</label><select id="p_symbolFrame">${Array.from({length:Math.min(600,symbolDuration(o.symbolId))},(_,i)=>'<option value="'+i+'" '+(i===symbolPickerFrame(o,frame,symbolLibrary.find(d=>d.id===o.symbolId)||{duration:1})?'selected':'')+'>Frame '+(i+1)+'</option>').join('')}</select></div><div class="inspectorActions"><button id="setSymbolFrameKey" class="primary">Set Frame Key</button><button id="clearSymbolFrameKey">Remove Frame Key</button></div><div class="smallmuted">${(o.framePickerKeys||[]).length} frame-picker keys · Single Frame mode selects mouth, eye or hand poses.</div><div class="inspectorActions"><button id="editSymbol" class="primary">Edit MovieClip timeline</button></div><div class="divider"></div><div class="sectiontitle">Symbol variants</div><div class="field"><label>Swap to</label><select id="p_swapSymbol">\${symbolLibrary.map(def=>'<option value="'+escapeAttr(def.id)+'" '+(def.id===o.symbolId?'selected':'')+'>'+escapeHtml(def.name)+'</option>').join('')}</select></div><div class="inspectorActions"><button id="swapSymbol" \${symbolLibrary.length>1?'':'disabled'}>Swap instance</button><button id="duplicateSymbolDef">Duplicate as variant</button></div><div class="smallmuted">Swap changes the artwork source while keeping this instance’s position, scale, rotation and timeline keys.</div>`:''}${o.type==='path'?`<div class="divider"></div><div class="sectiontitle">Vector path · ${(s.points||o.points||[]).length} anchors</div><div class="smallmuted">Click a segment in Edit path points to insert an anchor. Drag the anchor or its Bézier handles to refine the curve.</div><div class="inspectorActions"><button id="pathAddPoint">Add point</button><button id="pathDeletePoint" ${selectedPathPointData?'':'disabled'}>Delete point</button></div>${selectedPathPointData?`<div class="smallmuted">Anchor ${selectedPathPointIndex+1} · X / Y and handle offsets</div><div class="pair"><div class="field"><label>Point X</label><input id="pathPointX" type="number" step="0.1" value="${selectedPathPointData.x.toFixed(2)}"></div><div class="field"><label>Point Y</label><input id="pathPointY" type="number" step="0.1" value="${selectedPathPointData.y.toFixed(2)}"></div></div><div class="field"><label>Handle mode</label><select id="pathPointMode"><option value="corner" ${pathPointMode(selectedPathPointData)==='corner'?'selected':''}>Corner · independent</option><option value="smooth" ${pathPointMode(selectedPathPointData)==='smooth'?'selected':''}>Smooth · tangent</option><option value="symmetric" ${pathPointMode(selectedPathPointData)==='symmetric'?'selected':''}>Symmetric · mirrored</option></select></div><div class="pair"><div class="field"><label>In X</label><input id="pathInX" type="number" step="0.1" value="${Number(selectedPathPointData.inX||0).toFixed(2)}"></div><div class="field"><label>In Y</label><input id="pathInY" type="number" step="0.1" value="${Number(selectedPathPointData.inY||0).toFixed(2)}"></div></div><div class="pair"><div class="field"><label>Out X</label><input id="pathOutX" type="number" step="0.1" value="${Number(selectedPathPointData.outX||0).toFixed(2)}"></div><div class="field"><label>Out Y</label><input id="pathOutY" type="number" step="0.1" value="${Number(selectedPathPointData.outY||0).toFixed(2)}"></div></div>`:'<div class="smallmuted">Select an anchor in Edit path points to edit exact coordinates and handles.</div>'}<div class="inspectorActions"><button id="togglePathClosed">${(s.pathClosed??o.closed)?'Open path':'Close & fill path'}</button></div>`:''}${o.type==='image'?'<div class="divider"></div><div class="sectiontitle">Image editing</div><div class="smallmuted">Crop the image or erase unwanted pixels to transparency.</div><div class="inspectorActions"><button id="openImageEditor" class="primary">Open image editor</button></div>':''}<div class="inspectorActions"><button id="duplicateObj">Duplicate</button><button id="deleteObj">Delete</button><button id="createSymbol">Convert to Symbol</button></div><div class="inspectorActions"><button id="hideObj">${o.visible?'Hide':'Show'}</button><button id="lockObj">${o.locked?'Unlock':'Lock'}</button><button id="centerObj">Center</button></div><div class="inspectorActions"><button id="bringFront">Bring front</button><button id="sendBack">Send back</button></div>`;
