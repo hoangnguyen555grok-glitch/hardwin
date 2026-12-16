@@ -3948,7 +3948,7 @@ async function fetchPrivateMaterialImageUrl(materialId){
  const operatorReady=await auth.isOperatorAuthenticated?.();
  if(!token&&!operatorReady)throw new Error('Phiên Google chưa sẵn sàng. Hãy đợi trạng thái tài khoản cập nhật rồi thử lại.');
  const request=()=>fetch('/api/materials/file?id='+encodeURIComponent(materialId),{
-  method:'GET',headers:token?{authorization:'Bearer '+token}:{},credentials:'same-origin',cache:'no-store'
+  method:'GET',headers:token?{authorization:'Bearer '+token}:{},credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(30000)
  });
  let response=await request();
  // A tab may remain open past the token's lifetime. Refresh once and retry
@@ -3973,14 +3973,27 @@ async function fetchPrivateMaterialImageUrl(materialId){
  return objectUrl;
 }
 
+async function waitForGeedHardwinAuth(timeoutMs=12000){
+ if(window.GeedHardwinAuth?.getAccessToken)return window.GeedHardwinAuth;
+ await new Promise((resolve,reject)=>{
+  let settled=false;
+  const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);window.removeEventListener('geed-auth-ready',ready);error?reject(error):resolve()};
+  const ready=()=>{if(window.GeedHardwinAuth?.getAccessToken)finish()};
+  const timer=setTimeout(()=>finish(new Error('Hệ thống đăng nhập đang khởi tạo chậm. Hãy đợi vài giây rồi thử lại; không cần đăng nhập lại.')),timeoutMs);
+  window.addEventListener('geed-auth-ready',ready,{once:true});ready();
+ });
+ return window.GeedHardwinAuth;
+}
 async function fetchPrivateMaterials(){
- const token=await window.GeedHardwinAuth?.getAccessToken?.();
- const operatorReady=await window.GeedHardwinAuth?.isOperatorAuthenticated?.();
- if(!token&&!operatorReady)throw new Error('Hãy đăng nhập Google hoặc mở phiên điều khiển để dùng vật liệu cá nhân.');
- const authHeaders=token?{authorization:'Bearer '+token}:{};
- const response=await fetch('/api/materials',{headers:authHeaders,cache:'no-store'});
+ const auth=await waitForGeedHardwinAuth();
+ let token=await auth.getAccessToken();
+ const operatorReady=await auth.isOperatorAuthenticated?.();
+ if(!token&&!operatorReady)throw new Error('Phiên truy cập chưa sẵn sàng. Hãy đợi trạng thái tài khoản cập nhật rồi thử lại; không cần đăng nhập lại.');
+ const request=()=>fetch('/api/materials',{headers:token?{authorization:'Bearer '+token}:{},credentials:'same-origin',cache:'no-store'});
+ let response=await request();
+ if(response.status===401&&token){token=await auth.getAccessToken({forceRefresh:true});if(token)response=await request()}
  const payload=await response.json().catch(()=>({}));
- if(!response.ok)throw new Error(payload.error||'Không thể đọc thư viện vật liệu cá nhân.');
+ if(!response.ok)throw new Error(payload.error||('Không thể đọc thư viện vật liệu cá nhân (HTTP '+response.status+').'));
  if(!Array.isArray(payload.items))throw new Error('Dữ liệu thư viện vật liệu cá nhân không hợp lệ.');
  return payload.items;
 }
@@ -4006,7 +4019,7 @@ async function bridgeInsertPrivateMaterial(item){
   const url=await fetchPrivateMaterialImageUrl(materialId);
   const img=new Image();
   img.decoding='async';
-  await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('Geed đã nhận được liên kết nhưng không giải mã được ảnh xem trước. Hãy thử mở ảnh ở thẻ Notion.'));img.src=url});
+  await new Promise((resolve,reject)=>{let settled=false;const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);img.onload=null;img.onerror=null;error?reject(error):resolve()};const timer=setTimeout(()=>finish(new Error('Ảnh tải quá lâu (hơn 25 giây). Vật liệu vẫn được giữ; hãy thử lại hoặc kiểm tra liên kết ảnh trong Notion.')),25000);img.onload=()=>finish();img.onerror=()=>finish(new Error('Geed đã nhận được liên kết nhưng không giải mã được ảnh xem trước. Hãy thử mở ảnh ở thẻ Notion.'));img.src=url});
   if(!img.complete||!img.naturalWidth||!img.naturalHeight)throw new Error('Ảnh đã tải nhưng không có kích thước hợp lệ.');
   const localAssetId='private-'+materialId;
   let resource=(resourceLibrary.images||[]).find(entry=>entry.id===localAssetId);
