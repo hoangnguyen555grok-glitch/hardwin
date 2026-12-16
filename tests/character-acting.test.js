@@ -16,7 +16,7 @@ function harness(start = 30, end = 600) {
     },
     writeFaceKey(o, at, patch) { o.keys.push({ frame: at, state: patch }); }
   };
-  const from = html.indexOf("function generateFaceActingKeys(face,style='natural'){");
+  const from = html.indexOf('function buildMotionFrameSchedule(');
   const to = html.indexOf('\nfunction generateFaceBlinkKeys(face){', from);
   assert.ok(from >= 0 && to > from, 'acting helper block exists');
   vm.createContext(context);
@@ -71,7 +71,7 @@ test('body motion presets include a multi-joint speaking gesture sequence', () =
 });
 
 test('dialogue performance combines body speaking preset with linked face acting', () => {
-  assert.ok(html.includes('function generateDialoguePerformance()'));
+  assert.ok(html.includes('async function generateDialoguePerformance()'));
   assert.ok(html.includes("applyCharacterMotionPreset('speak')"));
   assert.ok(html.includes("generateFaceActingKeys(face,'natural')"));
   assert.ok(html.includes('id="dialoguePerformance"'));
