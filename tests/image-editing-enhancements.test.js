@@ -32,7 +32,8 @@ test('image merge is current-frame, guarded and non-destructive', () => {
   const source = html.slice(start, end);
   assert.ok(source.includes("makeObject('image'"));
   assert.ok(source.includes('inFrame:frame,outFrame:frame'));
-  assert.ok(source.includes('item.visible=false'));
+  assert.ok(source.includes('item.hiddenFrames=[...new Set'));
+  assert.ok(content.includes('Array.isArray(o.hiddenFrames)&&o.hiddenFrames.includes(f)'));
   assert.ok(source.includes('drawParallaxLayer(item,frame,false,1,null,objects())'));
   assert.ok(!source.includes('camera=cameraAt(frame)'));
   assert.ok(!source.includes('removeObjectsByIds'));
