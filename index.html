@@ -1053,7 +1053,7 @@ function generateFaceActingKeys(face,style='natural'){
    browTilt:brow,mouthSmile:smile,mouthOpen:0,mouthShape:'auto'
   });count++;
  });
- writeFaceKey(face,end,{eyeLookX:0,eyeLookY:0,eyeOpen:.92,rotation:base.rotation,x:base.x,y:base.y,scale:base.scale,browTilt:0,mouthSmile:0,mouthOpen:0,mouthShape:'auto'});
+ writeFaceKey(face,end,{eyeLookX:0,eyeLookY:0,eyeOpen:.92,rotation:Number(base.rotation)||0,x:Number(base.x)||0,y:Number(base.y)||0,scale:Number(base.scale)||1,browTilt:0,mouthSmile:0,mouthOpen:0,mouthShape:'auto'});
  renderAll();recordHistory();
  toast('Đã tạo '+count+' nhịp diễn xuất '+(style==='thinking'?'suy nghĩ':'tự nhiên')+' · '+(duration/FPS).toFixed(1)+' giây');
  return {keyframes:count+1,startFrame:start,endFrame:end,durationFrames:duration,style};
