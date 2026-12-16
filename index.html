@@ -1216,10 +1216,9 @@ async function mergeSelectedImages(){
   const previousContext=ctx;ctx=outputContext;
   try{
    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);
-   const camera=cameraAt(frame);ctx.save();
-   ctx.translate(W/2+camera.x,H/2+camera.y);ctx.rotate(-camera.rotation*Math.PI/180);ctx.scale(camera.zoom,camera.zoom);ctx.translate(-W/2,-H/2);
+   // Bake artwork in stage coordinates. The merged layer will receive the camera transform
+   // later during normal stage rendering, so do not apply camera motion here a second time.
    ordered.forEach(item=>drawParallaxLayer(item,frame,false,1,null,objects()));
-   ctx.restore();
   }finally{ctx=previousContext}
   let dataUrl;try{dataUrl=output.toDataURL('image/png')}catch(error){throw new Error('Không thể ghép ảnh từ nguồn này do quyền đọc canvas/CORS. Hãy dùng ảnh đã tải vào Geed trước.')}
   const mergedImage=new Image();mergedImage.decoding='async';
@@ -1358,7 +1357,11 @@ function imageEditorSelectionShapePoints(start,end,mode){
  const cx=(left+right)/2,cy=(top+bottom)/2,rx=Math.max(1,(right-left)/2),ry=Math.max(1,(bottom-top)/2);
  return Array.from({length:48},(_,index)=>{const angle=index*Math.PI*2/48;return {x:cx+Math.cos(angle)*rx,y:cy+Math.sin(angle)*ry}});
 }
-function imageEditorHasSelection(state=imageEditorState){return !!state&&state.actions.some(action=>action.type==='selection')}
+function imageEditorHasSelection(state=imageEditorState){
+ if(!state)return false;let active=false;
+ for(const action of state.actions){if(action.type==='selection')active=true;else if(action.type==='clearSelection')active=false}
+ return active;
+}
 function imageEditorRectFromDrag(state,start,end){
  const ratioValue=$('imageEditorRatio').value;
  const ratio=ratioValue==='free'?0:ratioValue==='original'?state.width/state.height:Number(ratioValue)||0;
@@ -1444,6 +1447,8 @@ function imageEditorRebuild(){
    selectionContext.putImageData(maskData,0,0);
   }else if(action.type==='cutSelection'){
    context.save();context.globalCompositeOperation='destination-out';context.globalAlpha=1;context.filter='none';context.drawImage(state.selectionCanvas,0,0);context.restore();
+  }else if(action.type==='clearSelection'){
+   selectionContext.clearRect(0,0,state.width,state.height);
   }
  });
 }
@@ -2044,7 +2049,7 @@ function imageEditorBind(){
  $('imageEditorEllipseSelectMode').onclick=()=>imageEditorSetMode('ellipseSelect');
  $('imageEditorInvertSelection').onclick=imageEditorInvertSelection;
  $('imageEditorCutSelection').onclick=imageEditorCutSelection;
- $('imageEditorClearSelection').onclick=()=>{const s=imageEditorState;if(!s)return;s.actions=s.actions.filter(action=>!['selection','invertSelection','cutSelection'].includes(action.type));s.redo=s.redo.filter(action=>!['selection','invertSelection','cutSelection'].includes(action.type));imageEditorRebuild();renderImageEditor()};
+ $('imageEditorClearSelection').onclick=()=>{const s=imageEditorState;if(!s||s.processing||!imageEditorHasSelection(s))return;s.actions.push({type:'clearSelection'});s.redo=[];imageEditorRebuild();renderImageEditor()};
  $('imageEditorExtractSelection').onclick=imageEditorExtractSelection;
  $('imageEditorCleanEdges').onclick=imageEditorCleanEdges;
  $('imageEditorAutoCutout').onclick=()=>imageEditorAutoCutout();
