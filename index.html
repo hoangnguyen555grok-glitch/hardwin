@@ -439,7 +439,7 @@ body{display:flex;flex-direction:column}
       <input id="audioInput" type="file" accept="audio/*" hidden />
     </div>
     <div class="section" style="flex:1;min-height:0;overflow:auto">
-      <div class="sectiontitle">Scene assets <span class="smallmuted" id="assetCount">0</span></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px"><div class="sectiontitle" style="margin:0">Scene assets <span class="smallmuted" id="assetCount">0</span></div><button id="mergeSelectedImages" type="button" disabled title="Chọn từ 2 đến 12 layer ảnh độc lập để ghép thành một ảnh tĩnh tại frame hiện tại">▣ Ghép ảnh</button></div>
       <div class="assetlist" id="assetList"><div class="empty">Your images, shapes and text<br/>will appear here.</div></div>
     </div>
     <div class="section"><div class="sectiontitle">Symbol library <span class="smallmuted" id="symbolCount">0</span></div><div style="display:flex;gap:6px"><select id="symbolSelect" style="min-width:0;flex:1;background:#111720;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px"><option value="">No symbols</option></select><button id="insertSymbol" title="Insert symbol">＋</button></div></div><div class="section"><div class="sectiontitle">Resource library <span class="smallmuted" id="resourceCount">0</span></div><div class="resource-tools"><button id="importLibraryImage">＋ Image</button><button id="importLibraryFont">＋ Font</button></div><input id="libraryImageInput" type="file" accept="image/*" hidden/><input id="libraryFontInput" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden/><div id="resourceLibraryList"></div><div class="resource-note">Images and fonts are embedded in the project file and can be reused across scenes. Fonts in use cannot be removed.</div></div>
@@ -541,9 +541,13 @@ body{display:flex;flex-direction:column}
   <div class="image-editor-toolbar">
    <button id="imageEditorCropMode" class="active" type="button">▣ Crop</button>
    <button id="imageEditorEraseMode" type="button">⌫ Eraser</button>
-   <button id="imageEditorSelectMode" type="button" title="Vẽ đường bao tự do quanh đầu, tay, chân hoặc bất kỳ vùng nào">◌ Chọn vùng</button>
+   <button id="imageEditorSelectMode" type="button" title="Vẽ đường bao tự do quanh đầu, tay, chân hoặc bất kỳ vùng nào">◌ Lasso</button>
+   <button id="imageEditorRectSelectMode" type="button" title="Chọn vùng hình chữ nhật">▱ Khung</button>
+   <button id="imageEditorEllipseSelectMode" type="button" title="Chọn vùng hình elip">◯ Elip</button>
+   <button id="imageEditorInvertSelection" type="button" disabled>⇄ Đảo vùng</button>
+   <button id="imageEditorCutSelection" type="button" disabled>⌫ Xóa vùng</button>
    <button id="imageEditorClearSelection" type="button" disabled>Bỏ chọn</button>
-   <button id="imageEditorExtractSelection" class="primary" type="button" disabled>Tách vùng thành 2 layer</button>
+   <button id="imageEditorExtractSelection" class="primary" type="button" disabled>Tách thành 2 layer</button>
    <button id="imageEditorCleanEdges" type="button" title="Làm sạch màu viền ở pixel bán trong suốt; giữ nguyên alpha">✧ Remove Edge</button>
    <button id="imageEditorAutoCutout" class="primary" type="button" title="Tách nhân vật toàn thân thành đầu, thân, hai tay và hai chân">✂ Auto Cutout</button>
    <label id="imageEditorRatioLabel">Crop ratio
@@ -1185,7 +1189,52 @@ function draw(exportMode=false,transparent=false,outputScale=1){
  if(!exportMode&&drawing&&drawing.points.length){const a=drawing.points[0],b=drawing.points[drawing.points.length-1];ctx.save();ctx.strokeStyle='#246ee8';ctx.lineWidth=6;ctx.lineCap='round';ctx.lineJoin='round';ctx.setLineDash([8,5]);if(drawing.mode==='rect')ctx.strokeRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x),Math.abs(b.y-a.y));else if(drawing.mode==='circle'){const rx=Math.abs(b.x-a.x)/2,ry=Math.abs(b.y-a.y)/2;ctx.beginPath();ctx.ellipse((a.x+b.x)/2,(a.y+b.y)/2,Math.max(1,Math.min(rx,ry)),Math.max(1,Math.min(rx,ry)),0,0,Math.PI*2);ctx.stroke()}else if(drawing.mode==='pen'){ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(a.x,a.y);for(let i=1;i<drawing.points.length;i++){const p0=drawing.points[i-1],p1=drawing.points[i];ctx.bezierCurveTo(p0.x+(p0.outX||0),p0.y+(p0.outY||0),p1.x+(p1.inX||0),p1.y+(p1.inY||0),p1.x,p1.y)}ctx.stroke();drawing.points.forEach(p=>{ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(p.x,p.y,4,0,Math.PI*2);ctx.fill();ctx.stroke()})}else if(drawing.mode==='bone'){ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.fillStyle='#e4b45e';ctx.beginPath();ctx.arc(a.x,a.y,7,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(b.x,b.y,8,0,Math.PI*2);ctx.fill()}else if(drawing.mode==='polygon'||drawing.mode==='star'){const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2,rx=Math.max(2,Math.abs(b.x-a.x)/2),ry=Math.max(2,Math.abs(b.y-a.y)/2),count=drawing.mode==='star'?10:6;ctx.beginPath();for(let i=0;i<count;i++){const angle=-Math.PI/2+i*Math.PI*2/count,r=drawing.mode==='star'&&i%2===1?.42:1,x=cx+Math.cos(angle)*rx*r,y=cy+Math.sin(angle)*ry*r;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.closePath();ctx.stroke()}else{ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(a.x,a.y);drawing.points.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.stroke()}ctx.restore()}
  ctx.restore();
 }
-function renderLayers(){const list=$('assetList');$('assetCount').textContent=objects().length;if(!objects().length){list.innerHTML='<div class="empty">Your images, shapes and text<br/>will appear here.</div>'}else{list.innerHTML='';objects().forEach(o=>{const el=document.createElement('div');el.className='assetitem'+(selectedIds.includes(o.id)?' layeritem selected':'');el.innerHTML=`<span class="thumb">${o.isCharacter?'🧍':o.type==='audio'?'♫':o.type==='bone'?'⌁':o.type==='text'?'T':o.type==='image'?'▧':o.type==='circle'?'●':o.type==='path'?'✎':'▰'}</span><span class="itemname"></span><button class="layerToggle" title="${o.visible?'Hide':'Show'}" style="padding:3px 5px;font-size:10px">${o.visible?'◉':'○'}</button><button class="layerLock" title="${o.locked?'Unlock':'Lock'}" style="padding:3px 5px;font-size:10px">${o.locked?'🔒':'◇'}</button>`;el.querySelector('.itemname').textContent=(o.parentId?'↳ ':'')+o.name;el.style.marginLeft=(layerDepth(o,objects())*14)+'px';el.title=o.parentId?'Child layer · parent: '+(objects().find(x=>x.id===o.parentId)?.name||'unknown'):'Root layer';el.onclick=e=>{const members=o.groupId?objects().filter(x=>x.groupId===o.groupId).map(x=>x.id):[o.id];if(e.ctrlKey||e.metaKey||e.shiftKey){const set=new Set(selectedIds);if(members.every(id=>set.has(id)))members.forEach(id=>set.delete(id));else members.forEach(id=>set.add(id));selectedIds=[...set];selectedId=selectedIds.includes(o.id)?o.id:(selectedIds[0]||null)}else{selectedIds=members;selectedId=o.id}renderAll()};el.querySelector('.layerToggle').onclick=e=>{e.stopPropagation();o.visible=!o.visible;renderAll()};el.querySelector('.layerLock').onclick=e=>{e.stopPropagation();o.locked=!o.locked;renderAll()};list.appendChild(el)})}}
+
+function selectedImagesCanMerge(){
+ const items=selectedObjects(),ids=new Set(items.map(item=>item.id)),all=objects();
+ if(items.length<2||items.length>12)return false;
+ if(items.some(item=>item.type!=='image'||item.parentId||item.isCharacter||item.characterRig||item.meshSkinning||item.isMask||rawMaskEntries(item).length||Number(item.parallax??1)!==1||item.visible===false||frame<(item.inFrame??0)||frame>(item.outFrame??MAX)))return false;
+ if(all.some(item=>item.parentId&&ids.has(item.parentId)))return false;
+ return true;
+}
+async function mergeSelectedImages(){
+ if(symbolEditId){toast('Thoát MovieClip Edit trước khi ghép ảnh.');return}
+ const items=selectedObjects();
+ if(!selectedImagesCanMerge()){toast('Chọn từ 2 đến 12 layer ảnh độc lập, đang hiển thị và không gắn rig/mask để ghép.');return}
+ const button=$('mergeSelectedImages');if(button)button.disabled=true;
+ const ordered=objects().filter(item=>items.some(picked=>picked.id===item.id));
+ const output=document.createElement('canvas');output.width=W;output.height=H;
+ try{
+  for(const item of ordered){
+   if(item.img?.complete&&item.img.naturalWidth)continue;
+   const source=item.dataUrl||item.img?.src;if(!source)throw new Error('Layer '+(item.name||'ảnh')+' không có nguồn ảnh để ghép.');
+   const image=new Image();image.decoding='async';if(source.startsWith('https://'))image.crossOrigin='anonymous';
+   await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error('Không tải được layer '+(item.name||'ảnh')+'.'));image.src=source});
+   item.img=image;
+  }
+  const outputContext=output.getContext('2d');if(!outputContext)throw new Error('Không tạo được canvas ghép ảnh.');
+  const previousContext=ctx;ctx=outputContext;
+  try{
+   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);
+   const camera=cameraAt(frame);ctx.save();
+   ctx.translate(W/2+camera.x,H/2+camera.y);ctx.rotate(-camera.rotation*Math.PI/180);ctx.scale(camera.zoom,camera.zoom);ctx.translate(-W/2,-H/2);
+   ordered.forEach(item=>drawParallaxLayer(item,frame,false,1,null,objects()));
+   ctx.restore();
+  }finally{ctx=previousContext}
+  let dataUrl;try{dataUrl=output.toDataURL('image/png')}catch(error){throw new Error('Không thể ghép ảnh từ nguồn này do quyền đọc canvas/CORS. Hãy dùng ảnh đã tải vào Geed trước.')}
+  const mergedImage=new Image();mergedImage.decoding='async';
+  await new Promise((resolve,reject)=>{mergedImage.onload=resolve;mergedImage.onerror=()=>reject(new Error('Không thể đọc ảnh ghép vừa tạo.'));mergedImage.src=dataUrl});
+  const mergedName='Ghép ảnh · Frame '+(frame+1);
+  const merged=makeObject('image',{name:mergedName,x:W/2,y:H/2,width:W,height:H,scale:1,rotation:0,opacity:1,parallax:1,src:mergedName,img:mergedImage,dataUrl,inFrame:frame,outFrame:frame,visible:true,locked:false});
+  ordered.forEach(item=>{item.visible=false;item.name=(item.name||'Image')+' · bản gốc';});
+  renderAll();recordHistory();
+  toast('Đã ghép '+ordered.length+' ảnh thành một layer tĩnh ở frame '+(frame+1)+' · các layer gốc được giữ ẩn, không bị xóa. Dùng Undo để quay lại.');
+  return merged;
+ }catch(error){toast(error?.message||'Không thể ghép các ảnh đã chọn.')}
+ finally{output.width=0;output.height=0;if(button)button.disabled=!selectedImagesCanMerge()}
+}
+
+function renderLayers(){const list=$('assetList');$('assetCount').textContent=objects().length;const mergeButton=$('mergeSelectedImages');if(mergeButton)mergeButton.disabled=!selectedImagesCanMerge();if(!objects().length){list.innerHTML='<div class="empty">Your images, shapes and text<br/>will appear here.</div>'}else{list.innerHTML='';objects().forEach(o=>{const el=document.createElement('div');el.className='assetitem'+(selectedIds.includes(o.id)?' layeritem selected':'');el.innerHTML=`<span class="thumb">${o.isCharacter?'🧍':o.type==='audio'?'♫':o.type==='bone'?'⌁':o.type==='text'?'T':o.type==='image'?'▧':o.type==='circle'?'●':o.type==='path'?'✎':'▰'}</span><span class="itemname"></span><button class="layerToggle" title="${o.visible?'Hide':'Show'}" style="padding:3px 5px;font-size:10px">${o.visible?'◉':'○'}</button><button class="layerLock" title="${o.locked?'Unlock':'Lock'}" style="padding:3px 5px;font-size:10px">${o.locked?'🔒':'◇'}</button>`;el.querySelector('.itemname').textContent=(o.parentId?'↳ ':'')+o.name;el.style.marginLeft=(layerDepth(o,objects())*14)+'px';el.title=o.parentId?'Child layer · parent: '+(objects().find(x=>x.id===o.parentId)?.name||'unknown'):'Root layer';el.onclick=e=>{const members=o.groupId?objects().filter(x=>x.groupId===o.groupId).map(x=>x.id):[o.id];if(e.ctrlKey||e.metaKey||e.shiftKey){const set=new Set(selectedIds);if(members.every(id=>set.has(id)))members.forEach(id=>set.delete(id));else members.forEach(id=>set.add(id));selectedIds=[...set];selectedId=selectedIds.includes(o.id)?o.id:(selectedIds[0]||null)}else{selectedIds=members;selectedId=o.id}renderAll()};el.querySelector('.layerToggle').onclick=e=>{e.stopPropagation();o.visible=!o.visible;renderAll()};el.querySelector('.layerLock').onclick=e=>{e.stopPropagation();o.locked=!o.locked;renderAll()};list.appendChild(el)})}}
 function commitPathPoints(o,points){
  const st=currentState(o);st.points=points.map(p=>({...p}));
  const key=o.keys.find(k=>k.frame===frame);if(key)key.state=st;else o.keys.push({frame,state:st,easing:easingAt(o,frame)});
@@ -1294,13 +1343,22 @@ function imageEditorSetMode(mode){
  $('imageEditorCropMode').classList.toggle('active',mode==='crop');
  $('imageEditorEraseMode').classList.toggle('active',mode==='eraser');
  $('imageEditorSelectMode').classList.toggle('active',mode==='lasso');
+ $('imageEditorRectSelectMode').classList.toggle('active',mode==='rectSelect');
+ $('imageEditorEllipseSelectMode').classList.toggle('active',mode==='ellipseSelect');
  $('imageEditorRatioLabel').hidden=mode!=='crop';
  $('imageEditorResetCrop').hidden=mode!=='crop';
  $('imageEditorBrushLabel').hidden=mode!=='eraser';
  $('imageEditorCanvas').style.cursor=mode==='eraser'?'none':'crosshair';
- $('imageEditorStatus').textContent=mode==='crop'?'Kéo để tạo vùng cắt':mode==='eraser'?'Tô lên pixel cần xóa thành trong suốt':'Vẽ một nét khép kín quanh bộ phận cần tách; có thể cộng nhiều vùng.';
+ $('imageEditorStatus').textContent=mode==='crop'?'Kéo để tạo vùng cắt':mode==='eraser'?'Tô lên pixel cần xóa thành trong suốt':mode==='rectSelect'?'Kéo để chọn vùng hình chữ nhật':mode==='ellipseSelect'?'Kéo để chọn vùng hình elip':'Vẽ bao quanh bộ phận cần tách; có thể cộng nhiều vùng.';
  renderImageEditor();
 }
+function imageEditorSelectionShapePoints(start,end,mode){
+ const left=Math.min(start.x,end.x),right=Math.max(start.x,end.x),top=Math.min(start.y,end.y),bottom=Math.max(start.y,end.y);
+ if(mode==='rectSelect')return [{x:left,y:top},{x:right,y:top},{x:right,y:bottom},{x:left,y:bottom}];
+ const cx=(left+right)/2,cy=(top+bottom)/2,rx=Math.max(1,(right-left)/2),ry=Math.max(1,(bottom-top)/2);
+ return Array.from({length:48},(_,index)=>{const angle=index*Math.PI*2/48;return {x:cx+Math.cos(angle)*rx,y:cy+Math.sin(angle)*ry}});
+}
+function imageEditorHasSelection(state=imageEditorState){return !!state&&state.actions.some(action=>action.type==='selection')}
 function imageEditorRectFromDrag(state,start,end){
  const ratioValue=$('imageEditorRatio').value;
  const ratio=ratioValue==='free'?0:ratioValue==='original'?state.width/state.height:Number(ratioValue)||0;
@@ -1380,6 +1438,13 @@ function imageEditorRebuild(){
   if(action.type==='stroke')imageEditorPaintStroke(context,action.stroke);
   else if(action.type==='edge')imageEditorDefringe(context,state.width,state.height,action.strength,action.radius);
   else if(action.type==='selection')imageEditorPaintSelection(selectionContext,action.points);
+  else if(action.type==='invertSelection'){
+   const maskData=selectionContext.getImageData(0,0,state.width,state.height),pixels=maskData.data;
+   for(let i=3;i<pixels.length;i+=4)pixels[i]=255-pixels[i];
+   selectionContext.putImageData(maskData,0,0);
+  }else if(action.type==='cutSelection'){
+   context.save();context.globalCompositeOperation='destination-out';context.globalAlpha=1;context.filter='none';context.drawImage(state.selectionCanvas,0,0);context.restore();
+  }
  });
 }
 
@@ -1858,9 +1923,20 @@ function imageEditorUpdateHistoryButtons(){
  const state=imageEditorState;if(!state)return;
  $('imageEditorUndo').disabled=!state.actions.length;
  $('imageEditorRedo').disabled=!state.redo.length;
- const hasSelection=state.actions.some(action=>action.type==='selection');
- $('imageEditorClearSelection').disabled=!hasSelection;
- $('imageEditorExtractSelection').disabled=!hasSelection||state.processing===true;
+ const hasSelection=imageEditorHasSelection(state),busy=state.processing===true;
+ $('imageEditorClearSelection').disabled=!hasSelection||busy;
+ $('imageEditorInvertSelection').disabled=!hasSelection||busy;
+ $('imageEditorCutSelection').disabled=!hasSelection||busy;
+ $('imageEditorExtractSelection').disabled=!hasSelection||busy;
+}
+function imageEditorInvertSelection(){
+ const state=imageEditorState;if(!state||state.processing||!imageEditorHasSelection(state))return;
+ if(state.width*state.height>12000000){toast('Ảnh quá lớn để đảo vùng chọn an toàn.');return}
+ state.actions.push({type:'invertSelection'});state.redo=[];imageEditorRebuild();renderImageEditor();toast('Đã đảo vùng chọn.');
+}
+function imageEditorCutSelection(){
+ const state=imageEditorState;if(!state||state.processing||!imageEditorHasSelection(state))return;
+ state.actions.push({type:'cutSelection'});state.redo=[];imageEditorRebuild();renderImageEditor();toast('Đã xóa pixel trong vùng chọn thành trong suốt · dùng Apply để lưu lên layer.');
 }
 function imageEditorPoint(event){
  const state=imageEditorState,rect=$('imageEditorCanvas').getBoundingClientRect();
@@ -1878,10 +1954,10 @@ function renderImageEditor(){
   overlayContext.globalCompositeOperation='destination-in';overlayContext.drawImage(state.selectionCanvas,0,0,vw,vh);
   context.drawImage(overlay,0,0);
  }
- if(state.mode==='lasso'&&state.activeLasso?.length){
+ if(['lasso','rectSelect','ellipseSelect'].includes(state.mode)&&state.activeLasso?.length){
   context.save();context.beginPath();context.moveTo(state.activeLasso[0].x*vw/state.width,state.activeLasso[0].y*vh/state.height);
   state.activeLasso.slice(1).forEach(point=>context.lineTo(point.x*vw/state.width,point.y*vh/state.height));
-  context.strokeStyle='#70b7ff';context.lineWidth=2;context.setLineDash([6,4]);context.stroke();context.restore();
+  context.closePath();context.strokeStyle='#70b7ff';context.lineWidth=2;context.setLineDash([6,4]);context.stroke();context.restore();
  }
  if(state.mode==='crop'){
   const c=state.crop,sx=vw/state.width,sy=vh/state.height,x=c.x*sx,y=c.y*sy,w=c.w*sx,h=c.h*sy;
@@ -1964,7 +2040,11 @@ function imageEditorBind(){
  $('imageEditorCropMode').onclick=()=>imageEditorSetMode('crop');
  $('imageEditorEraseMode').onclick=()=>imageEditorSetMode('eraser');
  $('imageEditorSelectMode').onclick=()=>imageEditorSetMode('lasso');
- $('imageEditorClearSelection').onclick=()=>{const s=imageEditorState;if(!s)return;s.actions=s.actions.filter(action=>action.type!=='selection');s.redo=s.redo.filter(action=>action.type!=='selection');imageEditorRebuild();renderImageEditor()};
+ $('imageEditorRectSelectMode').onclick=()=>imageEditorSetMode('rectSelect');
+ $('imageEditorEllipseSelectMode').onclick=()=>imageEditorSetMode('ellipseSelect');
+ $('imageEditorInvertSelection').onclick=imageEditorInvertSelection;
+ $('imageEditorCutSelection').onclick=imageEditorCutSelection;
+ $('imageEditorClearSelection').onclick=()=>{const s=imageEditorState;if(!s)return;s.actions=s.actions.filter(action=>!['selection','invertSelection','cutSelection'].includes(action.type));s.redo=s.redo.filter(action=>!['selection','invertSelection','cutSelection'].includes(action.type));imageEditorRebuild();renderImageEditor()};
  $('imageEditorExtractSelection').onclick=imageEditorExtractSelection;
  $('imageEditorCleanEdges').onclick=imageEditorCleanEdges;
  $('imageEditorAutoCutout').onclick=()=>imageEditorAutoCutout();
@@ -1979,13 +2059,14 @@ function imageEditorBind(){
   const s=imageEditorState;if(!s)return;event.preventDefault();const p=imageEditorPoint(event);
   try{preview.setPointerCapture(event.pointerId)}catch(err){}
   if(s.mode==='crop'){s.drag={start:p};s.crop={x:p.x,y:p.y,w:1,h:1};renderImageEditor()}
-  else if(s.mode==='lasso'){s.activeLasso=[p];s.redo=[];s.cursor=p;renderImageEditor()}
+  else if(['lasso','rectSelect','ellipseSelect'].includes(s.mode)){s.activeSelectionStart=p;s.activeLasso=[p];s.redo=[];s.cursor=p;renderImageEditor()}
   else{s.activeStroke={size:s.brushSize,points:[p]};s.redo=[];const c=s.workCanvas.getContext('2d');imageEditorPaintStroke(c,s.activeStroke);s.cursor=p;renderImageEditor()}
  });
  preview.addEventListener('pointermove',event=>{
   const s=imageEditorState;if(!s)return;const p=imageEditorPoint(event);s.cursor=p;
   if(s.mode==='crop'&&s.drag){s.crop=imageEditorRectFromDrag(s,s.drag.start,p);renderImageEditor();return}
   if(s.mode==='lasso'&&s.activeLasso){const last=s.activeLasso[s.activeLasso.length-1];if(Math.hypot(p.x-last.x,p.y-last.y)>2){s.activeLasso.push(p);renderImageEditor()}return}
+  if((s.mode==='rectSelect'||s.mode==='ellipseSelect')&&s.activeSelectionStart){s.activeLasso=imageEditorSelectionShapePoints(s.activeSelectionStart,p,s.mode);renderImageEditor();return}
   if(s.mode==='eraser'&&s.activeStroke){s.activeStroke.points.push(p);const c=s.workCanvas.getContext('2d');imageEditorPaintStroke(c,{size:s.activeStroke.size,points:[s.activeStroke.points[s.activeStroke.points.length-2],p]});renderImageEditor();return}
   if(s.mode==='eraser')renderImageEditor();
  });
@@ -1993,7 +2074,7 @@ function imageEditorBind(){
   const s=imageEditorState;if(!s)return;
   if(s.drag){s.drag=null;renderImageEditor()}
   if(s.activeStroke){if(s.activeStroke.points.length)s.actions.push({type:'stroke',stroke:s.activeStroke});s.activeStroke=null;renderImageEditor()}
-  if(s.activeLasso){if(s.activeLasso.length>=3){s.actions.push({type:'selection',points:s.activeLasso.map(point=>({...point}))});imageEditorRebuild()}s.activeLasso=null;renderImageEditor()}
+  if(s.activeLasso){if(s.activeLasso.length>=3){s.actions.push({type:'selection',points:s.activeLasso.map(point=>({...point}))});imageEditorRebuild()}s.activeLasso=null;s.activeSelectionStart=null;renderImageEditor()}
  };
  preview.addEventListener('pointerup',finish);preview.addEventListener('pointercancel',finish);preview.addEventListener('pointerleave',()=>{if(imageEditorState?.mode==='eraser'&&!imageEditorState.activeStroke){imageEditorState.cursor=null;renderImageEditor()}});
 }
