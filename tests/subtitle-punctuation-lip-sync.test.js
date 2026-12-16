@@ -10,10 +10,10 @@ const editor = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8')
 
 function loadSubtitleWordTimings() {
   const start = editor.indexOf('function subtitleWordTimings(');
-  const end = editor.indexOf('\\nfunction createSubtitleVisemeKeys', start);
+  const end = editor.indexOf('\nfunction createSubtitleVisemeKeys', start);
   assert.ok(start >= 0 && end > start, 'subtitle timing helper should exist');
   const sandbox = {};
-  vm.runInNewContext(editor.slice(start, end) + '\\nglobalThis.subtitleWordTimings = subtitleWordTimings;', sandbox);
+  vm.runInNewContext(editor.slice(start, end) + '\nglobalThis.subtitleWordTimings = subtitleWordTimings;', sandbox);
   return sandbox.subtitleWordTimings;
 }
 
@@ -40,12 +40,12 @@ test('comma and sentence punctuation reserve closed-mouth pause time', () => {
 });
 
 test('subtitle lip-sync closes the mouth during punctuation pauses', () => {
-  assert.match(editor, /const timings=subtitleWordTimings\\(cue\\.text,start,end\\)/);
-  assert.match(editor, /if\\(timing\\.pause\\)\\{keyframes\\.set\\(timing\\.start,\\{mouthShape:'M',mouthOpen:0,mouthSmile:0\\}\\);continue\\}/);
+  assert.match(editor, /const timings=subtitleWordTimings\(cue\.text,start,end\)/);
+  assert.match(editor, /if\(timing\.pause\)\{keyframes\.set\(timing\.start,\{mouthShape:'M',mouthOpen:0,mouthSmile:0\}\);continue\}/);
 });
 
 test('editor inline JavaScript remains syntactically valid', () => {
-  const match = editor.match(/<script>\\s*([\\s\\S]*?)<\\/script>/);
+  const match = editor.match(/<script>\s*([\s\S]*?)<\/script>/);
   assert.ok(match, 'editor inline script should exist');
   assert.doesNotThrow(() => new vm.Script(match[1], { filename: 'index.html inline script' }));
 });
