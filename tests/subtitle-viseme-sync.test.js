@@ -66,7 +66,7 @@ test('SRT cues create timeline keys aligned to subtitle timestamps and clip offs
 
 test('subtitle synchronization refuses a track with no overlapping timed captions',()=>{
  const {api}=loadSubtitleHelpers({id:'voice',type:'audio',audioStartFrame:120,outFrame:300,audioOffsetFrame:0});
- assert.throws(()=>api.createSubtitleVisemeKeys({type:'face',keys:[]},'voice','1\n00:00:20,000 --> 00:00:21,000\nHello'),/không trùng thời gian/);
+ assert.throws(()=>api.createSubtitleVisemeKeys({type:'face',keys:[]},'voice','1\n00:00:20,000 --> 00:00:21,000\nHello'),/trùng thời gian/i);
 });
 
 test('Face Rig exposes SRT/VTT import and timestamp sync controls',()=>{
