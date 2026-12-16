@@ -3942,15 +3942,24 @@ async function bridgeAddCommunityAsset(args={}){
 const privateMaterialObjectUrls = new Map();
 
 async function fetchPrivateMaterialImageUrl(materialId){
- const token=await window.GeedHardwinAuth?.getAccessToken?.();
- const operatorReady=await window.GeedHardwinAuth?.isOperatorAuthenticated?.();
- if(!token&&!operatorReady)throw new Error('Hãy đăng nhập Google hoặc mở phiên điều khiển để tải ảnh Notion vào Edit.');
- const authHeaders=token?{authorization:'Bearer '+token}:{};
- const response=await fetch('/api/materials/file?id='+encodeURIComponent(materialId),{
-  method:'GET',headers:authHeaders,cache:'no-store'
+ const auth=window.GeedHardwinAuth;
+ if(!auth||typeof auth.getAccessToken!=='function')throw new Error('Hệ thống đăng nhập chưa tải xong. Hãy đợi một chút rồi thử lại, không cần đăng nhập lại.');
+ let token=await auth.getAccessToken();
+ const operatorReady=await auth.isOperatorAuthenticated?.();
+ if(!token&&!operatorReady)throw new Error('Phiên Google chưa sẵn sàng. Hãy đợi trạng thái tài khoản cập nhật rồi thử lại.');
+ const request=()=>fetch('/api/materials/file?id='+encodeURIComponent(materialId),{
+  method:'GET',headers:token?{authorization:'Bearer '+token}:{},credentials:'same-origin',cache:'no-store'
  });
+ let response=await request();
+ // A tab may remain open past the token's lifetime. Refresh once and retry
+ // the exact same private image request before asking the user to sign in.
+ if(response.status===401&&token){
+  token=await auth.getAccessToken({forceRefresh:true});
+  if(token)response=await request();
+ }
  if(!response.ok){
   const payload=await response.json().catch(()=>({}));
+  if(response.status===401)throw new Error('Phiên đăng nhập cần được làm mới. Hãy tải lại trang sau khi tài khoản Google đã kết nối.');
   throw new Error(payload.error||'Không tải được ảnh gốc từ Notion.');
  }
  const blob=await response.blob();
