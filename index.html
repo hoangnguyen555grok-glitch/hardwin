@@ -2729,8 +2729,8 @@ async function exportVideo(previewMode=false){
  recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
  recorder.onerror=()=>{videoExportState='error';toast('Video export encountered an error');if(recorder.state!=='inactive'){try{recorder.stop()}catch(err){finish()}}else finish()};
  recorder.onstop=finish;recorder.start();
- let sceneCursor=0,frameCursor=0;
- const renderNext=()=>{if(finished)return;if(sceneCursor>=sceneCount){if(recorder.state!=='inactive')recorder.stop();return}const sceneDuration=sceneDurations[sceneCursor]||1,sceneMax=FPS*sceneDuration,framesPerScene=Math.ceil((sceneMax+1)*fps/FPS);DURATION=sceneDuration;MAX=sceneMax;const sourceFrame=Math.min(sceneMax,Math.round(frameCursor*FPS/fps));if(frameCursor===0)audioPlayers.forEach(player=>{player.pause();try{player.currentTime=0}catch(err){}});frame=sourceFrame;sceneIndex=sceneCursor;if(frameCursor===0)syncAudioPlayback(true);else syncAudioPlayback();const previous=ctx;ctx=exportContext;try{draw(true,false,scale)}finally{ctx=previous}frameCursor++;if(frameCursor>=framesPerScene){sceneCursor++;frameCursor=0}renderTimer=setTimeout(renderNext,1000/fps)};
+ let sceneCursor=0,frameCursor=0,nextFrameAt=performance.now();
+ const renderNext=()=>{if(finished)return;if(sceneCursor>=sceneCount){if(recorder.state!=='inactive')recorder.stop();return}const sceneDuration=sceneDurations[sceneCursor]||1,sceneMax=FPS*sceneDuration,framesPerScene=Math.ceil((sceneMax+1)*fps/FPS);DURATION=sceneDuration;MAX=sceneMax;const sourceFrame=Math.min(sceneMax,frameCursor*FPS/fps);if(frameCursor===0)audioPlayers.forEach(player=>{player.pause();try{player.currentTime=0}catch(err){}});frame=sourceFrame;sceneIndex=sceneCursor;if(frameCursor===0)syncAudioPlayback(true);else syncAudioPlayback();const previous=ctx;ctx=exportContext;try{draw(true,false,scale)}finally{ctx=previous}frameCursor++;if(frameCursor>=framesPerScene){sceneCursor++;frameCursor=0}nextFrameAt+=1000/fps;renderTimer=setTimeout(renderNext,Math.max(0,nextFrameAt-performance.now()))};
  renderNext();
 }
 $('exportVideo').onclick=()=>exportVideo(false);
