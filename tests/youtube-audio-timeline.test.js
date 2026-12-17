@@ -178,7 +178,7 @@ test('YouTube source range time helpers parse and format mm:ss values', () => {
   assert.ok(start >= 0 && end > start, 'source time helpers exist');
   const context = { FPS: 30 };
   vm.createContext(context);
-  vm.runInContext(html.slice(start, end) + '\\nglobalThis.fmt=formatMediaTime;globalThis.parse=parseMediaTime;', context);
+  vm.runInContext(html.slice(start, end) + '\nglobalThis.fmt=formatMediaTime;globalThis.parse=parseMediaTime;', context);
   assert.equal(context.parse('01:50.00'), 110);
   assert.equal(context.parse('01:55.00') - context.parse('01:50.00'), 5);
   assert.equal(context.fmt(115), '01:55.00');
