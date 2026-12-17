@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111923">
+<title>Kho nhạc · Geed Hardwin</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1119;--panel:#151e2a;--panel2:#1b2736;--line:#2d3b4f;--text:#edf3fb;--muted:#9aa9bc;--blue:#75a9f8;--green:#74d6a2;--orange:#f4bd77}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#1b2b41 0,#0c1119 54%);color:var(--text);font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+a{color:#a9c9ff}button,input,select{font:inherit}button{border:1px solid var(--line);border-radius:9px;padding:9px 13px;background:#202d3e;color:var(--text);cursor:pointer}button:hover{border-color:#6d91c2}button:disabled{opacity:.45;cursor:not-allowed}.primary{background:#315e9d;border-color:#477fc6;color:white;font-weight:700}.quiet{background:transparent}.danger-note{color:#ffcf9a}
+header{height:62px;border-bottom:1px solid #2a394d;background:#111a26eF;display:flex;align-items:center;justify-content:space-between;padding:0 max(18px,calc((100vw - 1220px)/2));position:sticky;top:0;z-index:5;backdrop-filter:blur(16px)}
+.brand{display:flex;align-items:center;gap:11px;font-weight:800}.brand-mark{width:35px;height:35px;border-radius:11px;background:#233d60;display:grid;place-items:center;font-size:20px}.toplinks{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+main{max-width:1220px;margin:26px auto;padding:0 18px 55px}.hero{display:flex;justify-content:space-between;gap:20px;align-items:flex-end;margin-bottom:20px}.eyebrow{color:#9bb9e4;font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase}.hero h1{font-size:clamp(26px,4vw,38px);margin:5px 0 5px}.hero p{color:var(--muted);margin:0;max-width:670px}.notion-link{white-space:nowrap}
+.grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(310px,.92fr);gap:16px;align-items:start}.panel{border:1px solid var(--line);background:linear-gradient(160deg,#182332,#121a25);border-radius:16px;padding:18px;box-shadow:0 20px 55px #0002}.panel h2{font-size:17px;margin:0 0 4px}.sub{font-size:12px;color:var(--muted);margin:0 0 16px}.tabs{display:flex;gap:7px;margin:12px 0 16px}.tabs button{flex:1}.tabs button.active{background:#2a4569;border-color:#5a87c1;color:#fff}
+.field{display:grid;gap:6px;margin:12px 0}.field label{font-size:12px;color:#c1cfdf;font-weight:650}.field input,.field select{width:100%;padding:11px 12px;border:1px solid #3b4d64;border-radius:9px;background:#0e1621;color:var(--text);outline:none}.field input:focus{border-color:#77aaf6;box-shadow:0 0 0 3px #77aaf622}.field small{color:var(--muted);font-size:11px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.notice{border:1px solid #3c5b80;background:#1b3048;border-radius:10px;padding:11px 12px;color:#d5e4f7;font-size:12px;margin:12px 0}.notice.warn{border-color:#775b39;background:#382b1d;color:#ffdfb8}
+.preview{margin-top:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0d1520;min-height:92px}.preview iframe{display:block;width:min(100%,560px);aspect-ratio:16/9;min-height:200px;border:0;border-radius:9px;background:#05080d;margin:4px auto}.preview audio{width:100%;margin-top:7px}.empty{color:var(--muted);font-size:12px;padding:18px;text-align:center}
+.status{margin:10px 0 0;min-height:22px;color:#9edcba;font-size:12px}.status.error{color:#ffb39e}.library-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.library-head h2{margin:0}.count{color:var(--muted);font-size:11px}.library-list{display:grid;gap:9px;max-height:650px;overflow:auto}.item{border:1px solid var(--line);background:#111a26;border-radius:12px;padding:12px;display:grid;gap:7px}.item-title{font-weight:700;overflow-wrap:anywhere}.item-meta{display:flex;gap:7px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:11px}.pill{border:1px solid #415672;border-radius:20px;padding:2px 8px;color:#c5d8f1}.item-actions{display:flex;gap:7px;flex-wrap:wrap}.foot{color:var(--muted);font-size:11px;margin-top:14px}
+[hidden]{display:none!important}
+@media(max-width:820px){.grid{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}.notion-link{white-space:normal}header{padding:0 14px}.toplinks .hide-mobile{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="brand-mark">♫</span><span>Geed Hardwin <span style="color:#8ca2bf;font-weight:500">/ Kho nhạc</span></span></div>
+  <div class="toplinks"><span id="accountStatus" style="font-size:11px;color:#9aa9bc">Đang kết nối tài khoản…</span><a class="hide-mobile" href="https://app.notion.com/p/439d38d6eafa81de9b4bf8d755853988?pvs=204" target="_blank" rel="noopener">Notion</a><button class="quiet" id="backToEditor">← Trở lại Editor</button></div>
+</header>
+<main>
+  <div class="hero">
+    <div><div class="eyebrow">Notion-first · URL only</div><h1>Kho nhạc & âm thanh</h1><p>Quản lý nhạc bằng đường dẫn. Không tải bản sao media lên Geed hoặc Vercel. Chọn tệp âm thanh trực tiếp có quyền sử dụng để ghép vào hoạt hình.</p></div>
+    <a class="notion-link" href="https://app.notion.com/p/439d38d6eafa81de9b4bf8d755853988?pvs=204" target="_blank" rel="noopener">Mở kho nhạc trong Notion ↗</a>
+  </div>
+  <div class="grid">
+    <section class="panel">
+      <h2>Thêm nhạc bằng liên kết</h2>
+      <p class="sub">Chọn YouTube để lưu/xem tham khảo, hoặc URL tệp âm thanh HTTPS để sử dụng trong timeline.</p>
+      <div class="tabs" role="tablist"><button id="youtubeTab" class="active" type="button">YouTube tham khảo</button><button id="audioTab" type="button">Tệp âm thanh ghép phim</button></div>
+
+      <section id="youtubePane">
+        <div class="field"><label for="youtubeUrl">Đường link YouTube</label><input id="youtubeUrl" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="url"></div>
+        <div class="field"><label for="youtubeName">Tên hiển thị trong kho</label><input id="youtubeName" maxlength="120" placeholder="Tên bài nhạc (có thể để trống)"></div>
+        <div class="notice warn">YouTube chỉ được lưu như liên kết tham khảo và phát bằng trình phát video YouTube nguyên bản. Không thể tách riêng âm thanh từ YouTube để đưa thành track hoặc xuất phim.</div>
+        <div class="actions"><button class="primary" id="previewYoutube" type="button">Hiện video xem trước</button><button id="saveYoutube" type="button">Lưu liên kết vào kho</button></div>
+        <div class="preview" id="youtubePreview"><div class="empty">Video YouTube sẽ hiện ở đây sau khi bạn dán liên kết và chọn xem trước.</div></div>
+      </section>
+
+      <section id="audioPane" hidden>
+        <div class="field"><label for="audioUrl">URL tệp âm thanh trực tiếp (HTTPS)</label><input id="audioUrl" type="url" inputmode="url" placeholder="https://cdn.example.com/music/song.mp3" autocomplete="url"></div>
+        <div class="field"><label for="audioName">Tên bản nhạc</label><input id="audioName" maxlength="120" placeholder="Tên bản nhạc"></div>
+        <div class="field"><label for="audioLicense">Quyền sử dụng</label><select id="audioLicense"><option>Cần kiểm tra</option><option>Được cấp phép</option><option>Miễn phí</option><option>Tự tạo</option></select></div>
+        <div class="notice">Dùng URL tệp MP3, M4A, WAV, OGG… từ máy chủ công khai có bật CORS. Máy chủ cần cho phép Geed phát và thu âm thanh khi xuất video. Geed không tải hay lưu bản sao tệp.</div>
+        <div class="actions"><button class="primary" id="previewAudio" type="button">Kiểm tra & nghe thử</button><button id="saveAudio" type="button">Lưu vào kho nhạc</button></div>
+        <div class="preview" id="audioPreview"><div class="empty">Dán URL tệp âm thanh để nghe thử trước.</div></div>
+        <div class="foot">Chỉ đưa vào timeline các bản nhạc do bạn tự tạo, được cấp phép hoặc được quyền sử dụng.</div>
+      </section>
+      <p class="status" id="composerStatus" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="panel">
+      <div class="library-head"><div><h2>Nhạc của dự án</h2><div class="count" id="libraryCount">Đang tải danh sách…</div></div><button id="refreshLibrary" type="button" aria-label="Làm mới kho nhạc">↻</button></div>
+      <div class="library-list" id="libraryList"><div class="empty">Đang đọc kho Notion…</div></div>
+      <p class="foot">Danh sách lấy trực tiếp từ database Thư viện vật liệu. Chỉ lưu metadata và URL; không nhân bản tệp media.</p>
+    </section>
+  </div>
+</main>
+<script type="module" src="/lib/supabase-auth.js"></script>
+<script type="module">
+import { youtubeVideoId, normalizeDirectAudioUrl } from '/lib/music-links.mjs';
+
+const $ = id => document.getElementById(id);
+const NOTION_PAGE = 'https://app.notion.com/p/439d38d6eafa81de9b4bf8d755853988?pvs=204';
+let auth = null;
+let currentYoutubeId = null;
+let currentAudio = null;
+let library = [];
+
+function message(text, error=false) {
+  $('composerStatus').textContent = text;
+  $('composerStatus').classList.toggle('error', error);
+}
+function safeName(value, fallback) {
+  const name = String(value || '').trim().replace(/[\u0000-\u001f]/g, '').slice(0,120);
+  return name || fallback;
+}
+function waitAuth() {
+  return new Promise(resolve => {
+    const ready = () => {
+      if (window.GeedHardwinAuth) {
+        auth = window.GeedHardwinAuth;
+        resolve(auth);
+        return true;
+      }
+      return false;
+    };
+    if (ready()) return;
+    const listener = () => { if (ready()) { clearTimeout(timer); window.removeEventListener('geed-auth-ready', listener); } };
+    window.addEventListener('geed-auth-ready', listener);
+    const timer = setTimeout(() => { window.removeEventListener('geed-auth-ready', listener); resolve(window.GeedHardwinAuth || null); }, 9000);
+  });
+}
+async function request(path, options={}) {
+  if (!auth) await waitAuth();
+  const token = auth?.getAccessToken ? await auth.getAccessToken() : null;
+  const operatorReady = auth?.isOperatorAuthenticated ? await auth.isOperatorAuthenticated() : false;
+  if (!token && !operatorReady) throw new Error('Hãy đăng nhập Geed Hardwin trước khi quản lý kho nhạc.');
+  const headers = new Headers(options.headers || {});
+  if (token) headers.set('authorization', 'Bearer ' + token);
+  if (options.body) headers.set('content-type','application/json');
+  let response = await fetch(path,{...options,headers,credentials:'same-origin',cache:'no-store'});
+  if (response.status===401 && token && auth?.getAccessToken) {
+    const renewed = await auth.getAccessToken({forceRefresh:true});
+    if (renewed) {
+      headers.set('authorization','Bearer '+renewed);
+      response = await fetch(path,{...options,headers,credentials:'same-origin',cache:'no-store'});
+    }
+  }
+  const data = await response.json().catch(()=>({}));
+  if (!response.ok) throw new Error(data.error || 'Không thể kết nối kho vật liệu Notion.');
+  return data;
+}
+async function refreshLibrary() {
+  $('libraryList').innerHTML='<div class="empty">Đang đọc kho Notion…</div>';
+  try {
+    const data = await request('/api/materials',{method:'GET'});
+    library = (Array.isArray(data.items)?data.items:[]).filter(item=>['Nhạc','Âm thanh'].includes(item.type));
+    renderLibrary();
+    $('accountStatus').textContent = 'Đã kết nối Notion';
+  } catch (error) {
+    $('libraryList').innerHTML='<div class="empty"></div>';
+    $('libraryList').firstElementChild.textContent=error.message;
+    $('libraryCount').textContent='Chưa đọc được dữ liệu';
+    $('accountStatus').textContent='Chưa kết nối';
+  }
+}
+function renderLibrary() {
+  $('libraryCount').textContent = library.length + ' mục · lọc từ thư viện Notion';
+  const list=$('libraryList');list.replaceChildren();
+  if (!library.length) {
+    const empty=document.createElement('div');empty.className='empty';empty.textContent='Kho nhạc chưa có mục nào. Dán liên kết ở khung bên trái để thêm.';list.append(empty);return;
+  }
+  for (const item of library) {
+    const card=document.createElement('article');card.className='item';
+    const title=document.createElement('div');title.className='item-title';title.textContent=item.name||'Bản nhạc chưa đặt tên';
+    const meta=document.createElement('div');meta.className='item-meta';
+    const pill=document.createElement('span');pill.className='pill';pill.textContent=youtubeVideoId(item.sourceUrl||item.fileUrl||'')?'YouTube · tham khảo':'Tệp âm thanh';
+    const lic=document.createElement('span');lic.textContent='Quyền: '+(item.license||'Chưa rõ');
+    meta.append(pill,lic);
+    const actions=document.createElement('div');actions.className='item-actions';
+    const source=item.sourceUrl||item.fileUrl||item.previewUrl||'';
+    const ytId=youtubeVideoId(source);
+    if (ytId) {
+      const watch=document.createElement('button');watch.type='button';watch.textContent='Xem trên trang này';
+      watch.addEventListener('click',()=>showYoutube(ytId,item.name||'YouTube'));
+      actions.append(watch);
+      const external=document.createElement('a');external.href=source;external.target='_blank';external.rel='noopener noreferrer';external.textContent='Mở YouTube ↗';external.style.alignSelf='center';actions.append(external);
+    } else {
+      const add=document.createElement('button');add.type='button';add.className='primary';add.textContent='Thêm vào timeline';
+      add.addEventListener('click',()=>handoffAudio(item));actions.append(add);
+    }
+    if(item.url){const notion=document.createElement('a');notion.href=item.url;notion.target='_blank';notion.rel='noopener noreferrer';notion.textContent='Bản ghi Notion ↗';notion.style.alignSelf='center';actions.append(notion)}
+    card.append(title,meta,actions);list.append(card);
+  }
+}
+function showYoutube(videoId,title='YouTube') {
+  currentYoutubeId=videoId;
+  const frame=document.createElement('iframe');
+  frame.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(videoId)+'?controls=1&playsinline=1&rel=0';
+  frame.title='YouTube video player: '+title;
+  frame.loading='lazy';
+  frame.referrerPolicy='strict-origin-when-cross-origin';
+  frame.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+  frame.allowFullscreen=true;
+  const host=$('youtubePreview');host.replaceChildren(frame);
+}
+async function previewYoutube() {
+  const id=youtubeVideoId($('youtubeUrl').value);
+  if (!id) { message('Đường dẫn YouTube chưa hợp lệ. Hãy dán link video, Shorts hoặc youtu.be.',true);return; }
+  $('youtubeName').value=$('youtubeName').value.trim()||'YouTube · '+id;
+  showYoutube(id,$('youtubeName').value);
+  message('Đã tạo trình phát YouTube nguyên bản. Bấm Play trong khung video để xem/nghe.');
+}
+async function verifyAudioUrl(value) {
+  const url=normalizeDirectAudioUrl(value);
+  return new Promise((resolve,reject)=>{
+    const audio=new Audio();
+    audio.crossOrigin='anonymous';
+    audio.preload='metadata';
+    let settled=false;
+    const finish=(error)=>{
+      if(settled)return;settled=true;audio.onloadedmetadata=null;audio.onerror=null;
+      if(error){audio.removeAttribute('src');audio.load();reject(error);return}
+      const duration=Number.isFinite(audio.duration)&&audio.duration>0?audio.duration:null;
+      resolve({url,duration,audio});
+    };
+    audio.onloadedmetadata=()=>finish();
+    audio.onerror=()=>finish(new Error('Không thể đọc tệp âm thanh. Hãy kiểm tra URL công khai và CORS của máy chủ nguồn.'));
+    audio.src=url;audio.load();
+    setTimeout(()=>finish(new Error('Máy chủ âm thanh phản hồi quá chậm hoặc không cho phép đọc metadata.')),12000);
+  });
+}
+async function previewDirectAudio() {
+  try {
+    message('Đang kiểm tra URL và quyền phát âm thanh…');
+    const result=await verifyAudioUrl($('audioUrl').value);
+    currentAudio=result;
+    const host=$('audioPreview');host.replaceChildren();
+    const audio=document.createElement('audio');audio.controls=true;audio.preload='metadata';audio.crossOrigin='anonymous';audio.src=result.url;
+    const info=document.createElement('div');info.className='item-meta';info.textContent='Nguồn HTTPS đã phản hồi'+(result.duration?' · '+formatTime(result.duration):'');
+    host.append(audio,info);
+    $('audioName').value=$('audioName').value.trim()||decodeURIComponent(new URL(result.url).pathname.split('/').pop()||'Bản nhạc');
+    message('Đã kiểm tra được tệp. Bạn có thể nghe thử và lưu liên kết vào kho.');
+  } catch(error) {currentAudio=null;message(error.message,true)}
+}
+function formatTime(value) {
+  if(!Number.isFinite(value))return '—';
+  const seconds=Math.round(value);
+  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+}
+async function saveMaterial({name,url,youtube=false,license='Cần kiểm tra',durationSeconds=null}) {
+  const data=await request('/api/materials',{method:'POST',body:JSON.stringify({
+    name,type:'Nhạc',sourceUrl:url,fileUrl:url,previewUrl:null,
+    durationSeconds:Number.isFinite(durationSeconds)&&durationSeconds>0?durationSeconds:null,
+    license,roles:['Âm thanh nền'],tags:['Geed','Audio'],
+    note:youtube?'Liên kết YouTube dùng để xem tham khảo bằng trình phát gốc; không thể tách âm thanh vào timeline.': 'URL tệp âm thanh trực tiếp; Geed chỉ lưu liên kết, không tải bản sao. Kiểm tra quyền sử dụng và CORS.'
+  })});
+  if(data.item){library.unshift(data.item);renderLibrary()}
+}
+async function saveYoutube() {
+  const url=$('youtubeUrl').value.trim(),id=youtubeVideoId(url);
+  if(!id){message('Hãy nhập một URL YouTube hợp lệ trước.',true);return}
+  try {
+    $('saveYoutube').disabled=true;message('Đang lưu đường dẫn YouTube vào Notion…');
+    await saveMaterial({name:safeName($('youtubeName').value,'YouTube · '+id),url,youtube:true});
+    message('Đã lưu liên kết YouTube vào kho Notion. Mục này là tham khảo, không thể tách thành track nhạc.');
+  } catch(error){message(error.message,true)}
+  finally{$('saveYoutube').disabled=false}
+}
+async function saveAudio() {
+  try {
+    $('saveAudio').disabled=true;
+    const checked=currentAudio&&currentAudio.url===normalizeDirectAudioUrl($('audioUrl').value)?currentAudio:await verifyAudioUrl($('audioUrl').value);
+    message('Đang lưu thông tin và URL vào Notion…');
+    await saveMaterial({name:safeName($('audioName').value,'Bản nhạc'),url:checked.url,license:$('audioLicense').value,durationSeconds:checked.duration});
+    currentAudio=checked;
+    message('Đã lưu. Tệp vẫn nằm ở máy chủ nguồn; Geed chỉ lưu URL và metadata.');
+  } catch(error){message(error.message,true)}
+  finally{$('saveAudio').disabled=false}
+}
+async function handoffAudio(item) {
+  try {
+    const url=normalizeDirectAudioUrl(item.fileUrl||item.previewUrl||item.sourceUrl);
+    message('Đang kiểm tra tệp âm thanh và CORS trước khi đưa vào editor…');
+    const checked=await verifyAudioUrl(url);
+    const handoff={name:item.name||'Bản nhạc',url:checked.url,durationSeconds:checked.duration||Number(item.durationSeconds)||null,materialId:item.id||null};
+    sessionStorage.setItem('geedMusicAudioHandoff',JSON.stringify(handoff));
+    window.location.href='/?musicHandoff=1';
+  } catch(error){message(error.message,true)}
+}
+$('youtubeTab').addEventListener('click',()=>{ $('youtubeTab').classList.add('active');$('audioTab').classList.remove('active');$('youtubePane').hidden=false;$('audioPane').hidden=true;message('') });
+$('audioTab').addEventListener('click',()=>{ $('audioTab').classList.add('active');$('youtubeTab').classList.remove('active');$('youtubePane').hidden=true;$('audioPane').hidden=false;message('') });
+$('previewYoutube').addEventListener('click',previewYoutube);
+$('saveYoutube').addEventListener('click',saveYoutube);
+$('previewAudio').addEventListener('click',previewDirectAudio);
+$('saveAudio').addEventListener('click',saveAudio);
+$('refreshLibrary').addEventListener('click',refreshLibrary);
+$('backToEditor').addEventListener('click',()=>window.location.href='/');
+waitAuth().then(value=>{
+  if(!value){$('accountStatus').textContent='Chưa sẵn sàng xác thực';$('libraryList').textContent='Hãy tải lại trang sau khi hệ thống đăng nhập khởi tạo.';return}
+  refreshLibrary();
+});
+</script>
+</body>
+</html>
