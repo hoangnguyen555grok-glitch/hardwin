@@ -314,6 +314,24 @@ body{display:flex;flex-direction:column}
 .operator-access-dialog #operatorAccessCode{width:100%;border:1px solid var(--line);border-radius:8px;background:#101620;color:var(--text);padding:11px 12px;outline:none}
 .operator-access-dialog #operatorAccessCode:focus{border-color:var(--accent)}
 .operator-access-dialog .account-dialog-actions{justify-content:flex-end}
+
+/* YouTube linked audio player — visible official embed, link/metadata only. */
+.youtube-audio-dock{position:fixed;z-index:9000;right:calc(var(--right-panel-width,225px) + 28px);bottom:calc(var(--timeline-height,270px) + 28px);width:352px;padding:10px;border:1px solid #526783;border-radius:12px;background:#121b28;box-shadow:0 18px 55px #000b;color:#edf2f8}
+.youtube-audio-dock[hidden]{display:none}
+.youtube-audio-dock-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.youtube-audio-dock-title{display:grid;gap:3px;flex:1;min-width:0}
+.youtube-audio-dock-title strong{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.youtube-audio-dock-title span{font-size:9px;color:#9fb4ce}
+.youtube-audio-dock-actions{display:flex;align-items:center;gap:6px}
+.youtube-audio-dock-actions a{font-size:10px;color:#a9cbff;white-space:nowrap;font-weight:700}
+.youtube-audio-dock-actions button{padding:3px 8px;font-size:16px;line-height:1}
+.youtube-audio-player-frame{width:320px;height:240px;max-width:100%;margin:0 auto;overflow:hidden;border-radius:8px;background:#080d14}
+.youtube-audio-player-frame iframe{display:block;width:320px;height:240px;max-width:100%;border:0}
+.youtube-audio-dock-note{margin:8px 2px 0;color:#9aa9bd;font-size:9px;line-height:1.45}
+.clip.youtube-audio-clip{background:linear-gradient(180deg,#594b83,#3d3264);border-color:#9887ce;box-shadow:inset 0 0 0 1px #c2b1ff55}
+.clip.youtube-audio-clip:after{content:'▶ YT';position:absolute;left:12px;top:1px;font-size:10px;font-weight:800;color:#f0eaff;pointer-events:none}
+@media(max-width:1150px){.youtube-audio-dock{right:calc(var(--right-panel-width,225px) + 18px);width:330px}.youtube-audio-player-frame{width:300px;height:225px}.youtube-audio-player-frame iframe{width:300px;height:225px}}
+@media(max-height:760px){.youtube-audio-dock{bottom:calc(var(--timeline-height,270px) + 12px);transform:scale(.88);transform-origin:bottom right}}
 </style>
 </head>
 <body>
@@ -459,6 +477,20 @@ body{display:flex;flex-direction:column}
     <div class="stagefooter"><span id="selectionLabel">No selection</span><span id="timelineMeta">24 FPS · 5 seconds</span><span>Canvas preview</span></div>
   </main>
 
+    <section class="youtube-audio-dock" id="youtubeAudioDock" hidden aria-label="Trình phát YouTube cho track trên timeline">
+      <div class="youtube-audio-dock-head">
+        <div class="youtube-audio-dock-title">
+          <strong id="youtubeAudioDockTitle">YouTube audio source</strong>
+          <span id="youtubeAudioDockStatus">Nguồn ngoài · không lưu tệp âm thanh</span>
+        </div>
+        <div class="youtube-audio-dock-actions">
+          <a id="youtubeAudioDockOpen" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
+          <button type="button" id="youtubeAudioDockClose" title="Đóng trình phát và tạm dừng">×</button>
+        </div>
+      </div>
+      <div class="youtube-audio-player-frame"><div id="youtubeAudioPlayerMount"></div></div>
+      <p class="youtube-audio-dock-note">Điều khiển phát và tua qua timeline. Âm thanh YouTube không được nhúng vào file xuất; dùng nguồn âm thanh có quyền trực tiếp để xuất cùng video.</p>
+    </section>
   <aside class="right panel">
     <div class="panelhead"><span>Properties</span><span class="smallmuted">02</span></div>
     <div class="inspector" id="inspector">
@@ -725,6 +757,7 @@ async function loadCommunityAssetCatalog(){
  return communityCatalogPromise;
 }
 
+let youtubeIframeApiPromise=null,youtubePlayerReadyPromise=null,youtubePlayer=null,youtubePlayerReady=false,youtubePlayerVideoId="",youtubePlayerLoadError="",youtubePlayerReadyTimer=null;
 let imageEditorState=null;
 let characterPoseLandmarkerPromise=null;
 let faceDetectorPromise=null;
@@ -1718,7 +1751,7 @@ function renderInspector(){const o=selected(),box=$('inspector');if(cameraMode){
  <div class='smallmuted'>Mỗi câu dùng thời gian bắt đầu/kết thúc trong phụ đề. Hình miệng trong mỗi từ vẫn là ước lượng từ chữ, không phải phân tích âm thanh/âm vị chính xác. Tệp được đọc cục bộ trong trình duyệt.</div>
  <div class='smallmuted'>Phân tích biên độ âm thanh tạo chuyển động mở/khép miệng; có thể kết hợp với phụ đề để tinh chỉnh nhịp nói.</div></div></div>
  ${o.type==='text'?`<div class="field"><label>Text</label><input id="p_text" value="${escapeAttr(o.text)}"></div><div class="field"><label>Font</label><select id="p_fontFamily"><option value="Inter,system-ui,sans-serif">System / Inter</option>${resourceLibrary.fonts.map(font=>'<option value="'+escapeAttr(font.family)+'" '+((s.fontFamily??o.fontFamily)===font.family?'selected':'')+'>'+escapeHtml(font.name)+'</option>').join('')}</select></div><div class="field"><label>Size</label><input id="p_fontSize" type="number" min="12" max="180" value="${s.fontSize??o.fontSize}"></div>`:''}
- ${o.type==='audio'?`<div class="audio-edit-panel"><div class="sectiontitle">Chỉnh sửa âm thanh</div><div class="audio-edit-guide"><strong>Bắt đầu nhanh</strong><ol><li>Kéo thân đoạn trên timeline để đổi vị trí.</li><li>Kéo mép trái hoặc phải để chỉnh điểm đầu và điểm cuối.</li><li>Đặt playhead vào giữa đoạn rồi chọn Cắt đoạn.</li></ol></div><div class="audio-edit-group-title">1 · Vị trí và thời lượng</div><div class="pair"><div class="field"><label>Điểm bắt đầu · frame</label><input id="p_audioStart" type="number" min="0" max="${MAX-1}" value="${o.audioStartFrame??o.inFrame??0}"></div><div class="field"><label>Điểm kết thúc · frame</label><input id="p_audioEnd" type="number" min="${(o.inFrame??0)+1}" max="${MAX}" value="${o.outFrame??MAX}"></div></div><div class="audio-edit-group-title">2 · Âm lượng và chuyển tiếp</div><div class="field"><label>Âm lượng</label><input id="p_volume" type="range" min="0" max="1" step="0.01" value="${s.volume??o.volume??.8}"></div><div class="pair"><div class="field"><label>Fade in · giây</label><input id="p_fadeIn" type="number" min="0" max="10" step="0.1" value="${((o.fadeInFrames||0)/FPS).toFixed(1)}"></div><div class="field"><label>Fade out · giây</label><input id="p_fadeOut" type="number" min="0" max="10" step="0.1" value="${((o.fadeOutFrames||0)/FPS).toFixed(1)}"></div></div><div class="audio-edit-group-title">3 · Tách đoạn</div><div class="inspectorActions"><button id="p_splitAudio" class="primary">✂ Cắt tại vị trí playhead</button></div><div class="smallmuted">Fade in làm tiếng lớn dần ở đầu đoạn; Fade out làm tiếng nhỏ dần ở cuối đoạn. Di chuyển playhead đến đúng điểm muốn cắt trước khi bấm nút.</div></div>`:''}
+ ${o.type==='audio'?`<div class="audio-edit-panel"><div class="sectiontitle">Chỉnh sửa âm thanh</div><div class="audio-edit-guide"><strong>Bắt đầu nhanh</strong><ol><li>Kéo thân đoạn trên timeline để đổi vị trí.</li><li>Kéo mép trái hoặc phải để chỉnh điểm đầu và điểm cuối.</li><li>Đặt playhead vào giữa đoạn rồi chọn Cắt đoạn.</li></ol></div>${o.youtubeVideoId?`<div class="audio-edit-guide youtube-audio-source-note"><strong>Liên kết YouTube · không lưu file</strong><p>Track phát bằng trình phát YouTube chính thức. Geed chỉ lưu mã video và thông số timeline. Nguồn này phục vụ dựng/nghe thử; không được ghi vào video xuất cuối.</p><div class="inspectorActions"><button type="button" id="p_youtubeOpen">Mở nguồn YouTube ↗</button></div></div>`:''}<div class="audio-edit-group-title">1 · Vị trí và thời lượng</div><div class="pair"><div class="field"><label>Điểm bắt đầu · frame</label><input id="p_audioStart" type="number" min="0" max="${MAX-1}" value="${o.audioStartFrame??o.inFrame??0}"></div><div class="field"><label>Điểm kết thúc · frame</label><input id="p_audioEnd" type="number" min="${(o.inFrame??0)+1}" max="${MAX}" value="${o.outFrame??MAX}"></div></div><div class="audio-edit-group-title">2 · Âm lượng và chuyển tiếp</div><div class="field"><label>Âm lượng</label><input id="p_volume" type="range" min="0" max="1" step="0.01" value="${s.volume??o.volume??.8}"></div><div class="pair"><div class="field"><label>Fade in · giây</label><input id="p_fadeIn" type="number" min="0" max="10" step="0.1" value="${((o.fadeInFrames||0)/FPS).toFixed(1)}"></div><div class="field"><label>Fade out · giây</label><input id="p_fadeOut" type="number" min="0" max="10" step="0.1" value="${((o.fadeOutFrames||0)/FPS).toFixed(1)}"></div></div><div class="audio-edit-group-title">3 · Tách đoạn</div><div class="inspectorActions"><button id="p_splitAudio" class="primary">✂ Cắt tại vị trí playhead</button></div><div class="smallmuted">Fade in làm tiếng lớn dần ở đầu đoạn; Fade out làm tiếng nhỏ dần ở cuối đoạn. Di chuyển playhead đến đúng điểm muốn cắt trước khi bấm nút.</div></div>`:''}
  <div class="divider"></div>${o.type==='symbol'?`<div class="sectiontitle">MovieClip playback</div><div class="pair"><div class="field"><label>Speed</label><input id="p_clipSpeed" type="number" min="0.1" max="4" step="0.1" value="${Number(o.playbackSpeed)||1}"></div><div class="field"><label>Phase offset</label><input id="p_clipOffset" type="number" min="0" max="${Math.max(0,symbolDuration(o.symbolId)-1)}" step="1" value="${Number(o.playbackOffset)||0}"></div></div><div class="field"><label>Playback mode</label><select id="p_clipMode"><option value="loop" ${(o.playbackMode||'loop')==='loop'?'selected':''}>Loop</option><option value="once" ${o.playbackMode==='once'?'selected':''}>Play once</option><option value="pingpong" ${o.playbackMode==='pingpong'?'selected':''}>Ping-pong</option><option value="singleFrame" ${o.playbackMode==='singleFrame'?'selected':''}>Single Frame · Frame Picker</option></select></div><div class="field"><label>Graphic Symbol frame</label><select id="p_symbolFrame">${Array.from({length:Math.min(600,symbolDuration(o.symbolId))},(_,i)=>'<option value="'+i+'" '+(i===symbolPickerFrame(o,frame,symbolLibrary.find(d=>d.id===o.symbolId)||{duration:1})?'selected':'')+'>Frame '+(i+1)+'</option>').join('')}</select></div><div class="inspectorActions"><button id="setSymbolFrameKey" class="primary">Set Frame Key</button><button id="clearSymbolFrameKey">Remove Frame Key</button></div><div class="smallmuted">${(o.framePickerKeys||[]).length} frame-picker keys · Single Frame mode selects mouth, eye or hand poses.</div><div class="inspectorActions"><button id="editSymbol" class="primary">Edit MovieClip timeline</button></div><div class="divider"></div><div class="sectiontitle">Symbol variants</div><div class="field"><label>Swap to</label><select id="p_swapSymbol">\${symbolLibrary.map(def=>'<option value="'+escapeAttr(def.id)+'" '+(def.id===o.symbolId?'selected':'')+'>'+escapeHtml(def.name)+'</option>').join('')}</select></div><div class="inspectorActions"><button id="swapSymbol" \${symbolLibrary.length>1?'':'disabled'}>Swap instance</button><button id="duplicateSymbolDef">Duplicate as variant</button></div><div class="smallmuted">Swap changes the artwork source while keeping this instance’s position, scale, rotation and timeline keys.</div>`:''}${o.type==='path'?`<div class="divider"></div><div class="sectiontitle">Vector path · ${(s.points||o.points||[]).length} anchors</div><div class="smallmuted">Click a segment in Edit path points to insert an anchor. Drag the anchor or its Bézier handles to refine the curve.</div><div class="inspectorActions"><button id="pathAddPoint">Add point</button><button id="pathDeletePoint" ${selectedPathPointData?'':'disabled'}>Delete point</button></div>${selectedPathPointData?`<div class="smallmuted">Anchor ${selectedPathPointIndex+1} · X / Y and handle offsets</div><div class="pair"><div class="field"><label>Point X</label><input id="pathPointX" type="number" step="0.1" value="${selectedPathPointData.x.toFixed(2)}"></div><div class="field"><label>Point Y</label><input id="pathPointY" type="number" step="0.1" value="${selectedPathPointData.y.toFixed(2)}"></div></div><div class="field"><label>Handle mode</label><select id="pathPointMode"><option value="corner" ${pathPointMode(selectedPathPointData)==='corner'?'selected':''}>Corner · independent</option><option value="smooth" ${pathPointMode(selectedPathPointData)==='smooth'?'selected':''}>Smooth · tangent</option><option value="symmetric" ${pathPointMode(selectedPathPointData)==='symmetric'?'selected':''}>Symmetric · mirrored</option></select></div><div class="pair"><div class="field"><label>In X</label><input id="pathInX" type="number" step="0.1" value="${Number(selectedPathPointData.inX||0).toFixed(2)}"></div><div class="field"><label>In Y</label><input id="pathInY" type="number" step="0.1" value="${Number(selectedPathPointData.inY||0).toFixed(2)}"></div></div><div class="pair"><div class="field"><label>Out X</label><input id="pathOutX" type="number" step="0.1" value="${Number(selectedPathPointData.outX||0).toFixed(2)}"></div><div class="field"><label>Out Y</label><input id="pathOutY" type="number" step="0.1" value="${Number(selectedPathPointData.outY||0).toFixed(2)}"></div></div>`:'<div class="smallmuted">Select an anchor in Edit path points to edit exact coordinates and handles.</div>'}<div class="inspectorActions"><button id="togglePathClosed">${(s.pathClosed??o.closed)?'Open path':'Close & fill path'}</button></div>`:''}${o.type==='image'?'<div class="divider"></div><div class="sectiontitle">Image editing</div><div class="smallmuted">Crop the image or erase unwanted pixels to transparency.</div><div class="inspectorActions"><button id="openImageEditor" class="primary">Open image editor</button></div>':''}<div class="inspectorActions"><button id="duplicateObj">Duplicate</button><button id="deleteObj">Delete</button><button id="createSymbol">Convert to Symbol</button></div><div class="inspectorActions"><button id="hideObj">${o.visible?'Hide':'Show'}</button><button id="lockObj">${o.locked?'Unlock':'Lock'}</button><button id="centerObj">Center</button></div><div class="inspectorActions"><button id="bringFront">Bring front</button><button id="sendBack">Send back</button></div>`;
  if(o.type==='image')$('openImageEditor').onclick=()=>openImageEditor(o);
  currentMaskStack.forEach((entry,index)=>{const mode=$('maskModeEdit_'+index),remove=$('maskRemove_'+index);if(mode)mode.onchange=e=>{const stack=rawMaskEntries(o);if(!stack[index])return;stack[index].mode=e.target.value;setObjectMaskStack(o,stack);renderAll();toast('Mask mode updated')};if(remove)remove.onclick=()=>{const stack=rawMaskEntries(o);stack.splice(index,1);setObjectMaskStack(o,stack);reconcileMaskFlags(objects());renderAll();toast('Mask removed from stack')}});$('removeObjectMasks').onclick=()=>{setObjectMaskStack(o,[]);reconcileMaskFlags(objects());renderAll();toast('Mask stack removed')};$('deleteSelectedObject').onclick=()=>{removeObjectsByIds(new Set([o.id]));selectOne(null);selectedPathPoint=null;renderAll();toast('Layer deleted')};$('p_name').onchange=e=>{o.name=e.target.value;renderAll()};
@@ -1734,9 +1767,10 @@ function renderInspector(){const o=selected(),box=$('inspector');if(cameraMode){
  $('p_blur').onchange=e=>{setProperty('blur',Math.max(0,Math.min(30,Number(e.target.value)||0)))};
  $('p_glow').onchange=e=>{setProperty('glow',Math.max(0,Math.min(40,Number(e.target.value)||0)))};if(o.type==='face')bindFaceRigInspector(o);
  $('p_color').oninput=e=>{o.color=e.target.value;draw()};$('p_color').onchange=()=>renderAll();$('p_blendMode').onchange=e=>{o.blendMode=e.target.value;renderAll()};if(o.type==='audio'){
+ if($('p_youtubeOpen'))$('p_youtubeOpen').onclick=()=>window.open(o.youtubeUrl||('https://www.youtube.com/watch?v='+o.youtubeVideoId),'_blank','noopener');
  $('p_audioStart').onchange=e=>{const next=Math.max(0,Math.min((o.outFrame??MAX)-1,Number(e.target.value)||0)),delta=next-(o.audioStartFrame??o.inFrame??0);o.audioStartFrame=next;o.inFrame=next;o.outFrame=Math.max(next+1,Math.min(MAX,(o.outFrame??MAX)+delta));renderAll();recordHistory()};
  $('p_audioEnd').onchange=e=>{o.outFrame=Math.max((o.inFrame??0)+1,Math.min(MAX,Number(e.target.value)||MAX));renderAll();recordHistory()};
- $('p_volume').oninput=e=>{const value=Math.max(0,Math.min(1,Number(e.target.value)));const st=currentState(o);st.volume=value;const key=o.keys.find(k=>k.frame===frame);if(key)key.state=st;else o.keys.push({frame,state:st,easing:easingAt(o,frame)});o.volume=value;const player=createAudioPlayer(o);if(player)player.volume=value};
+ $('p_volume').oninput=e=>{const value=Math.max(0,Math.min(1,Number(e.target.value)));const st=currentState(o);st.volume=value;const key=o.keys.find(k=>k.frame===frame);if(key)key.state=st;else o.keys.push({frame,state:st,easing:easingAt(o,frame)});o.volume=value;const player=createAudioPlayer(o);if(player)player.volume=value;if(o.youtubeVideoId&&youtubePlayerReady&&youtubePlayerVideoId===o.youtubeVideoId)try{youtubePlayer.setVolume(Math.round(value*100))}catch(error){}};
  $('p_volume').onchange=()=>{renderAll();recordHistory()};
  ['p_fadeIn','p_fadeOut'].forEach((id,index)=>$(id).onchange=e=>{o[index===0?'fadeInFrames':'fadeOutFrames']=Math.max(0,Math.min(MAX,Math.round((Number(e.target.value)||0)*FPS)));renderAll();recordHistory()});
  $('p_splitAudio').onclick=()=>splitAudioClip(o);
@@ -2719,7 +2753,7 @@ $('splitExposure').onclick=insertExposureKeyframe;
 $('blankExposure').onclick=insertBlankExposure;
 $('holdExposure').onclick=extendExposure;
 $('duplicateCel').onclick=duplicateSelectedCel;$('copyExposureRange').onclick=copyExposureRange;$('pasteExposureRange').onclick=pasteExposureRange;
-function renderTimeline(){const names=$('trackNames'),tracks=$('tracks');names.innerHTML='<div class="tracklabel">Layer / object</div>';tracks.innerHTML='<div class="work-area-band" id="workAreaBand"></div><div class="playhead" id="playhead"></div>';const wa=activeWorkArea(),band=$('workAreaBand');band.style.left=(wa.start/Math.max(1,MAX)*100)+'%';band.style.width=((wa.end-wa.start)/Math.max(1,MAX)*100)+'%';objects().forEach(o=>{const l=document.createElement('div');l.className='tracklabel';l.innerHTML=`<span class="dot"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1"></span><button title="Select">●</button>`;l.children[1].textContent=o.name;l.onclick=()=>{selectedId=o.id;renderAll()};names.appendChild(l);const row=document.createElement('div');row.className='trackrow';const clip=document.createElement('div');clip.className='clip'+(o.type==='audio'?' audio-clip':'');clip.style.left=((o.type==='audio'?(o.audioStartFrame??o.inFrame??0):(o.inFrame??0))/MAX*100)+'%';clip.style.width=(Math.max(0,(o.outFrame??MAX)-(o.inFrame??0))/MAX*100)+'%';
+function renderTimeline(){const names=$('trackNames'),tracks=$('tracks');names.innerHTML='<div class="tracklabel">Layer / object</div>';tracks.innerHTML='<div class="work-area-band" id="workAreaBand"></div><div class="playhead" id="playhead"></div>';const wa=activeWorkArea(),band=$('workAreaBand');band.style.left=(wa.start/Math.max(1,MAX)*100)+'%';band.style.width=((wa.end-wa.start)/Math.max(1,MAX)*100)+'%';objects().forEach(o=>{const l=document.createElement('div');l.className='tracklabel';l.innerHTML=`<span class="dot"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1"></span><button title="Select">●</button>`;l.children[1].textContent=o.name;l.onclick=()=>{selectedId=o.id;renderAll()};names.appendChild(l);const row=document.createElement('div');row.className='trackrow';const clip=document.createElement('div');clip.className='clip'+(o.type==='audio'?' audio-clip':'')+(o.youtubeVideoId?' youtube-audio-clip':'');clip.style.left=((o.type==='audio'?(o.audioStartFrame??o.inFrame??0):(o.inFrame??0))/MAX*100)+'%';clip.style.width=(Math.max(0,(o.outFrame??MAX)-(o.inFrame??0))/MAX*100)+'%';
  if(o.type==='audio'){
   clip.title='Kéo để di chuyển · Kéo mép để đổi điểm đầu/cuối';
   const leftHandle=document.createElement('span');leftHandle.className='audio-trim-handle left';leftHandle.title='Đổi điểm bắt đầu';
@@ -2932,7 +2966,184 @@ function prunePrivateMaterialObjectUrls(){
  }
 }
 function updateHistoryButtons(){const u=$('undoBtn'),r=$('redoBtn');if(u)u.disabled=historyIndex<=0;if(r)r.disabled=historyIndex<0||historyIndex>=history.length-1}
-function createAudioPlayer(o){if(!o||o.type!=='audio'||!o.dataUrl)return null;let player=audioPlayers.get(o.id);if(!player){player=new Audio();player.crossOrigin='anonymous';player.preload='auto';player.src=o.dataUrl;audioPlayers.set(o.id,player)}return player}
+
+function loadYouTubeIframeApi(){
+ if(window.YT?.Player)return Promise.resolve(window.YT);
+ if(youtubeIframeApiPromise)return youtubeIframeApiPromise;
+ youtubeIframeApiPromise=new Promise((resolve,reject)=>{
+  let settled=false;
+  const finish=(error,value)=>{
+   if(settled)return;settled=true;clearTimeout(timer);
+   if(error){youtubeIframeApiPromise=null;reject(error)}else resolve(value);
+  };
+  const timer=setTimeout(()=>finish(new Error('YouTube Player API tải quá lâu. Kiểm tra kết nối mạng rồi thử lại.')),20000);
+  const prior=window.onYouTubeIframeAPIReady;
+  window.onYouTubeIframeAPIReady=()=>{
+   try{if(typeof prior==='function')prior()}catch(error){}
+   if(window.YT?.Player)finish(null,window.YT);else finish(new Error('YouTube Player API chưa sẵn sàng.'));
+  };
+  let script=document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
+  if(!script){
+   script=document.createElement('script');script.src='https://www.youtube.com/iframe_api';script.async=true;
+   script.onerror=()=>finish(new Error('Không tải được trình phát YouTube.'));
+   document.head.appendChild(script);
+  }
+ });
+ return youtubeIframeApiPromise;
+}
+function showYouTubeAudioDock(o){
+ const dock=$('youtubeAudioDock');if(!dock)return;
+ dock.hidden=false;
+ $('youtubeAudioDockTitle').textContent=String(o?.name||'YouTube audio').slice(0,120);
+ $('youtubeAudioDockOpen').href=o?.youtubeUrl||('https://www.youtube.com/watch?v='+encodeURIComponent(o?.youtubeVideoId||''));
+ const status=$('youtubeAudioDockStatus');
+ if(status)status.textContent='Nguồn ngoài · chỉ lưu mã video và thông số timeline';
+}
+function ensureYouTubeAudioPlayer(o){
+ const videoId=String(o?.youtubeVideoId||'');
+ if(!/^[A-Za-z0-9_-]{11}$/.test(videoId))return Promise.reject(new Error('Mã video YouTube không hợp lệ.'));
+ showYouTubeAudioDock(o);
+ if(youtubePlayerReady&&youtubePlayer){
+  if(youtubePlayerVideoId!==videoId){
+   youtubePlayer.cueVideoById({videoId,startSeconds:0});
+   youtubePlayerVideoId=videoId;
+  }
+  return Promise.resolve(youtubePlayer);
+ }
+ if(youtubePlayerReadyPromise)return youtubePlayerReadyPromise.then(player=>{
+  if(youtubePlayerVideoId!==videoId){player.cueVideoById({videoId,startSeconds:0});youtubePlayerVideoId=videoId}
+  return player;
+ });
+ youtubePlayerReadyPromise=loadYouTubeIframeApi().then(YT=>new Promise((resolve,reject)=>{
+  youtubePlayerReadyTimer=setTimeout(()=>{youtubePlayerReadyPromise=null;reject(new Error('Trình phát YouTube chưa phản hồi. Hãy thử lại.'))},20000);
+  try{
+   youtubePlayer=new YT.Player('youtubeAudioPlayerMount',{
+    width:'320',height:'240',videoId,
+    playerVars:{autoplay:0,controls:1,enablejsapi:1,playsinline:1,rel:0,origin:window.location.origin},
+    events:{
+     onReady:event=>{
+      clearTimeout(youtubePlayerReadyTimer);youtubePlayerReadyTimer=null;
+      youtubePlayer=event.target;youtubePlayerReady=true;youtubePlayerVideoId=videoId;
+      $('youtubeAudioDockStatus').textContent='Đã kết nối trình phát YouTube';
+      resolve(youtubePlayer);
+      if(playing)syncYouTubeAudioPlayback(true);
+     },
+     onStateChange:event=>handleYouTubeAudioPlayerState(event),
+     onError:event=>{
+      const status=$('youtubeAudioDockStatus');
+      if(status)status.textContent='Video không phát được trong trình nhúng · mở YouTube để kiểm tra';
+      youtubePlayerLoadError='YouTube player error '+String(event.data);
+     }
+    }
+   });
+  }catch(error){clearTimeout(youtubePlayerReadyTimer);youtubePlayerReadyTimer=null;youtubePlayerReadyPromise=null;reject(error)}
+ })).catch(error=>{youtubePlayerReadyPromise=null;youtubePlayerReady=false;throw error});
+ return youtubePlayerReadyPromise;
+}
+function activeYouTubeAudioObject(){
+ return objects().find(o=>o.type==='audio'&&o.youtubeVideoId&&frame>=Number(o.audioStartFrame??o.inFrame??0)&&frame<Number(o.outFrame??MAX))||null;
+}
+function youtubeAudioPlaybackPosition(o,atFrame=frame){
+ const start=Number(o.audioStartFrame??o.inFrame??0),end=Number(o.outFrame??MAX);
+ const elapsed=Math.max(0,atFrame-start);
+ const baseVolume=Math.max(0,Math.min(1,Number(stateAt(o,atFrame).volume??o.volume??.8)));
+ const fadeIn=Math.max(0,Number(o.fadeInFrames)||0),fadeOut=Math.max(0,Number(o.fadeOutFrames)||0);
+ const fadeInGain=fadeIn?Math.min(1,elapsed/fadeIn):1;
+ const fadeOutGain=fadeOut?Math.min(1,Math.max(0,(end-atFrame)/fadeOut)):1;
+ return {active:atFrame>=start&&atFrame<end,sourceSeconds:(Math.max(0,Number(o.audioOffsetFrame)||0)+elapsed)/FPS,volume:baseVolume*Math.min(fadeInGain,fadeOutGain),start,end};
+}
+function handleYouTubeAudioPlayerState(event){
+ const state=event?.data;
+ if(state===window.YT?.PlayerState?.PLAYING){
+  const o=objects().find(item=>item.type==='audio'&&item.youtubeVideoId===youtubePlayerVideoId);
+  const duration=Number(event.target.getDuration?.())||0;
+  if(o&&duration>0&&!o.youtubeDurationKnown){
+   o.youtubeDurationKnown=true;o.youtubeSourceDurationSeconds=Math.round(duration*100)/100;
+   const start=Number(o.audioStartFrame??o.inFrame??0),naturalEnd=Math.min(MAX,start+Math.max(1,Math.round(duration*FPS)));
+   if(Number(o.outFrame??MAX)>=MAX&&naturalEnd>start)o.outFrame=naturalEnd;
+   renderAll();recordHistory();
+  }
+  const status=$('youtubeAudioDockStatus');if(status)status.textContent='Đang phát · '+String(o?.name||'YouTube audio');
+ }else if(state===window.YT?.PlayerState?.PAUSED){
+  const status=$('youtubeAudioDockStatus');if(status)status.textContent='Đã tạm dừng trình phát YouTube';
+ }else if(state===window.YT?.PlayerState?.ENDED){
+  const status=$('youtubeAudioDockStatus');if(status)status.textContent='Nguồn YouTube đã phát hết';
+ }
+}
+function pauseYouTubeAudioPlayer(){
+ if(youtubePlayerReady&&youtubePlayer){try{youtubePlayer.pauseVideo()}catch(error){}}
+}
+function syncYouTubeAudioPlayback(force=false){
+ const o=activeYouTubeAudioObject();
+ if(!o){pauseYouTubeAudioPlayer();return}
+ showYouTubeAudioDock(o);
+ if(!youtubePlayerReady||!youtubePlayer){
+  if(!youtubePlayerReadyPromise){
+   ensureYouTubeAudioPlayer(o).then(()=>syncYouTubeAudioPlayback(true)).catch(error=>{
+    const status=$('youtubeAudioDockStatus');if(status)status.textContent=error?.message||'Không thể kết nối trình phát YouTube.';
+   });
+  }
+  return;
+ }
+ if(youtubePlayerVideoId!==o.youtubeVideoId){
+  youtubePlayer.cueVideoById({videoId:o.youtubeVideoId,startSeconds:0});
+  youtubePlayerVideoId=o.youtubeVideoId;
+ }
+ const position=youtubeAudioPlaybackPosition(o,frame);
+ const volume=Math.round(position.volume*100);
+ try{youtubePlayer.setVolume(volume)}catch(error){}
+ const state=youtubePlayer.getPlayerState?.();
+ const current=Number(youtubePlayer.getCurrentTime?.())||0;
+ if(!playing){if(state===window.YT?.PlayerState?.PLAYING||state===window.YT?.PlayerState?.BUFFERING)pauseYouTubeAudioPlayer();return}
+ const duration=Number(youtubePlayer.getDuration?.())||Number(o.youtubeSourceDurationSeconds)||0;
+ if(state===window.YT?.PlayerState?.ENDED&&duration>0&&position.sourceSeconds>=duration-.5)return;
+ if(force||state!==window.YT?.PlayerState?.PLAYING){
+  try{youtubePlayer.seekTo(position.sourceSeconds,true);youtubePlayer.playVideo()}catch(error){}
+ }else if(Math.abs(current-position.sourceSeconds)>.8){
+  try{youtubePlayer.seekTo(position.sourceSeconds,true)}catch(error){}
+ }
+}
+function addYouTubeAudioTrack(payload){
+ const videoId=String(payload?.videoId||'');
+ if(!/^[A-Za-z0-9_-]{11}$/.test(videoId))throw new Error('Đường link YouTube không hợp lệ.');
+ const existing=objects().find(item=>item.type==='audio'&&item.youtubeVideoId===videoId);
+ if(existing){
+  selectOne(existing.id);showYouTubeAudioDock(existing);ensureYouTubeAudioPlayer(existing).then(()=>{youtubePlayer.cueVideoById({videoId,startSeconds:0});youtubePlayerVideoId=videoId}).catch(error=>toast(error?.message||'Không thể mở nguồn YouTube.'));
+  renderAll();return existing;
+ }
+ const created=makeObject('audio',{
+  name:String(payload.title||'Nhạc YouTube').slice(0,120),
+  youtubeVideoId:videoId,
+  youtubeUrl:'https://www.youtube.com/watch?v='+videoId,
+  audioSourceType:'youtube',
+  audioStartFrame:frame,audioOffsetFrame:0,inFrame:frame,outFrame:MAX,
+  volume:.8,fadeInFrames:0,fadeOutFrames:0
+ });
+ recordHistory();
+ showYouTubeAudioDock(created);
+ ensureYouTubeAudioPlayer(created).then(()=>{try{youtubePlayer.cueVideoById({videoId,startSeconds:0});youtubePlayerVideoId=videoId}catch(error){}}).catch(error=>{
+  const status=$('youtubeAudioDockStatus');if(status)status.textContent=error?.message||'Không thể mở nguồn YouTube.';
+ });
+ return created;
+}
+async function consumeYouTubeAudioHandoff(){
+ let raw=null;
+ try{raw=sessionStorage.getItem('geedYoutubeAudioHandoff')}catch{return}
+ if(!raw)return;
+ try{
+  const payload=JSON.parse(raw);
+  if(payload?.source!=='youtube'||typeof payload.videoId!=='string'||!/^[A-Za-z0-9_-]{11}$/.test(payload.videoId))throw new Error('Liên kết chuyển từ kho nhạc không hợp lệ.');
+  sessionStorage.removeItem('geedYoutubeAudioHandoff');
+  const created=addYouTubeAudioTrack(payload);
+  try{const url=new URL(window.location.href);url.searchParams.delete('youtubeAudioHandoff');history.replaceState({},'',url.pathname+url.search+url.hash)}catch(error){}
+  toast('Đã tạo track YouTube trên timeline. Chỉ mã video và thông số chỉnh sửa được lưu; không tải tệp nhạc.');
+  return created;
+ }catch(error){
+  toast(error?.message||'Không thể nhận liên kết YouTube.');
+  try{sessionStorage.removeItem('geedYoutubeAudioHandoff')}catch{}
+ }
+}
+function createAudioPlayer(o){if(!o||o.type!=='audio'||!o.dataUrl||o.youtubeVideoId)return null;let player=audioPlayers.get(o.id);if(!player){player=new Audio();player.crossOrigin='anonymous';player.preload='auto';player.src=o.dataUrl;audioPlayers.set(o.id,player)}return player}
 function splitAudioClip(o){const start=Number(o.audioStartFrame??o.inFrame??0),end=Number(o.outFrame??MAX);if(frame<=start||frame>=end){toast('Đặt playhead bên trong đoạn âm thanh để cắt');return}const right={...o,id:uid(),name:o.name+' · phần 2',audioStartFrame:frame,inFrame:frame,outFrame:end,audioOffsetFrame:(Number(o.audioOffsetFrame)||0)+(frame-start),fadeInFrames:0,fadeOutFrames:Number(o.fadeOutFrames)||0,keys:(o.keys||[]).map(k=>({...k,state:{...(k.state||{})}})),img:null};o.outFrame=frame;o.fadeOutFrames=0;objects().push(right);createAudioPlayer(right);selectedId=right.id;selectedIds=[right.id];renderAll();recordHistory();toast('Đã tách âm thanh thành hai đoạn')}
 function hydrateImages(){
  audioPlayers.forEach(a=>{a.pause();a.src=''});audioPlayers.clear();
@@ -2973,6 +3184,7 @@ function applyProject(data){
 }
 function travelHistory(direction){const next=historyIndex+direction;if(next<0||next>=history.length)return;pause();historyIndex=next;restoringHistory=true;try{applyProject(JSON.parse(history[historyIndex]));renderAll()}catch(err){console.error(err);toast('History could not be restored')}restoringHistory=false;updateHistoryButtons()}
 $('undoBtn').onclick=()=>travelHistory(-1);$('redoBtn').onclick=()=>travelHistory(1);
+$('youtubeAudioDockClose')?.addEventListener('click',()=>{pause();const dock=$('youtubeAudioDock');if(dock)dock.hidden=true});
 document.addEventListener('keydown',e=>{const tag=(e.target&&e.target.tagName||'').toLowerCase(),typing=tag==='input'||tag==='textarea'||tag==='select';if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();travelHistory(e.shiftKey?1:-1)}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();travelHistory(1)}else if(!typing&&(e.key==='Delete'||e.key==='Backspace')&&toolMode==='editPoints'&&selectedPathPoint?.id===selected()?.id&&selected()?.type==='path'){e.preventDefault();deleteSelectedPathPoint(selected())}else if(!typing&&(e.key==='Delete'||e.key==='Backspace')&&selected()){e.preventDefault();const o=selected();const ids=new Set(selectedIds.length>1?selectedIds:[o.id]);removeObjectsByIds(ids);selectOne(null);selectedPathPoint=null;renderAll()}else if(!typing&&e.key===' '){e.preventDefault();$('playBtn').click()}});
 function openAutosaveDb(){return new Promise((resolve,reject)=>{if(!('indexedDB'in window)){reject(new Error('IndexedDB unavailable'));return}const req=indexedDB.open('GeedHardwinStudio',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('projects'))req.result.createObjectStore('projects')};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 function scheduleAutosave(snapshot){clearTimeout(autosaveTimer);autosaveTimer=setTimeout(async()=>{try{const db=await openAutosaveDb();const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(snapshot,'autosave');tx.oncomplete=()=>db.close();tx.onerror=()=>db.close()}catch(err){console.warn('Autosave unavailable',err)}},700)}
@@ -3154,11 +3366,11 @@ $('addKeyframe').onclick=()=>{if(cameraMode){addCameraKey();return}const o=selec
 function jumpKey(direction){if(cameraMode){const keys=(scene().camera?.keys||[]).map(k=>k.frame).sort((a,b)=>a-b),target=direction<0?[...keys].reverse().find(f=>f<frame):keys.find(f=>f>frame);if(target!==undefined)setFrame(target);else toast('No camera keyframe in that direction');return}const o=selected();if(!o)return;const keys=sortedKeys(o).map(k=>k.frame),target=direction<0?[...keys].reverse().find(f=>f<frame):keys.find(f=>f>frame);if(target!==undefined)setFrame(target);else toast(direction<0?'No previous keyframe':'No next keyframe')}
 $('prevKey').onclick=()=>jumpKey(-1);$('nextKey').onclick=()=>jumpKey(1);$('deleteKey').onclick=()=>{if(cameraMode){const c=scene().camera||(scene().camera=defaultCamera()),i=(c.keys||[]).findIndex(k=>k.frame===frame);if(i<0){toast('No camera keyframe at this frame');return}if(c.keys.length<=1){toast('Keep at least one camera keyframe');return}c.keys.splice(i,1);renderAll();toast('Camera keyframe removed');return}const o=selected();if(!o)return;const i=o.keys.findIndex(k=>k.frame===frame);if(i<0){toast('No keyframe at this frame');return}if(o.keys.length===1){toast('Keep at least one keyframe');return}o.keys.splice(i,1);renderAll();toast('Keyframe removed')};
 $('frameRange').oninput=e=>{pause();setFrame(Number(e.target.value))};
-function pause(){playing=false;cancelAnimationFrame(raf);$('playBtn').textContent='▶';audioPlayers.forEach(p=>p.pause())}
-function syncAudioPlayback(force=false){for(const o of objects().filter(x=>x.type==='audio')){const p=createAudioPlayer(o);if(!p)continue;const start=Number(o.audioStartFrame??o.inFrame??0),end=Number(o.outFrame??MAX);if(frame<start||frame>=end){if(!p.paused)p.pause();continue}
+function pause(){playing=false;cancelAnimationFrame(raf);$('playBtn').textContent='▶';audioPlayers.forEach(p=>p.pause());pauseYouTubeAudioPlayer()}
+function syncAudioPlayback(force=false){for(const o of objects().filter(x=>x.type==='audio')){if(o.youtubeVideoId)continue;const p=createAudioPlayer(o);if(!p)continue;const start=Number(o.audioStartFrame??o.inFrame??0),end=Number(o.outFrame??MAX);if(frame<start||frame>=end){if(!p.paused)p.pause();continue}
  const elapsed=Math.max(0,frame-start),baseVolume=Math.max(0,Math.min(1,Number(stateAt(o,frame).volume??o.volume??.8))),fadeIn=Math.max(0,Number(o.fadeInFrames)||0),fadeOut=Math.max(0,Number(o.fadeOutFrames)||0);
  const fadeInGain=fadeIn?Math.min(1,elapsed/fadeIn):1,fadeOutGain=fadeOut?Math.min(1,Math.max(0,(end-frame)/fadeOut)):1;p.volume=baseVolume*Math.min(fadeInGain,fadeOutGain);
- if(force||(p.paused&&!p.ended)){const offset=(Math.max(0,Number(o.audioOffsetFrame)||0)+elapsed)/FPS;try{if(force||Math.abs(p.currentTime-offset)>.15)p.currentTime=offset}catch(err){}p.play().catch(()=>{})}}}
+ if(force||(p.paused&&!p.ended)){const offset=(Math.max(0,Number(o.audioOffsetFrame)||0)+elapsed)/FPS;try{if(force||Math.abs(p.currentTime-offset)>.15)p.currentTime=offset}catch(err){}p.play().catch(()=>{})}}syncYouTubeAudioPlayback(force)}
 function tick(ts){if(!playing)return;if(!lastTick)lastTick=ts;const delta=ts-lastTick;lastTick=ts;frame+=delta/1000*FPS;const area=activeWorkArea();if(frame>area.end){if(loopPlayback){frame=area.start;audioPlayers.forEach(p=>p.pause());syncAudioPlayback(true)}else{frame=area.end;syncAudioPlayback();updatePlayhead();draw();pause();return}}syncAudioPlayback();updatePlayhead();draw();raf=requestAnimationFrame(tick)}
 $('loopPlayback').onclick=()=>{loopPlayback=!loopPlayback;$('loopPlayback').textContent='Loop: '+(loopPlayback?'On':'Off');$('loopPlayback').classList.toggle('active',loopPlayback);toast('Playback loop '+(loopPlayback?'enabled':'disabled'))};$('workAreaIn').onclick=()=>setWorkAreaBoundary('start');$('workAreaOut').onclick=()=>setWorkAreaBoundary('end');$('workAreaClear').onclick=clearWorkArea;$('playBtn').onclick=()=>{if(playing){pause();return}const area=activeWorkArea();if(frame<area.start||frame>area.end)setFrame(area.start);playing=true;lastTick=0;$('playBtn').textContent='Ⅱ';syncAudioPlayback(true);raf=requestAnimationFrame(tick)};$('stopBtn').onclick=()=>{pause();setFrame(activeWorkArea().start)};
  $('sceneSelect').onchange=e=>{const next=Math.max(0,Math.min(scenes.length-1,Number(e.target.value)||0));releaseInactiveSceneImages(next);sceneIndex=next;selectOne(null);pause();setFrame(0);renderAll();toast('Scene opened · chỉ ảnh của cảnh đang mở được giải mã')};
@@ -3190,6 +3402,8 @@ async function exportStillFrame(){
 $('exportStill').onclick=exportStillFrame;
 async function exportVideo(previewMode=false){
  if(symbolEditId){toast('Finish editing the MovieClip before exporting');return}
+ const youtubeTrackCount=scenes.reduce((count,item)=>count+(item.objects||[]).filter(object=>object.type==='audio'&&object.youtubeVideoId).length,0);
+ if(youtubeTrackCount&&!window.confirm('Dự án có '+youtubeTrackCount+' track YouTube. Trình phát YouTube không cung cấp luồng âm thanh gốc cho bộ xuất video, nên các track này sẽ KHÔNG có trong file xuất. Bạn muốn tiếp tục xuất video không?'))return;
  pause();if(!window.MediaRecorder){toast('Video export is not supported in this browser');return}
  const scale=exportScale(),quality=exportQuality(),fps=Math.max(1,Math.min(60,Number($('exportVideoFps').value)||FPS)),preference=$('exportVideoFormat').value;
  const originalScene=sceneIndex,originalFrame=frame,originalDuration=DURATION,sceneCount=scenes.length,sceneDurations=scenes.map(item=>sceneDurationSeconds(item)),totalDurationSeconds=sceneDurations.reduce((sum,value)=>sum+value,0),surface=exportCanvasSurface(scale),exportCanvas=surface.canvas,exportContext=surface.context;
@@ -5013,6 +5227,7 @@ window.addEventListener('load',async()=>{
   try{materials=await refreshSavedPrivateMaterialUrls()}catch(error){console.warn('Saved private materials could not be refreshed:',error)}
   await consumePrivateMaterialHandoff(materials);
   await consumeGeneratedAudioHandoff();
+  await consumeYouTubeAudioHandoff();
   await consumeCommunityAssetHandoff();
  },{once:true});
 
