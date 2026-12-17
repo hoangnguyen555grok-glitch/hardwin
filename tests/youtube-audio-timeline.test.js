@@ -131,9 +131,31 @@ test('exportVideo mixes the shared tab audio track with the rendered canvas vide
   assert.match(exporter, /stream\.addTrack\(tabAudioCapture\.audioTrack\)/);
   assert.match(exporter, /youtubeAudioExportActive=true/);
   assert.match(exporter, /audioTracks\.push\(tabAudioCapture\.audioTrack\)/);
-  assert.match(html, /if\(!playing&&!youtubeAudioExportActive\)/);
+  assert.match(html, /if\(!youtubeAudioExportActive\)/);
   assert.match(html, /if\(playing\|\|youtubeAudioExportActive\)syncYouTubeAudioPlayback/);
   assert.doesNotMatch(exporter, /KHÔNG có trong file xuất/);
+});
+
+test('YouTube source player stays closed during normal timeline editing and playback', () => {
+  const addStart = html.indexOf('function addYouTubeAudioTrack(');
+  const addEnd = html.indexOf('async function consumeYouTubeAudioHandoff()', addStart);
+  assert.ok(addStart >= 0 && addEnd > addStart);
+  const addTrack = html.slice(addStart, addEnd);
+  assert.doesNotMatch(addTrack, /showYouTubeAudioDock\(|ensureYouTubeAudioPlayer\(/);
+
+  const syncStart = html.indexOf('function syncYouTubeAudioPlayback(');
+  const syncEnd = html.indexOf('function addYouTubeAudioTrack(', syncStart);
+  assert.ok(syncStart >= 0 && syncEnd > syncStart);
+  const sync = html.slice(syncStart, syncEnd);
+  assert.match(sync, /if\(!youtubeAudioExportActive\)/);
+  assert.match(sync, /hideYouTubeAudioDock\(\)/);
+  assert.match(html, /function ensureYouTubeAudioPlayer\([\s\S]*?showYouTubeAudioDock\(o\)/);
+  const exportStart = html.indexOf('async function exportVideo(');
+  const exportEnd = html.indexOf("$('exportVideo').onclick", exportStart);
+  assert.ok(exportStart >= 0 && exportEnd > exportStart);
+  const exporter = html.slice(exportStart, exportEnd);
+  assert.match(exporter, /await ensureYouTubeAudioPlayer\(youtubeClips\[0\]\)/);
+  assert.match(html, /hideYouTubeAudioDock\(\);sceneIndex=originalScene/);
 });
 
 test('editor inline JavaScript parses after YouTube track integration', () => {
