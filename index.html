@@ -489,7 +489,7 @@ body{display:flex;flex-direction:column}
         </div>
       </div>
       <div class="youtube-audio-player-frame"><div id="youtubeAudioPlayerMount"></div></div>
-      <p class="youtube-audio-dock-note">Điều khiển phát và tua qua timeline. Âm thanh YouTube không được nhúng vào file xuất; dùng nguồn âm thanh có quyền trực tiếp để xuất cùng video.</p>
+      <p class="youtube-audio-dock-note">Clip YouTube có thể kéo, cắt và chỉnh âm lượng ngay trên timeline. Khi xuất video, Chrome sẽ hỏi quyền chia sẻ âm thanh của thẻ hiện tại: hãy chọn “Thẻ Chrome này” và bật “Chia sẻ âm thanh thẻ”. Geed chỉ dùng luồng âm thanh trực tiếp trong lúc xuất, không lưu một tệp nhạc riêng.</p>
     </section>
   <aside class="right panel">
     <div class="panelhead"><span>Properties</span><span class="smallmuted">02</span></div>
@@ -758,6 +758,7 @@ async function loadCommunityAssetCatalog(){
 }
 
 let youtubeIframeApiPromise=null,youtubePlayerReadyPromise=null,youtubePlayer=null,youtubePlayerReady=false,youtubePlayerVideoId="",youtubePlayerLoadError="",youtubePlayerReadyTimer=null;
+let youtubeAudioExportActive=false;
 let imageEditorState=null;
 let characterPoseLandmarkerPromise=null;
 let faceDetectorPromise=null;
@@ -3026,7 +3027,7 @@ function ensureYouTubeAudioPlayer(o){
       youtubePlayer=event.target;youtubePlayerReady=true;youtubePlayerVideoId=videoId;
       $('youtubeAudioDockStatus').textContent='Đã kết nối trình phát YouTube';
       resolve(youtubePlayer);
-      if(playing)syncYouTubeAudioPlayback(true);
+      if(playing||youtubeAudioExportActive)syncYouTubeAudioPlayback(true);
      },
      onStateChange:event=>handleYouTubeAudioPlayerState(event),
      onError:event=>{
@@ -3051,6 +3052,31 @@ function youtubeAudioPlaybackPosition(o,atFrame=frame){
  const fadeInGain=fadeIn?Math.min(1,elapsed/fadeIn):1;
  const fadeOutGain=fadeOut?Math.min(1,Math.max(0,(end-atFrame)/fadeOut)):1;
  return {active:atFrame>=start&&atFrame<end,sourceSeconds:(Math.max(0,Number(o.audioOffsetFrame)||0)+elapsed)/FPS,volume:baseVolume*Math.min(fadeInGain,fadeOutGain),start,end};
+}
+async function captureYouTubeTabAudio(){
+ const mediaDevices=navigator.mediaDevices;
+ if(!mediaDevices||typeof mediaDevices.getDisplayMedia!=='function')throw new Error('Trình duyệt này chưa hỗ trợ chia sẻ âm thanh thẻ. Hãy dùng Chrome bản mới.');
+ let capture=null;
+ try{
+  capture=await mediaDevices.getDisplayMedia({
+   video:{displaySurface:'browser'},
+   audio:{suppressLocalAudioPlayback:false},
+   preferCurrentTab:true,
+   selfBrowserSurface:'include',
+   systemAudio:'exclude',
+   monitorTypeSurfaces:'exclude'
+  });
+  const videoTrack=capture.getVideoTracks?.()[0]||null;
+  const audioTrack=capture.getAudioTracks?.().find(track=>track.readyState!=='ended')||null;
+  const displaySurface=videoTrack?.getSettings?.().displaySurface||'';
+  if(displaySurface&&displaySurface!=='browser')throw new Error('Hãy chọn “Thẻ Chrome này” trong hộp thoại chia sẻ, không chọn cửa sổ hoặc toàn bộ màn hình.');
+  if(!audioTrack)throw new Error('Chrome chưa nhận được âm thanh. Hãy chọn “Thẻ Chrome này” và bật ô “Chia sẻ âm thanh thẻ”.');
+  if(videoTrack)videoTrack.stop();
+  return {stream:capture,audioTrack};
+ }catch(error){
+  capture?.getTracks?.().forEach(track=>{try{track.stop()}catch{}});
+  throw error;
+ }
 }
 function handleYouTubeAudioPlayerState(event){
  const state=event?.data;
@@ -3094,7 +3120,7 @@ function syncYouTubeAudioPlayback(force=false){
  try{youtubePlayer.setVolume(volume)}catch(error){}
  const state=youtubePlayer.getPlayerState?.();
  const current=Number(youtubePlayer.getCurrentTime?.())||0;
- if(!playing){if(state===window.YT?.PlayerState?.PLAYING||state===window.YT?.PlayerState?.BUFFERING)pauseYouTubeAudioPlayer();return}
+ if(!playing&&!youtubeAudioExportActive){if(state===window.YT?.PlayerState?.PLAYING||state===window.YT?.PlayerState?.BUFFERING)pauseYouTubeAudioPlayer();return}
  const duration=Number(youtubePlayer.getDuration?.())||Number(o.youtubeSourceDurationSeconds)||0;
  if(state===window.YT?.PlayerState?.ENDED&&duration>0&&position.sourceSeconds>=duration-.5)return;
  if(force||state!==window.YT?.PlayerState?.PLAYING){
@@ -3402,24 +3428,42 @@ async function exportStillFrame(){
 $('exportStill').onclick=exportStillFrame;
 async function exportVideo(previewMode=false){
  if(symbolEditId){toast('Finish editing the MovieClip before exporting');return}
- const youtubeTrackCount=scenes.reduce((count,item)=>count+(item.objects||[]).filter(object=>object.type==='audio'&&object.youtubeVideoId).length,0);
- if(youtubeTrackCount&&!window.confirm('Dự án có '+youtubeTrackCount+' track YouTube. Trình phát YouTube không cung cấp luồng âm thanh gốc cho bộ xuất video, nên các track này sẽ KHÔNG có trong file xuất. Bạn muốn tiếp tục xuất video không?'))return;
+ const youtubeClips=scenes.flatMap(item=>(item.objects||[]).filter(object=>object.type==='audio'&&object.youtubeVideoId));
+ const youtubeTrackCount=youtubeClips.length;
  pause();if(!window.MediaRecorder){toast('Video export is not supported in this browser');return}
  const scale=exportScale(),quality=exportQuality(),fps=Math.max(1,Math.min(60,Number($('exportVideoFps').value)||FPS)),preference=$('exportVideoFormat').value;
  const originalScene=sceneIndex,originalFrame=frame,originalDuration=DURATION,sceneCount=scenes.length,sceneDurations=scenes.map(item=>sceneDurationSeconds(item)),totalDurationSeconds=sceneDurations.reduce((sum,value)=>sum+value,0),surface=exportCanvasSurface(scale),exportCanvas=surface.canvas,exportContext=surface.context;
  if(!exportCanvas.captureStream){toast('Canvas video capture is not supported in this browser');return}
  const stream=exportCanvas.captureStream(fps),audioTracks=[];
- for(const sc of scenes)for(const o of sc.objects.filter(x=>x.type==='audio')){const player=createAudioPlayer(o),capture=player&&(player.captureStream||player.mozCaptureStream);if(capture){const audioStream=capture.call(player);audioStream.getAudioTracks().forEach(t=>{if(!audioTracks.includes(t)){stream.addTrack(t);audioTracks.push(t)}})}}
+ let tabAudioCapture=null;
+ if(youtubeTrackCount){
+  try{
+   toast('Để xuất nhạc YouTube, hãy chọn “Thẻ Chrome này” và bật “Chia sẻ âm thanh thẻ” trong hộp thoại tiếp theo.');
+   tabAudioCapture=await captureYouTubeTabAudio();
+   await ensureYouTubeAudioPlayer(youtubeClips[0]);
+   youtubeAudioExportActive=true;
+   stream.addTrack(tabAudioCapture.audioTrack);
+   audioTracks.push(tabAudioCapture.audioTrack);
+  }catch(error){
+   youtubeAudioExportActive=false;
+   tabAudioCapture?.stream?.getTracks?.().forEach(track=>{try{track.stop()}catch{}});
+   stream.getTracks().forEach(track=>track.stop());
+   toast(error?.message||'Không thể lấy âm thanh của tab YouTube để xuất video.');
+   return;
+  }
+ }else{
+  for(const sc of scenes)for(const o of sc.objects.filter(x=>x.type==='audio')){const player=createAudioPlayer(o),capture=player&&(player.captureStream||player.mozCaptureStream);if(capture){const audioStream=capture.call(player);audioStream.getAudioTracks().forEach(t=>{if(!audioTracks.includes(t)){stream.addTrack(t);audioTracks.push(t)}})}}
+ }
  let chunks=[],recorder,finished=false,renderTimer=null;
  const mp4=['video/mp4;codecs=avc1.42E01E','video/mp4'],webm=['video/webm;codecs=vp9','video/webm;codecs=vp8'];
  const preferred=preference==='mp4'?mp4:preference==='webm'?webm:[...mp4,...webm],mime=preferred.find(type=>MediaRecorder.isTypeSupported?.(type));
- if(preference==='mp4'&&!mime){stream.getTracks().forEach(track=>track.stop());toast('MP4 is not supported here · choose Auto or WebM');return}
+ if(preference==='mp4'&&!mime){youtubeAudioExportActive=false;stream.getTracks().forEach(track=>track.stop());toast('MP4 is not supported here · choose Auto or WebM');return}
  const bitrate=quality==='high'?10000000:quality==='compact'?2500000:5000000;
  try{recorder=mime?new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:bitrate}):new MediaRecorder(stream,{videoBitsPerSecond:bitrate})}
- catch(err){stream.getTracks().forEach(track=>track.stop());toast('This browser cannot start video export');return}
+ catch(err){youtubeAudioExportActive=false;stream.getTracks().forEach(track=>track.stop());toast('This browser cannot start video export');return}
  const outputType=recorder.mimeType||mime||'video/webm',isMp4=outputType.toLowerCase().includes('mp4');
  toast('Rendering '+sceneCount+' scene(s) · '+Math.round(totalDurationSeconds)+'s total · '+fps+' FPS · '+exportCanvas.width+'×'+exportCanvas.height+'…');
- const finish=()=>{if(finished)return;finished=true;if(renderTimer)clearTimeout(renderTimer);videoExportState=previewMode?'ready':'complete';pause();sceneIndex=originalScene;DURATION=sceneDurations[originalScene]||originalDuration;MAX=FPS*DURATION;frame=Math.min(MAX,originalFrame);$('durationInput').value=String(DURATION);$('frameRange').max=MAX;renderAll();stream.getTracks().forEach(track=>track.stop());const blob=new Blob(chunks,{type:outputType}),filename=isMp4?'geed-hardwin-animation.mp4':'geed-hardwin-animation.webm';if(previewMode)showFinishedVideoPreview(blob,filename,audioTracks.length);else download(blob,filename);toast((previewMode?'Preview ready':'Exported')+' '+(isMp4?'MP4':'WebM')+' · '+quality+' quality'+(audioTracks.length?' with audio':' · video only'))};
+ const finish=()=>{if(finished)return;finished=true;youtubeAudioExportActive=false;if(renderTimer)clearTimeout(renderTimer);videoExportState=previewMode?'ready':'complete';pause();sceneIndex=originalScene;DURATION=sceneDurations[originalScene]||originalDuration;MAX=FPS*DURATION;frame=Math.min(MAX,originalFrame);$('durationInput').value=String(DURATION);$('frameRange').max=MAX;renderAll();stream.getTracks().forEach(track=>track.stop());const blob=new Blob(chunks,{type:outputType}),filename=isMp4?'geed-hardwin-animation.mp4':'geed-hardwin-animation.webm';if(previewMode)showFinishedVideoPreview(blob,filename,audioTracks.length);else download(blob,filename);toast((previewMode?'Preview ready':'Exported')+' '+(isMp4?'MP4':'WebM')+' · '+quality+' quality'+(audioTracks.length?' with audio':' · video only'))};
  recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
  recorder.onerror=()=>{videoExportState='error';toast('Video export encountered an error');if(recorder.state!=='inactive'){try{recorder.stop()}catch(err){finish()}}else finish()};
  recorder.onstop=finish;recorder.start();
