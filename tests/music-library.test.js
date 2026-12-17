@@ -38,6 +38,6 @@ test('music workspace previews YouTube links and offers metadata-only transfer t
   const module = fs.readFileSync(path.join(__dirname, '..', 'lib', 'music-library.mjs'), 'utf8');
   assert.match(module, /Đưa vào Edit/);
   assert.match(module, /geedYoutubeAudioHandoff/);
-  assert.match(module, /sessionStorage\\.setItem/);
-  assert.match(module, /window\\.location\\.assign/);
+  assert.ok(module.includes('sessionStorage.setItem'));
+  assert.ok(module.includes('window.location.assign'));
 });
