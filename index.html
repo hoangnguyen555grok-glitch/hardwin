@@ -758,7 +758,7 @@ async function loadCommunityAssetCatalog(){
 }
 
 let youtubeIframeApiPromise=null,youtubePlayerReadyPromise=null,youtubePlayer=null,youtubePlayerReady=false,youtubePlayerVideoId="",youtubePlayerLoadError="",youtubePlayerReadyTimer=null;
-let youtubeAudioExportActive=false;
+let youtubeAudioExportActive=false,youtubePlaybackCommandAt=0,youtubePlaybackCommandVideoId="";
 let imageEditorState=null;
 let characterPoseLandmarkerPromise=null;
 let faceDetectorPromise=null;
@@ -1752,7 +1752,7 @@ function renderInspector(){const o=selected(),box=$('inspector');if(cameraMode){
  <div class='smallmuted'>Mỗi câu dùng thời gian bắt đầu/kết thúc trong phụ đề. Hình miệng trong mỗi từ vẫn là ước lượng từ chữ, không phải phân tích âm thanh/âm vị chính xác. Tệp được đọc cục bộ trong trình duyệt.</div>
  <div class='smallmuted'>Phân tích biên độ âm thanh tạo chuyển động mở/khép miệng; có thể kết hợp với phụ đề để tinh chỉnh nhịp nói.</div></div></div>
  ${o.type==='text'?`<div class="field"><label>Text</label><input id="p_text" value="${escapeAttr(o.text)}"></div><div class="field"><label>Font</label><select id="p_fontFamily"><option value="Inter,system-ui,sans-serif">System / Inter</option>${resourceLibrary.fonts.map(font=>'<option value="'+escapeAttr(font.family)+'" '+((s.fontFamily??o.fontFamily)===font.family?'selected':'')+'>'+escapeHtml(font.name)+'</option>').join('')}</select></div><div class="field"><label>Size</label><input id="p_fontSize" type="number" min="12" max="180" value="${s.fontSize??o.fontSize}"></div>`:''}
- ${o.type==='audio'?`<div class="audio-edit-panel"><div class="sectiontitle">Chỉnh sửa âm thanh</div><div class="audio-edit-guide"><strong>Bắt đầu nhanh</strong><ol><li>Kéo thân đoạn trên timeline để đổi vị trí.</li><li>Kéo mép trái hoặc phải để chỉnh điểm đầu và điểm cuối.</li><li>Đặt playhead vào giữa đoạn rồi chọn Cắt đoạn.</li></ol></div>${o.youtubeVideoId?`<div class="audio-edit-guide youtube-audio-source-note"><strong>Liên kết YouTube · không lưu file</strong><p>Track phát bằng trình phát YouTube chính thức. Geed chỉ lưu mã video và thông số timeline. Nguồn này phục vụ dựng/nghe thử; không được ghi vào video xuất cuối.</p><div class="inspectorActions"><button type="button" id="p_youtubeOpen">Mở nguồn YouTube ↗</button></div></div>`:''}<div class="audio-edit-group-title">1 · Vị trí và thời lượng</div><div class="pair"><div class="field"><label>Điểm bắt đầu · frame</label><input id="p_audioStart" type="number" min="0" max="${MAX-1}" value="${o.audioStartFrame??o.inFrame??0}"></div><div class="field"><label>Điểm kết thúc · frame</label><input id="p_audioEnd" type="number" min="${(o.inFrame??0)+1}" max="${MAX}" value="${o.outFrame??MAX}"></div></div><div class="audio-edit-group-title">2 · Âm lượng và chuyển tiếp</div><div class="field"><label>Âm lượng</label><input id="p_volume" type="range" min="0" max="1" step="0.01" value="${s.volume??o.volume??.8}"></div><div class="pair"><div class="field"><label>Fade in · giây</label><input id="p_fadeIn" type="number" min="0" max="10" step="0.1" value="${((o.fadeInFrames||0)/FPS).toFixed(1)}"></div><div class="field"><label>Fade out · giây</label><input id="p_fadeOut" type="number" min="0" max="10" step="0.1" value="${((o.fadeOutFrames||0)/FPS).toFixed(1)}"></div></div><div class="audio-edit-group-title">3 · Tách đoạn</div><div class="inspectorActions"><button id="p_splitAudio" class="primary">✂ Cắt tại vị trí playhead</button></div><div class="smallmuted">Fade in làm tiếng lớn dần ở đầu đoạn; Fade out làm tiếng nhỏ dần ở cuối đoạn. Di chuyển playhead đến đúng điểm muốn cắt trước khi bấm nút.</div></div>`:''}
+ ${o.type==='audio'?`<div class="audio-edit-panel"><div class="sectiontitle">Chỉnh sửa âm thanh</div><div class="audio-edit-guide"><strong>Bắt đầu nhanh</strong><ol><li>Kéo thân đoạn trên timeline để đổi vị trí.</li><li>Kéo mép trái hoặc phải để chỉnh điểm đầu và điểm cuối.</li><li>Đặt playhead vào giữa đoạn rồi chọn Cắt đoạn.</li></ol></div>${o.youtubeVideoId?`<div class="audio-edit-guide youtube-audio-source-note"><strong>Liên kết YouTube · không lưu file</strong><p>Track phát trực tiếp từ YouTube; Geed chỉ lưu mã video và thông số timeline, không lưu tệp nhạc. Khi xuất video, hãy cho phép Chrome chia sẻ âm thanh của thẻ Geed để ghi tiếng vào bản xuất.</p><div class="inspectorActions"><button type="button" id="p_youtubeOpen">Mở nguồn YouTube ↗</button></div></div>`:''}<div class="audio-edit-group-title">1 · Vị trí và thời lượng</div><div class="pair"><div class="field"><label>Điểm bắt đầu · frame</label><input id="p_audioStart" type="number" min="0" max="${MAX-1}" value="${o.audioStartFrame??o.inFrame??0}"></div><div class="field"><label>Điểm kết thúc · frame</label><input id="p_audioEnd" type="number" min="${(o.inFrame??0)+1}" max="${MAX}" value="${o.outFrame??MAX}"></div></div><div class="audio-edit-group-title">2 · Âm lượng và chuyển tiếp</div><div class="field"><label>Âm lượng</label><input id="p_volume" type="range" min="0" max="1" step="0.01" value="${s.volume??o.volume??.8}"></div><div class="pair"><div class="field"><label>Fade in · giây</label><input id="p_fadeIn" type="number" min="0" max="10" step="0.1" value="${((o.fadeInFrames||0)/FPS).toFixed(1)}"></div><div class="field"><label>Fade out · giây</label><input id="p_fadeOut" type="number" min="0" max="10" step="0.1" value="${((o.fadeOutFrames||0)/FPS).toFixed(1)}"></div></div><div class="audio-edit-group-title">3 · Tách đoạn</div><div class="inspectorActions"><button id="p_splitAudio" class="primary">✂ Cắt tại vị trí playhead</button></div><div class="smallmuted">Fade in làm tiếng lớn dần ở đầu đoạn; Fade out làm tiếng nhỏ dần ở cuối đoạn. Di chuyển playhead đến đúng điểm muốn cắt trước khi bấm nút.</div></div>`:''}
  <div class="divider"></div>${o.type==='symbol'?`<div class="sectiontitle">MovieClip playback</div><div class="pair"><div class="field"><label>Speed</label><input id="p_clipSpeed" type="number" min="0.1" max="4" step="0.1" value="${Number(o.playbackSpeed)||1}"></div><div class="field"><label>Phase offset</label><input id="p_clipOffset" type="number" min="0" max="${Math.max(0,symbolDuration(o.symbolId)-1)}" step="1" value="${Number(o.playbackOffset)||0}"></div></div><div class="field"><label>Playback mode</label><select id="p_clipMode"><option value="loop" ${(o.playbackMode||'loop')==='loop'?'selected':''}>Loop</option><option value="once" ${o.playbackMode==='once'?'selected':''}>Play once</option><option value="pingpong" ${o.playbackMode==='pingpong'?'selected':''}>Ping-pong</option><option value="singleFrame" ${o.playbackMode==='singleFrame'?'selected':''}>Single Frame · Frame Picker</option></select></div><div class="field"><label>Graphic Symbol frame</label><select id="p_symbolFrame">${Array.from({length:Math.min(600,symbolDuration(o.symbolId))},(_,i)=>'<option value="'+i+'" '+(i===symbolPickerFrame(o,frame,symbolLibrary.find(d=>d.id===o.symbolId)||{duration:1})?'selected':'')+'>Frame '+(i+1)+'</option>').join('')}</select></div><div class="inspectorActions"><button id="setSymbolFrameKey" class="primary">Set Frame Key</button><button id="clearSymbolFrameKey">Remove Frame Key</button></div><div class="smallmuted">${(o.framePickerKeys||[]).length} frame-picker keys · Single Frame mode selects mouth, eye or hand poses.</div><div class="inspectorActions"><button id="editSymbol" class="primary">Edit MovieClip timeline</button></div><div class="divider"></div><div class="sectiontitle">Symbol variants</div><div class="field"><label>Swap to</label><select id="p_swapSymbol">\${symbolLibrary.map(def=>'<option value="'+escapeAttr(def.id)+'" '+(def.id===o.symbolId?'selected':'')+'>'+escapeHtml(def.name)+'</option>').join('')}</select></div><div class="inspectorActions"><button id="swapSymbol" \${symbolLibrary.length>1?'':'disabled'}>Swap instance</button><button id="duplicateSymbolDef">Duplicate as variant</button></div><div class="smallmuted">Swap changes the artwork source while keeping this instance’s position, scale, rotation and timeline keys.</div>`:''}${o.type==='path'?`<div class="divider"></div><div class="sectiontitle">Vector path · ${(s.points||o.points||[]).length} anchors</div><div class="smallmuted">Click a segment in Edit path points to insert an anchor. Drag the anchor or its Bézier handles to refine the curve.</div><div class="inspectorActions"><button id="pathAddPoint">Add point</button><button id="pathDeletePoint" ${selectedPathPointData?'':'disabled'}>Delete point</button></div>${selectedPathPointData?`<div class="smallmuted">Anchor ${selectedPathPointIndex+1} · X / Y and handle offsets</div><div class="pair"><div class="field"><label>Point X</label><input id="pathPointX" type="number" step="0.1" value="${selectedPathPointData.x.toFixed(2)}"></div><div class="field"><label>Point Y</label><input id="pathPointY" type="number" step="0.1" value="${selectedPathPointData.y.toFixed(2)}"></div></div><div class="field"><label>Handle mode</label><select id="pathPointMode"><option value="corner" ${pathPointMode(selectedPathPointData)==='corner'?'selected':''}>Corner · independent</option><option value="smooth" ${pathPointMode(selectedPathPointData)==='smooth'?'selected':''}>Smooth · tangent</option><option value="symmetric" ${pathPointMode(selectedPathPointData)==='symmetric'?'selected':''}>Symmetric · mirrored</option></select></div><div class="pair"><div class="field"><label>In X</label><input id="pathInX" type="number" step="0.1" value="${Number(selectedPathPointData.inX||0).toFixed(2)}"></div><div class="field"><label>In Y</label><input id="pathInY" type="number" step="0.1" value="${Number(selectedPathPointData.inY||0).toFixed(2)}"></div></div><div class="pair"><div class="field"><label>Out X</label><input id="pathOutX" type="number" step="0.1" value="${Number(selectedPathPointData.outX||0).toFixed(2)}"></div><div class="field"><label>Out Y</label><input id="pathOutY" type="number" step="0.1" value="${Number(selectedPathPointData.outY||0).toFixed(2)}"></div></div>`:'<div class="smallmuted">Select an anchor in Edit path points to edit exact coordinates and handles.</div>'}<div class="inspectorActions"><button id="togglePathClosed">${(s.pathClosed??o.closed)?'Open path':'Close & fill path'}</button></div>`:''}${o.type==='image'?'<div class="divider"></div><div class="sectiontitle">Image editing</div><div class="smallmuted">Crop the image or erase unwanted pixels to transparency.</div><div class="inspectorActions"><button id="openImageEditor" class="primary">Open image editor</button></div>':''}<div class="inspectorActions"><button id="duplicateObj">Duplicate</button><button id="deleteObj">Delete</button><button id="createSymbol">Convert to Symbol</button></div><div class="inspectorActions"><button id="hideObj">${o.visible?'Hide':'Show'}</button><button id="lockObj">${o.locked?'Unlock':'Lock'}</button><button id="centerObj">Center</button></div><div class="inspectorActions"><button id="bringFront">Bring front</button><button id="sendBack">Send back</button></div>`;
  if(o.type==='image')$('openImageEditor').onclick=()=>openImageEditor(o);
  currentMaskStack.forEach((entry,index)=>{const mode=$('maskModeEdit_'+index),remove=$('maskRemove_'+index);if(mode)mode.onchange=e=>{const stack=rawMaskEntries(o);if(!stack[index])return;stack[index].mode=e.target.value;setObjectMaskStack(o,stack);renderAll();toast('Mask mode updated')};if(remove)remove.onclick=()=>{const stack=rawMaskEntries(o);stack.splice(index,1);setObjectMaskStack(o,stack);reconcileMaskFlags(objects());renderAll();toast('Mask removed from stack')}});$('removeObjectMasks').onclick=()=>{setObjectMaskStack(o,[]);reconcileMaskFlags(objects());renderAll();toast('Mask stack removed')};$('deleteSelectedObject').onclick=()=>{removeObjectsByIds(new Set([o.id]));selectOne(null);selectedPathPoint=null;renderAll();toast('Layer deleted')};$('p_name').onchange=e=>{o.name=e.target.value;renderAll()};
@@ -3097,7 +3097,12 @@ function handleYouTubeAudioPlayerState(event){
  }
 }
 function pauseYouTubeAudioPlayer(){
- if(youtubePlayerReady&&youtubePlayer){try{youtubePlayer.pauseVideo()}catch(error){}}
+ if(!youtubePlayerReady||!youtubePlayer)return;
+ youtubePlaybackCommandAt=0;
+ const state=youtubePlayer.getPlayerState?.();
+ if(state===window.YT?.PlayerState?.PLAYING||state===window.YT?.PlayerState?.BUFFERING){
+  try{youtubePlayer.pauseVideo()}catch(error){}
+ }
 }
 function syncYouTubeAudioPlayback(force=false){
  const o=activeYouTubeAudioObject();
@@ -3119,15 +3124,41 @@ function syncYouTubeAudioPlayback(force=false){
  const volume=Math.round(position.volume*100);
  try{youtubePlayer.setVolume(volume)}catch(error){}
  const state=youtubePlayer.getPlayerState?.();
- const current=Number(youtubePlayer.getCurrentTime?.())||0;
- if(!playing&&!youtubeAudioExportActive){if(state===window.YT?.PlayerState?.PLAYING||state===window.YT?.PlayerState?.BUFFERING)pauseYouTubeAudioPlayer();return}
+ if(!playing&&!youtubeAudioExportActive){
+  if(state===window.YT?.PlayerState?.PLAYING||state===window.YT?.PlayerState?.BUFFERING)pauseYouTubeAudioPlayer();
+  return;
+ }
  const duration=Number(youtubePlayer.getDuration?.())||Number(o.youtubeSourceDurationSeconds)||0;
  if(state===window.YT?.PlayerState?.ENDED&&duration>0&&position.sourceSeconds>=duration-.5)return;
- if(force||state!==window.YT?.PlayerState?.PLAYING){
-  try{youtubePlayer.seekTo(position.sourceSeconds,true);youtubePlayer.playVideo()}catch(error){}
- }else if(Math.abs(current-position.sourceSeconds)>.8){
-  try{youtubePlayer.seekTo(position.sourceSeconds,true)}catch(error){}
+
+ // The editor calls this function on every animation frame. Never issue seek/play
+ // while YouTube is buffering: doing so repeatedly restarts its decoder and makes
+ // the audio sound chopped or intermittent.
+ if(state===window.YT?.PlayerState?.BUFFERING)return;
+
+ // Once playback has started, let YouTube run continuously. Frame-by-frame drift
+ // correction with seekTo() is audible and was causing repeated audio dropouts.
+ if(state===window.YT?.PlayerState?.PLAYING){
+  if(force){
+   const current=Number(youtubePlayer.getCurrentTime?.())||0;
+   if(Math.abs(current-position.sourceSeconds)>.2){
+    try{youtubePlayer.seekTo(position.sourceSeconds,true)}catch(error){}
+   }
+  }
+  return;
  }
+
+ // Start (or recover) playback at most once per short interval, rather than
+ // sending playVideo() on every requestAnimationFrame while the state changes.
+ const now=Date.now();
+ const sameVideo=youtubePlaybackCommandVideoId===o.youtubeVideoId;
+ if(!force&&sameVideo&&now-youtubePlaybackCommandAt<1500)return;
+ youtubePlaybackCommandAt=now;
+ youtubePlaybackCommandVideoId=o.youtubeVideoId;
+ try{
+  youtubePlayer.seekTo(position.sourceSeconds,true);
+  youtubePlayer.playVideo();
+ }catch(error){}
 }
 function addYouTubeAudioTrack(payload){
  const videoId=String(payload?.videoId||'');
