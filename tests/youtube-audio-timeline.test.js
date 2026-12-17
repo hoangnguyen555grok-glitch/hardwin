@@ -10,7 +10,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
 function loadPlaybackPosition() {
   const start = html.indexOf('function youtubeAudioPlaybackPosition(');
-  const end = html.indexOf('\nfunction handleYouTubeAudioPlayerState(', start);
+  const end = html.indexOf('\nasync function captureYouTubeTabAudio(', start);
   assert.ok(start >= 0 && end > start, 'YouTube playback position helper exists');
   const context = {
     FPS: 30,
@@ -54,15 +54,86 @@ test('YouTube track applies fade envelopes and reports inactive outside the clip
   assert.equal(run(clip, 300).active, false);
 });
 
-test('YouTube audio clips use the official embedded player and metadata-only handoff', () => {
+test('YouTube audio clips use the embedded player, timeline controls, and metadata-only handoff', () => {
   assert.match(html, /function consumeYouTubeAudioHandoff\(\)/);
   assert.match(html, /function addYouTubeAudioTrack\(payload\)/);
   assert.match(html, /youtube-audio-clip/);
   assert.match(html, /youtubeAudioPlayerMount/);
   assert.match(html, /youtubePlayer\.setVolume/);
   assert.match(html, /youtubePlayer\.seekTo/);
-  assert.match(html, /không được ghi vào video xuất cuối/i);
   assert.match(html, /o\.youtubeVideoId\)return null/);
+});
+
+function loadTabCaptureHelper(options = {}) {
+  const start = html.indexOf('async function captureYouTubeTabAudio()');
+  const end = html.indexOf('\nfunction handleYouTubeAudioPlayerState(', start);
+  assert.ok(start >= 0 && end > start, 'YouTube tab-audio capture helper exists');
+  const videoTrack = {
+    stopped: false,
+    getSettings: () => ({ displaySurface: options.displaySurface || 'browser' }),
+    stop() { this.stopped = true; }
+  };
+  const audioTrack = {
+    readyState: 'live',
+    stopped: false,
+    stop() { this.stopped = true; this.readyState = 'ended'; }
+  };
+  const tracks = [videoTrack, ...(options.noAudio ? [] : [audioTrack])];
+  const stream = {
+    getVideoTracks: () => [videoTrack],
+    getAudioTracks: () => options.noAudio ? [] : [audioTrack],
+    getTracks: () => tracks
+  };
+  let requested = null;
+  const context = {
+    navigator: {
+      mediaDevices: {
+        async getDisplayMedia(value) { requested = value; return stream; }
+      }
+    }
+  };
+  vm.createContext(context);
+  vm.runInContext(html.slice(start, end) + '\nglobalThis.capture = captureYouTubeTabAudio;', context);
+  return { context, stream, videoTrack, audioTrack, getRequested: () => requested };
+}
+
+test('YouTube export requests current-tab audio and keeps only the tab audio track', async () => {
+  const helper = loadTabCaptureHelper();
+  const captured = await helper.context.capture();
+  assert.equal(helper.getRequested().preferCurrentTab, true);
+  assert.equal(helper.getRequested().video.displaySurface, 'browser');
+  assert.equal(helper.getRequested().audio.suppressLocalAudioPlayback, false);
+  assert.equal(helper.getRequested().systemAudio, 'exclude');
+  assert.equal(helper.videoTrack.stopped, true);
+  assert.equal(helper.audioTrack.stopped, false);
+  assert.equal(captured.audioTrack, helper.audioTrack);
+});
+
+test('YouTube export rejects a tab capture without shared audio and releases its tracks', async () => {
+  const helper = loadTabCaptureHelper({ noAudio: true });
+  await assert.rejects(helper.context.capture(), /Chia sẻ âm thanh thẻ/);
+  assert.equal(helper.videoTrack.stopped, true);
+});
+
+test('YouTube export rejects display surfaces other than a browser tab', async () => {
+  const helper = loadTabCaptureHelper({ displaySurface: 'monitor' });
+  await assert.rejects(helper.context.capture(), /Thẻ Chrome này/);
+  assert.equal(helper.videoTrack.stopped, true);
+  assert.equal(helper.audioTrack.stopped, true);
+});
+
+test('exportVideo mixes the shared tab audio track with the rendered canvas video', () => {
+  const start = html.indexOf('async function exportVideo(');
+  const end = html.indexOf("$('exportVideo').onclick", start);
+  assert.ok(start >= 0 && end > start);
+  const exporter = html.slice(start, end);
+  assert.match(exporter, /captureYouTubeTabAudio\(\)/);
+  assert.match(exporter, /stream\.addTrack\(tabAudioCapture\.audioTrack\)/);
+  assert.match(exporter, /youtubeAudioExportActive=true/);
+  assert.match(exporter, /audioTracks\.push\(tabAudioCapture\.audioTrack\)/);
+  assert.match(html, /if\(!playing&&!youtubeAudioExportActive\)/);
+  assert.match(html, /if\(playing\|\|youtubeAudioExportActive\)syncYouTubeAudioPlayback/);
+  assert.doesNotMatch(exporter, /KHÔNG có trong file xuất/);
 });
 
 test('editor inline JavaScript parses after YouTube track integration', () => {
