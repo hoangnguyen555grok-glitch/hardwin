@@ -170,3 +170,26 @@ test('editor inline JavaScript parses after YouTube track integration', () => {
   assert.ok(start >= 0 && end > start);
   assert.doesNotThrow(() => new vm.Script(html.slice(start + 8, end)));
 });
+
+
+test('YouTube source range time helpers parse and format mm:ss values', () => {
+  const start = html.indexOf('function formatMediaTime(');
+  const end = html.indexOf('function setFrame(', start);
+  assert.ok(start >= 0 && end > start, 'source time helpers exist');
+  const context = { FPS: 30 };
+  vm.createContext(context);
+  vm.runInContext(html.slice(start, end) + '\nglobalThis.fmt=formatMediaTime;globalThis.parse=parseMediaTime;', context);
+  assert.equal(context.parse('01:50.00'), 110);
+  assert.equal(context.parse('01:55.00') - context.parse('01:50.00'), 5);
+  assert.equal(context.fmt(115), '01:55.00');
+});
+
+test('timeline zoom and YouTube thumbnail/source-trim controls are present', () => {
+  assert.match(html, /id="timelineZoomRange"/);
+  assert.match(html, /timelineZoom=Math\.max\(1,Math\.min\(8/);
+  assert.match(html, /i\.ytimg\.com\/vi\//);
+  assert.match(html, /p_audioSourceStart/);
+  assert.match(html, /p_audioSourceEnd/);
+  assert.match(html, /audioOffsetFrame=Math\.round\(seconds\*FPS\)/);
+  assert.match(html, /không tải tệp nhạc/);
+});
