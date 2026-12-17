@@ -26,7 +26,7 @@ test('rejects non-YouTube, insecure, and malformed video links', async () => {
   assert.throws(() => parseYouTubeLink('not a URL'), /định dạng/);
 });
 
-test('music workspace contains URL preview, session-only note, and Notion next step', () => {
+test('music workspace previews YouTube links and offers metadata-only transfer to Edit', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const html = fs.readFileSync(path.join(__dirname, '..', 'audio.html'), 'utf8');
