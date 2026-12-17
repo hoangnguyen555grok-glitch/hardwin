@@ -431,7 +431,7 @@ body{display:flex;flex-direction:column}
         <button class="tool" id="meshSkinning"><span class="ico">▦</span>Mesh & Skinning</button><button class="tool" id="ikControl"><span class="ico">🕹</span>IK Control</button>
         <button class="tool character-import" id="motionPresets"><span class="ico">▶</span>Motion Presets</button><button class="tool character-import" id="addFaceRig"><span class="ico">☺</span>Face Rig</button>
         <button class="tool" id="rigKeyframe"><span class="ico">◆</span>Rig Key</button><button class="tool" id="rigExport"><span class="ico">⇧</span>Export Video</button>
-        <button class="tool" id="addAudio"><span class="ico">♫</span>Audio</button><button class="tool" id="frameModeBtn" style="grid-column:1/-1">Frame-by-frame: OFF</button><button class="tool" id="duplicateFrameBtn" style="grid-column:1/-1" title="Copy visible artwork to the next frame">Duplicate artwork → next frame</button>
+        <button class="tool" id="addAudio"><span class="ico">♫</span>Audio</button><button class="tool" id="openMusicLibrary" title="Mở kho nhạc liên kết Notion"><span class="ico">🎵</span>Kho nhạc</button><button class="tool" id="frameModeBtn" style="grid-column:1/-1">Frame-by-frame: OFF</button><button class="tool" id="duplicateFrameBtn" style="grid-column:1/-1" title="Copy visible artwork to the next frame">Duplicate artwork → next frame</button>
       </div>
       <div class="bear-workshop-card"><div class="bear-workshop-title">🐻 Bear Character Workshop</div><p>Import → tách bộ phận → rig → chuyển động tái sử dụng. Giữ ảnh gốc làm bản dự phòng.</p><button type="button" class="primary" id="bearWorkshopStart">✦ AI hướng dẫn tạo nhân vật gấu</button><button type="button" class="bear-manual-action" id="bearManualRig">▧ Rig thủ công từ PNG tách lớp</button><p class="bear-workshop-footnote">Ảnh gấu vẽ cách điệu có thể không tương thích với Auto Cutout nhận diện dáng người. Khi đó hãy dùng PNG đầu, thân, tay, chân đã tách nền.</p></div>
       <input id="imageInput" type="file" accept="image/*" hidden />
@@ -2932,7 +2932,7 @@ function prunePrivateMaterialObjectUrls(){
  }
 }
 function updateHistoryButtons(){const u=$('undoBtn'),r=$('redoBtn');if(u)u.disabled=historyIndex<=0;if(r)r.disabled=historyIndex<0||historyIndex>=history.length-1}
-function createAudioPlayer(o){if(!o||o.type!=='audio'||!o.dataUrl)return null;let player=audioPlayers.get(o.id);if(!player){player=new Audio();player.crossOrigin='anonymous';player.preload='auto';player.src=o.dataUrl;audioPlayers.set(o.id,player)}return player}
+function createAudioPlayer(o){const source=String(o?.audioUrl||o?.dataUrl||'').trim();if(!o||o.type!=='audio'||!source)return null;let player=audioPlayers.get(o.id);if(!player){player=new Audio();player.crossOrigin='anonymous';player.preload='auto';player.src=source;player.addEventListener('error',()=>toast('Không đọc được URL nhạc. Hãy kiểm tra máy chủ nguồn và quyền CORS.'),{once:true});audioPlayers.set(o.id,player)}else if(player.src!==source){player.pause();player.crossOrigin='anonymous';player.src=source;player.load()}return player}
 function splitAudioClip(o){const start=Number(o.audioStartFrame??o.inFrame??0),end=Number(o.outFrame??MAX);if(frame<=start||frame>=end){toast('Đặt playhead bên trong đoạn âm thanh để cắt');return}const right={...o,id:uid(),name:o.name+' · phần 2',audioStartFrame:frame,inFrame:frame,outFrame:end,audioOffsetFrame:(Number(o.audioOffsetFrame)||0)+(frame-start),fadeInFrames:0,fadeOutFrames:Number(o.fadeOutFrames)||0,keys:(o.keys||[]).map(k=>({...k,state:{...(k.state||{})}})),img:null};o.outFrame=frame;o.fadeOutFrames=0;objects().push(right);createAudioPlayer(right);selectedId=right.id;selectedIds=[right.id];renderAll();recordHistory();toast('Đã tách âm thanh thành hai đoạn')}
 function hydrateImages(){
  audioPlayers.forEach(a=>{a.pause();a.src=''});audioPlayers.clear();
@@ -3149,7 +3149,7 @@ $('dialoguePerformance').onclick=generateDialoguePerformance;
 $('imageInput').onchange=e=>{const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{const dataUrl=reader.result,img=new Image();img.onload=()=>{const asset={id:'img-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),name:file.name,dataUrl,width:img.width,height:img.height,size:file.size};resourceLibrary.images.push(asset);const scale=Math.min(520/img.width,420/img.height,1);makeObject('image',{name:file.name,width:img.width*scale,height:img.height*scale,src:file.name,img,dataUrl,assetId:asset.id});renderResourceLibrary()};img.onerror=()=>toast('Image could not be loaded');img.src=dataUrl};reader.onerror=()=>toast('Image could not be read');reader.readAsDataURL(file);e.target.value=''};
 function inspectCharacterPngTransparency(img){const maxSize=160,ratio=Math.min(1,maxSize/Math.max(img.width,img.height)),width=Math.max(1,Math.round(img.width*ratio)),height=Math.max(1,Math.round(img.height*ratio)),sample=document.createElement('canvas');sample.width=width;sample.height=height;const sampleCtx=sample.getContext('2d',{willReadFrequently:true});sampleCtx.clearRect(0,0,width,height);sampleCtx.drawImage(img,0,0,width,height);const pixels=sampleCtx.getImageData(0,0,width,height).data;let transparent=0,partial=0;for(let i=3;i<pixels.length;i+=4){if(pixels[i]===0)transparent++;else if(pixels[i]<255)partial++}const total=width*height;return {hasTransparency:transparent>0,transparentPixelRatio:total?transparent/total:0,partialAlphaPixelRatio:total?partial/total:0,sampleWidth:width,sampleHeight:height}}
 $('characterInput').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;if(file.type!=='image/png'&&!/\.png$/i.test(file.name)){toast('Character import chỉ nhận ảnh PNG');return}try{const signature=new Uint8Array(await file.slice(0,8).arrayBuffer()),pngSignature=[137,80,78,71,13,10,26,10];if(!pngSignature.every((value,index)=>signature[index]===value)){toast('Tệp này không phải PNG hợp lệ');return}const reader=new FileReader();reader.onload=()=>{const dataUrl=reader.result,img=new Image();img.onload=()=>{try{const alpha=inspectCharacterPngTransparency(img),characterId='char-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),characterImport={version:1,originalFileName:file.name,mimeType:'image/png',width:img.width,height:img.height,hasTransparency:alpha.hasTransparency,transparentPixelRatio:alpha.transparentPixelRatio,partialAlphaPixelRatio:alpha.partialAlphaPixelRatio,inspectedAt:new Date().toISOString()},asset={id:characterId,name:file.name,dataUrl,width:img.width,height:img.height,size:file.size,kind:'character',characterId,characterImport};resourceLibrary.images.push(asset);const scale=Math.min(360/img.width,560/img.height,1),layer=makeObject('image',{name:'Character · '+file.name,width:img.width*scale,height:img.height*scale,src:file.name,img,dataUrl,assetId:asset.id,isCharacter:true,filmRole:'character',characterId,characterImport});bridgeSortFilmObjects();selectOne(layer.id);renderResourceLibrary();renderAll();recordHistory();toast(alpha.hasTransparency?'Character imported · Film role set to Character':'Character imported · Film role set to Character; background cleanup may be needed')}catch(err){console.error(err);toast('Could not inspect this PNG for transparency')}};img.onerror=()=>toast('PNG image could not be decoded');img.src=dataUrl};reader.onerror=()=>toast('PNG file could not be read');reader.readAsDataURL(new Blob([file],{type:'image/png'}))}catch(err){console.error(err);toast('Could not read the PNG file')}};
-$('addAudio').onclick=()=>$('audioInput').click();$('audioInput').onchange=e=>{const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{const o=makeObject('audio',{name:file.name,dataUrl:reader.result,audioStartFrame:frame,audioOffsetFrame:0,inFrame:frame,outFrame:MAX,volume:.8,fadeInFrames:0,fadeOutFrames:0});createAudioPlayer(o);toast('Audio track added')};reader.onerror=()=>toast('Audio file could not be read');reader.readAsDataURL(file);e.target.value=''};
+$('openMusicLibrary').onclick=()=>{window.location.href='/music.html'};$('addAudio').onclick=()=>$('audioInput').click();$('audioInput').onchange=e=>{const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{const o=makeObject('audio',{name:file.name,dataUrl:reader.result,audioStartFrame:frame,audioOffsetFrame:0,inFrame:frame,outFrame:MAX,volume:.8,fadeInFrames:0,fadeOutFrames:0});createAudioPlayer(o);toast('Audio track added')};reader.onerror=()=>toast('Audio file could not be read');reader.readAsDataURL(file);e.target.value=''};
 $('addKeyframe').onclick=()=>{if(cameraMode){addCameraKey();return}const o=selected();if(!o){toast('Select an object first');return}addKey(o)};
 function jumpKey(direction){if(cameraMode){const keys=(scene().camera?.keys||[]).map(k=>k.frame).sort((a,b)=>a-b),target=direction<0?[...keys].reverse().find(f=>f<frame):keys.find(f=>f>frame);if(target!==undefined)setFrame(target);else toast('No camera keyframe in that direction');return}const o=selected();if(!o)return;const keys=sortedKeys(o).map(k=>k.frame),target=direction<0?[...keys].reverse().find(f=>f<frame):keys.find(f=>f>frame);if(target!==undefined)setFrame(target);else toast(direction<0?'No previous keyframe':'No next keyframe')}
 $('prevKey').onclick=()=>jumpKey(-1);$('nextKey').onclick=()=>jumpKey(1);$('deleteKey').onclick=()=>{if(cameraMode){const c=scene().camera||(scene().camera=defaultCamera()),i=(c.keys||[]).findIndex(k=>k.frame===frame);if(i<0){toast('No camera keyframe at this frame');return}if(c.keys.length<=1){toast('Keep at least one camera keyframe');return}c.keys.splice(i,1);renderAll();toast('Camera keyframe removed');return}const o=selected();if(!o)return;const i=o.keys.findIndex(k=>k.frame===frame);if(i<0){toast('No keyframe at this frame');return}if(o.keys.length===1){toast('Keep at least one keyframe');return}o.keys.splice(i,1);renderAll();toast('Keyframe removed')};
@@ -4219,6 +4219,36 @@ async function consumeGeneratedAudioHandoff(){
  }
 }
 
+
+async function consumeMusicAudioHandoff(){
+ let raw=null;
+ try{raw=sessionStorage.getItem('geedMusicAudioHandoff')}catch{return}
+ if(!raw)return;
+ try{
+  const handoff=JSON.parse(raw),url=new URL(String(handoff.url||''));
+  if(url.protocol!=='https:'||url.username||url.password)throw new Error('Đường dẫn nhạc không an toàn.');
+  const host=url.hostname.toLowerCase();
+  if(!host||host==='localhost'||host.endsWith('.local')||host.endsWith('.internal')||host.endsWith('.test')||/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)||host.includes(':'))throw new Error('Chỉ chấp nhận URL HTTPS công khai.');
+  const start=Math.max(0,Math.min(MAX-1,Math.round(frame)));
+  const duration=Number(handoff.durationSeconds);
+  const end=Number.isFinite(duration)&&duration>0?Math.min(MAX,start+Math.max(1,Math.ceil(duration*FPS))):MAX;
+  const track=makeObject('audio',{
+   name:String(handoff.name||'Bản nhạc').slice(0,120),
+   audioUrl:url.href,audioStartFrame:start,audioOffsetFrame:0,
+   inFrame:start,outFrame:Math.max(start+1,end),volume:.8,fadeInFrames:0,fadeOutFrames:0,
+   notionMaterialId:String(handoff.materialId||'')
+  });
+  const player=createAudioPlayer(track);
+  if(player)player.load();
+  recordHistory();
+  sessionStorage.removeItem('geedMusicAudioHandoff');
+  try{const pageUrl=new URL(window.location.href);pageUrl.searchParams.delete('musicHandoff');history.replaceState({},'',pageUrl.pathname+pageUrl.search+pageUrl.hash)}catch(error){}
+  toast('Đã đưa '+track.name+' vào timeline. Kéo thân clip để di chuyển, kéo hai mép để cắt/thu ngắn.');
+ }catch(error){
+  toast(error?.message||'Không thể thêm nhạc vào timeline.'); 
+ }
+}
+
 async function consumePrivateMaterialHandoff(knownMaterials=null){
  let materialId=null;
  try{materialId=sessionStorage.getItem('geedPrivateMaterialHandoff')}catch{return}
@@ -5014,6 +5044,7 @@ window.addEventListener('load',async()=>{
   await consumePrivateMaterialHandoff(materials);
   await consumeGeneratedAudioHandoff();
   await consumeCommunityAssetHandoff();
+  await consumeMusicAudioHandoff();
  },{once:true});
 
 })();
