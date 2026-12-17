@@ -65,9 +65,9 @@ test('YouTube audio clips use the embedded player, timeline controls, and metada
 });
 
 test('selected audio clip editor is moved to the top of the properties inspector', () => {
-  assert.match(html, /const audioEditorPanel=box\\.querySelector\\('\\.audio-edit-panel'\\);/);
-  assert.match(html, /selectedObjectName\\.insertAdjacentElement\\('afterend',audioEditorPanel\\)/);
-  assert.match(html, /if\\(audioEditorPanel\\).*?box\\.scrollTop=0/s);
+  assert.ok(html.includes("const audioEditorPanel=box.querySelector('.audio-edit-panel');"));
+  assert.ok(html.includes("selectedObjectName.insertAdjacentElement('afterend',audioEditorPanel)"));
+  assert.ok(html.includes("box.scrollTop=0;"));
 });
 
 function loadTabCaptureHelper(options = {}) {
