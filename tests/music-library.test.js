@@ -35,4 +35,9 @@ test('music workspace previews YouTube links and offers metadata-only transfer t
   assert.match(html, /id="musicTrackList"/);
   assert.match(html, /Không cần kho lưu nhạc riêng/);
   assert.match(html, /music-library\.mjs/);
+  const module = fs.readFileSync(path.join(__dirname, '..', 'lib', 'music-library.mjs'), 'utf8');
+  assert.match(module, /Đưa vào Edit/);
+  assert.match(module, /geedYoutubeAudioHandoff/);
+  assert.match(module, /sessionStorage\\.setItem/);
+  assert.match(module, /window\\.location\\.assign/);
 });
