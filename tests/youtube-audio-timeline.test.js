@@ -150,6 +150,10 @@ test('YouTube source player stays closed during normal timeline editing and play
   assert.match(sync, /if\(!youtubeAudioExportActive\)/);
   assert.match(sync, /hideYouTubeAudioDock\(\)/);
   assert.match(html, /function ensureYouTubeAudioPlayer\([\s\S]*?showYouTubeAudioDock\(o\)/);
+  const exportStart = html.indexOf('async function exportVideo(');
+  const exportEnd = html.indexOf("$('exportVideo').onclick", exportStart);
+  assert.ok(exportStart >= 0 && exportEnd > exportStart);
+  const exporter = html.slice(exportStart, exportEnd);
   assert.match(exporter, /await ensureYouTubeAudioPlayer\(youtubeClips\[0\]\)/);
   assert.match(html, /hideYouTubeAudioDock\(\);sceneIndex=originalScene/);
 });
