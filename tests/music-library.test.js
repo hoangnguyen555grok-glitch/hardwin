@@ -33,6 +33,6 @@ test('music workspace previews YouTube links and offers metadata-only transfer t
   assert.match(html, /id="musicYoutubeUrl"/);
   assert.match(html, /id="musicPreviewFrame"/);
   assert.match(html, /id="musicTrackList"/);
-  assert.match(html, /Chưa lưu vào Notion ở bước này/);
+  assert.match(html, /Không cần kho lưu nhạc riêng/);
   assert.match(html, /music-library\.mjs/);
 });
