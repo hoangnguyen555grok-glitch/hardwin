@@ -13,7 +13,7 @@ const ALLOWED_ORIGINS = new Set([
   'https://chat.openai.com',
   'https://geed-hardwin.vercel.app'
 ]);
-const CATEGORIES = new Set(['backgrounds', 'characters', 'props', 'audio', 'effects', 'fonts']);
+const CATEGORIES = new Set(['backgrounds', 'characters', 'props', 'audio', 'effects', 'fonts']);\nconst ASSET_CACHE_TTL_MS = 30 * 1000;\nlet cachedCommunityAssets = null;\nlet cachedCommunityAssetsAt = 0;
 
 const TOOLS = Object.freeze([
   {
@@ -302,5 +302,5 @@ module.exports = async function handler(req, res) {
 
 module.exports._test = {
   SERVER_INFO, PROTOCOL_VERSIONS, TOOLS, parseBody, validOrigin,
-  safeHttpsUrl, isPrivateOrReservedHost, normalizeAsset, statusResult, callTool
+  safeHttpsUrl, isPrivateOrReservedHost, normalizeAsset, statusResult, callTool, loadCommunityAssets, resetCache: () => { cachedCommunityAssets = null; cachedCommunityAssetsAt = 0; }
 };
