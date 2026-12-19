@@ -4,7 +4,8 @@ create table if not exists public.mcp_editor_sessions (
   editor_state jsonb not null default '{}'::jsonb check (jsonb_typeof(editor_state) = 'object'),
   last_seen_at timestamptz not null default now(),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  unique (session_id, user_id)
 );
 
 create index if not exists mcp_editor_sessions_user_seen_idx
