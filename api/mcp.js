@@ -13,7 +13,10 @@ const ALLOWED_ORIGINS = new Set([
   'https://chat.openai.com',
   'https://geed-hardwin.vercel.app'
 ]);
-const CATEGORIES = new Set(['backgrounds', 'characters', 'props', 'audio', 'effects', 'fonts']);\nconst ASSET_CACHE_TTL_MS = 30 * 1000;\nlet cachedCommunityAssets = null;\nlet cachedCommunityAssetsAt = 0;
+const CATEGORIES = new Set(['backgrounds', 'characters', 'props', 'audio', 'effects', 'fonts']);
+const ASSET_CACHE_TTL_MS = 30 * 1000;
+let cachedCommunityAssets = null;
+let cachedCommunityAssetsAt = 0;
 
 const TOOLS = Object.freeze([
   {
@@ -116,7 +119,7 @@ function isPrivateOrReservedHost(hostname) {
       host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.test')) return true;
   if (host.includes(':') || host.startsWith('[') || host.endsWith(']')) return true;
   const parts = host.split('.');
-  const ipv4 = parts.length === 4 && parts.every(part => /^\\d{1,3}$/.test(part));
+  const ipv4 = parts.length === 4 && parts.every(part => /^\d{1,3}$/.test(part));
   if (!ipv4) return false;
   const octets = parts.map(Number);
   if (octets.some(value => value > 255)) return true;
