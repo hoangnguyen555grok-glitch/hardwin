@@ -16,25 +16,31 @@ Protected-resource metadata:
 
 `https://rdzitdoarrfjugzogkrf.supabase.co/functions/v1/geed-mcp/oauth-protected-resource`
 
-## Required Supabase Auth setup
+OAuth authorization-server discovery:
 
-The Edge Function is deployed with gateway JWT verification disabled so OAuth discovery can answer unauthenticated requests. The function itself requires a valid user token through `withSupabase({ auth: "user" })`.
+`https://rdzitdoarrfjugzogkrf.supabase.co/.well-known/oauth-authorization-server/auth/v1`
 
-The Supabase project currently publishes an ES256 JWKS signing key. The OAuth 2.1 server must still be enabled in the Supabase Dashboard:
+## Supabase Auth setup
 
-1. Open the GEED Supabase project.
-2. Go to **Authentication → OAuth Server**.
-3. Enable the OAuth 2.1 server.
-4. Set the authorization path to `/oauth/consent`.
-5. Enable dynamic client registration for MCP clients.
-6. In **Authentication → URL Configuration**, set the Site URL to `https://geed-hardwin.vercel.app`.
-7. Confirm the consent page is available at `https://geed-hardwin.vercel.app/oauth/consent/`.
+The Supabase OAuth 2.1 server and dynamic client registration are enabled for this project. The authorization path is `/oauth/consent`, and the GEED site URL is `https://geed-hardwin.vercel.app`.
 
-Do not disable Google sign-in. The consent page reuses the existing GEED Supabase Auth session and storage key.
+The consent page is hosted at:
+
+`https://geed-hardwin.vercel.app/oauth/consent`
+
+The page reuses the existing GEED Supabase Auth session and storage key. It shows the requesting client and requested scopes, then lets the user approve or deny. Do not disable Google sign-in.
+
+Observed checks on 19 Dec 2026:
+- OAuth authorization-server discovery returns HTTP 200 and advertises the dynamic client registration endpoint.
+- Protected-resource metadata returns HTTP 200 and points to the Supabase Auth server above.
+- An unauthenticated MCP initialize request returns HTTP 401 with a `WWW-Authenticate` challenge pointing to protected-resource metadata. This is expected for the protected endpoint; it does not prove that an authenticated MCP session has completed.
+- The full OAuth callback and authenticated `tools/list` flow still need to be exercised by a real ChatGPT MCP client.
 
 ## ChatGPT setup
 
-In a ChatGPT workspace that supports custom MCP servers, enable Developer Mode, add a custom server, and paste the Server URL above. Use OAuth when prompted. No desktop application, local runtime, CLI, or project download is required.
+In a ChatGPT workspace or app environment that supports custom MCP servers, add the Server URL above and choose OAuth when prompted. Custom MCP server availability depends on the ChatGPT plan and workspace settings. Public App Directory distribution is a separate OpenAI review and publication process; a working MCP endpoint alone does not publish an app.
+
+No desktop application, local runtime, CLI, VPS, or project download is required.
 
 ## Tools
 
@@ -47,9 +53,9 @@ In a ChatGPT workspace that supports custom MCP servers, enable Developer Mode, 
 
 ## Browser bridge behavior
 
-The GEED tab registers a short-lived editor session in Supabase and refreshes its heartbeat every five seconds. MCP commands are scoped by the authenticated user's Supabase identity and the active browser session. The browser validates actions using the existing `validateBrowserAgentAction` logic and verifies the editor state after execution.
+The GEED tab registers a short-lived editor session in Supabase, refreshes its heartbeat every 10 seconds, and checks for queued commands every 1.8 seconds. The MCP server waits up to 18 seconds for an action before returning a pending command ID. MCP commands are scoped by the authenticated user's Supabase identity and the active browser session. The browser validates actions using the existing `validateBrowserAgentAction` logic and verifies the editor state after execution.
 
-The browser tab must remain open and signed in while editor actions run. If it closes or becomes inactive, the MCP server refuses to queue new editor actions. The command queue is user-scoped with Row Level Security and expired rows are cleaned up by the browser bridge.
+A session is considered active for 45 seconds after its last heartbeat. The browser tab must remain open and signed in while editor actions run. If it closes or becomes inactive, the MCP server refuses to queue new editor actions. Expired command rows are cleaned up by the browser bridge.
 
 Deleting selected layers still opens GEED's in-editor confirmation dialog. Export tools start the export in the browser; downloads are handled by that browser session.
 
