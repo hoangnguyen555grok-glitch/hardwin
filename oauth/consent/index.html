@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Cho phép kết nối GEED Studio</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#101319;color:#f4f6fa}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 0,#25344a 0,transparent 48%),#101319}
+    main{width:min(100%,560px);border:1px solid #354052;border-radius:22px;background:#171d27;padding:30px;box-shadow:0 24px 80px #0008}
+    .mark{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:13px;background:#26384f;font-weight:800;letter-spacing:-1px}
+    h1{font-size:25px;line-height:1.2;margin:22px 0 10px}
+    p{color:#bac4d2;line-height:1.6}
+    .panel{margin:22px 0;padding:16px;border-radius:14px;background:#202938;border:1px solid #344155}
+    .panel strong{display:block;margin-bottom:6px}
+    ul{padding-left:20px;color:#d6deea;line-height:1.7}
+    .actions{display:flex;gap:12px;margin-top:24px}
+    button{border:0;border-radius:12px;padding:13px 18px;font-size:15px;font-weight:700;cursor:pointer}
+    button:disabled{opacity:.5;cursor:wait}
+    #approve{background:#d9e8ff;color:#102238;flex:1}
+    #deny{background:#303a49;color:#f1f4f8}
+    #status{min-height:24px;color:#ffcf91;font-size:14px}
+    .small{font-size:12px;color:#8794a6;margin-top:22px}
+    [hidden]{display:none!important}
+  </style>
+</head>
+<body>
+<main>
+  <div class="mark" aria-label="GEED">G</div>
+  <h1>Cho phép ChatGPT kết nối GEED Studio?</h1>
+  <p>Trang này xác nhận quyền truy cập bằng tài khoản GEED của bạn. Chỉ chấp thuận nếu chính bạn vừa bắt đầu kết nối máy chủ GEED Studio trong ChatGPT.</p>
+
+  <section class="panel">
+    <strong id="clientName">Ứng dụng đang yêu cầu kết nối</strong>
+    <div id="clientDetails">Đang kiểm tra thông tin yêu cầu…</div>
+    <ul>
+      <li>Đọc trạng thái trình biên tập GEED đang mở.</li>
+      <li>Thực hiện các thao tác bạn yêu cầu trên sân khấu, layer và timeline.</li>
+      <li>Đọc thư viện vật liệu riêng của tài khoản và thêm mục vật liệu bằng liên kết HTTPS.</li>
+    </ul>
+    <p>Thao tác xóa layer vẫn cần bạn xác nhận ngay trong trình biên tập. Các tệp dự án hiện tại tiếp tục nằm trong trình duyệt của bạn.</p>
+  </section>
+
+  <div id="status" role="status" aria-live="polite">Đang xác thực tài khoản…</div>
+  <div class="actions">
+    <button id="deny" type="button" disabled>Từ chối</button>
+    <button id="approve" type="button" disabled>Cho phép kết nối</button>
+  </div>
+  <div class="small">GEED Studio · Kết nối OAuth 2.1 · Bạn có thể thu hồi quyền kết nối trong phần quản lý ứng dụng của Supabase.</div>
+</main>
+
+<script type="module">
+  import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm";
+
+  const SUPABASE_URL = "https://rdzitdoarrfjugzogkrf.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_yywGTcsZLFA33hUw5Yl8sw_nAbdS5zB";
+  const client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: {
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      flowType: "pkce",
+      persistSession: true,
+      storageKey: "geed-hardwin-auth-v1"
+    }
+  });
+
+  const params = new URLSearchParams(window.location.search);
+  const authorizationId = params.get("authorization_id");
+  const status = document.getElementById("status");
+  const approveButton = document.getElementById("approve");
+  const denyButton = document.getElementById("deny");
+  let ready = false;
+
+  function setStatus(message) { status.textContent = String(message || ""); }
+  function setBusy(busy) {
+    approveButton.disabled = busy || !ready;
+    denyButton.disabled = busy || !ready;
+  }
+  function goToLogin() {
+    const redirectTo = window.location.href;
+    setStatus("Bạn cần đăng nhập Google bằng tài khoản GEED trước khi chấp thuận.");
+    client.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo, queryParams: { prompt: "select_account" } }
+    }).then(({ error }) => {
+      if (error) setStatus("Không thể mở đăng nhập Google: " + error.message);
+    });
+  }
+
+  async function loadAuthorization() {
+    if (!authorizationId) {
+      setStatus("Thiếu mã yêu cầu OAuth. Hãy quay lại ChatGPT và bắt đầu kết nối lại.");
+      return;
+    }
+    const { data: sessionData, error: sessionError } = await client.auth.getSession();
+    if (sessionError) {
+      setStatus("Không thể kiểm tra phiên đăng nhập: " + sessionError.message);
+      return;
+    }
+    if (!sessionData.session?.user?.id) {
+      goToLogin();
+      return;
+    }
+
+    const { data, error } = await client.auth.oauth.getAuthorizationDetails(authorizationId);
+    if (error || !data) {
+      setStatus("Yêu cầu kết nối không hợp lệ hoặc đã hết hạn. " + (error?.message || ""));
+      return;
+    }
+    if (!("authorization_id" in data)) {
+      if (data.redirect_url) window.location.replace(data.redirect_url);
+      return;
+    }
+
+    document.getElementById("clientName").textContent = data.client?.name || "Ứng dụng ChatGPT";
+    const details = [
+      data.redirect_uri ? "Địa chỉ chuyển về: " + data.redirect_uri : "",
+      data.scope ? "Thông tin tài khoản được yêu cầu: " + data.scope : "Không yêu cầu thông tin hồ sơ bổ sung."
+    ].filter(Boolean);
+    document.getElementById("clientDetails").textContent = details.join(" · ");
+    ready = true;
+    setBusy(false);
+    setStatus("Đã đăng nhập. Hãy đọc quyền truy cập rồi chọn Cho phép hoặc Từ chối.");
+  }
+
+  approveButton.addEventListener("click", async () => {
+    if (!ready) return;
+    setBusy(true);
+    setStatus("Đang chấp thuận kết nối…");
+    const { data, error } = await client.auth.oauth.approveAuthorization(authorizationId);
+    if (error) {
+      setBusy(false);
+      setStatus("Không thể chấp thuận: " + error.message);
+      return;
+    }
+    if (data?.redirect_url) window.location.replace(data.redirect_url);
+    else {
+      setBusy(false);
+      setStatus("Supabase chưa trả về địa chỉ hoàn tất. Hãy thử lại.");
+    }
+  });
+
+  denyButton.addEventListener("click", async () => {
+    if (!ready) return;
+    setBusy(true);
+    setStatus("Đang từ chối kết nối…");
+    const { data, error } = await client.auth.oauth.denyAuthorization(authorizationId);
+    if (error) {
+      setBusy(false);
+      setStatus("Không thể từ chối: " + error.message);
+      return;
+    }
+    if (data?.redirect_url) window.location.replace(data.redirect_url);
+    else {
+      setBusy(false);
+      setStatus("Yêu cầu đã bị từ chối. Bạn có thể đóng trang này.");
+    }
+  });
+
+  loadAuthorization().catch(error => {
+    setStatus("Không thể tải yêu cầu kết nối: " + (error?.message || error));
+  });
+</script>
+</body>
+</html>
