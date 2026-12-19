@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const mcp = require('../api/mcp');
-const { TOOLS, validOrigin, normalizeAsset, statusResult } = mcp._test;
+const { TOOLS, validOrigin, normalizeAsset, statusResult, callTool, resetCache } = mcp._test;
 
 function mockResponse() {
   return {
@@ -99,4 +99,22 @@ test('MCP rejects untrusted Origin and malformed requests', async () => {
   assert.equal(blocked.statusCode, 403);
   const invalid = await invoke({ jsonrpc: '1.0', id: 5, method: 'tools/list' });
   assert.equal(invalid.statusCode, 400);
+});
+
+test('public community search returns only published static assets and respects filters', async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async () => ({ ok: false, status: 503 });
+  resetCache();
+  try {
+    const result = await callTool('search_community_assets', {
+      query: 'rừng', category: 'backgrounds', limit: 5
+    });
+    assert.ok(result.total >= 1);
+    assert.ok(result.assets.some(asset => asset.id === 'bg-forest-01'));
+    assert.ok(result.assets.every(asset => asset.category === 'backgrounds'));
+    assert.ok(result.assets.every(asset => asset.metadataOnly === false));
+  } finally {
+    global.fetch = originalFetch;
+    resetCache();
+  }
 });
