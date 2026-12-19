@@ -47,7 +47,7 @@ test('public asset normalization rejects non-published entries and unsafe media 
   assert.equal(normalizeAsset({ id: 'draft', status: 'pending' }), null);
   const asset = normalizeAsset({
     id: 'safe-1', status: 'published', title: 'Public item', category: 'characters',
-    url: 'http://127.0.0.1/private.png',
+    url: 'https://127.0.0.1/private.png',
     thumbnailUrl: 'https://cdn.example.com/preview.png',
     supportsEditor: true
   });
