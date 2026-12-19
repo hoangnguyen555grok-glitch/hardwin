@@ -263,18 +263,18 @@ function createServer(req: Request, supabase: any, user: any) {
   return server;
 }
 
-Deno.serve((req) =>
-  pipeline(
-    [
-      withOAuthProtectedResource({
-        authorizationServer: SUPABASE_URL + "/auth/v1"
-      }),
-      withSupabase({ auth: "user" })
-    ],
-    async (request: Request, context: any) => {
-      const user = await requireUser(context.supabase);
-      const handler = createMcpHandler(() => createServer(request, context.supabase, user));
-      return handler.fetch(request);
-    }
-  )(req)
+const app = pipeline(
+  [
+    withOAuthProtectedResource({
+      authorizationServer: SUPABASE_URL + "/auth/v1"
+    }),
+    withSupabase({ auth: "user" })
+  ],
+  async (request: Request, context: any) => {
+    const user = await requireUser(context.supabase);
+    const handler = createMcpHandler(() => createServer(request, context.supabase, user));
+    return handler.fetch(request);
+  }
 );
+
+Deno.serve(app);
