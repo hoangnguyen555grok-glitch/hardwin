@@ -110,11 +110,30 @@ function normalizeAsset(asset) {
   };
 }
 
+function isPrivateOrReservedHost(hostname) {
+  const host = String(hostname || '').toLowerCase();
+  if (!host || host === 'localhost' || host.endsWith('.localhost') ||
+      host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.test')) return true;
+  if (host.includes(':') || host.startsWith('[') || host.endsWith(']')) return true;
+  const parts = host.split('.');
+  const ipv4 = parts.length === 4 && parts.every(part => /^\\d{1,3}$/.test(part));
+  if (!ipv4) return false;
+  const octets = parts.map(Number);
+  if (octets.some(value => value > 255)) return true;
+  const [a, b] = octets;
+  return a === 0 || a === 10 || a === 127 || a >= 224 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && (b === 0 || b === 168)) ||
+    (a === 198 && (b === 18 || b === 19));
+}
+
 function safeHttpsUrl(raw) {
   if (typeof raw !== 'string' || !raw) return null;
   try {
     const url = new URL(raw);
-    if (url.protocol !== 'https:' || url.username || url.password) return null;
+    if (url.protocol !== 'https:' || url.username || url.password || isPrivateOrReservedHost(url.hostname)) return null;
     return url.href;
   } catch {
     return null;
@@ -283,5 +302,5 @@ module.exports = async function handler(req, res) {
 
 module.exports._test = {
   SERVER_INFO, PROTOCOL_VERSIONS, TOOLS, parseBody, validOrigin,
-  safeHttpsUrl, normalizeAsset, statusResult, callTool
+  safeHttpsUrl, isPrivateOrReservedHost, normalizeAsset, statusResult, callTool
 };
