@@ -144,6 +144,10 @@ function safeHttpsUrl(raw) {
 }
 
 async function loadCommunityAssets() {
+  const now = Date.now();
+  if (cachedCommunityAssets && now - cachedCommunityAssetsAt < ASSET_CACHE_TTL_MS) {
+    return cachedCommunityAssets;
+  }
   let dynamicAssets = [];
   try {
     const response = await fetch('https://geed-hardwin.vercel.app/api/community-assets', {
@@ -163,7 +167,9 @@ async function loadCommunityAssets() {
     const asset = normalizeAsset(item);
     if (asset && asset.id) merged.set(asset.id, asset);
   }
-  return [...merged.values()];
+  cachedCommunityAssets = [...merged.values()];
+  cachedCommunityAssetsAt = now;
+  return cachedCommunityAssets;
 }
 
 function statusResult() {
