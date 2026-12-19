@@ -97,7 +97,7 @@ test('renderer crops the selected cell from the source sprite sheet', () => {
   const drawSpriteSheetFrame = new Function(
     'ctx',
     'FPS',
-    `${drawSource}; return drawSpriteSheetFrame;`
+    `${frameIndexSource}; ${drawSource}; return drawSpriteSheetFrame;`
   )(ctx, 24);
 
   const image = { naturalWidth: 400, naturalHeight: 100 };
@@ -123,7 +123,7 @@ test('stage renderer uses sprite-sheet frames while normal images keep existing 
 });
 
 test('image motion presets create timeline keyframes and export uses the same renderer', () => {
-  const motion = sourceBetween('function applyImageMotionPreset(', '\nfunction disableSpriteSheetAnimation(');
+  const motion = sourceBetween('function applyImageMotionPreset(', '\nfunction setProperty(');
   assert.match(motion, /o\.keys\.sort\(\(a,b\)=>a\.frame-b\.frame\)/);
   assert.match(motion, /case 'dash-right'/);
   assert.match(motion, /case 'spin'/);
