@@ -7,6 +7,7 @@ on:
       - "api/ai/**"
       - "api/materials/**"
       - "api/community-assets/**"
+      - "api/mcp.js"
       - "lib/notion-materials.js"
       - "lib/material-library.js"
       - "materials.html"
@@ -77,6 +78,7 @@ jobs:
           node --check lib/notion-video-upload.js
           node --check api/community-assets/index.js
           node --check api/community-assets/image.js
+          node --check api/mcp.js
           node --check api/materials/file.js
           node --check lib/notion-materials.js
           node --input-type=module --check < lib/material-library.js
