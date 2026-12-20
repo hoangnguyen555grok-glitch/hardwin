@@ -2365,7 +2365,7 @@ function characterCutoutFindContext(requireRig=false){
  const source=all.find(item=>item.characterId===characterId&&item.cutoutSourceBackup);
  const rig=parts.find(item=>item.characterRig)?.characterRig||source?.characterRig||null;
  if(parts.length!==6||(!source&&!rig?.manual))throw new Error('Cần đủ 6 layer bộ phận và một rig đã thiết lập.');
- const meta=parts[0].characterImport?.autoCutout||null;
+ const meta=parts[0].characterImport?.autoCutout||source?.characterImport?.autoCutout||null;
  if(!rig?.manual&&(!Array.isArray(meta?.poseLandmarks)||meta.poseLandmarks.length<29||!source))throw new Error('Nhân vật này chưa có dữ liệu pose. Hãy dùng Auto Cutout hoặc tạo Manual Cartoon Rig.');
  if(requireRig&&!rig)throw new Error('Hãy chạy Auto Skeleton hoặc Manual Cartoon Rig trước.');
  return {all,characterId,parts,source,meta,rig};
