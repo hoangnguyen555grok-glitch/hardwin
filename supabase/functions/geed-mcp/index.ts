@@ -91,6 +91,96 @@ function createServer(req: Request, supabase: any, user: any) {
   );
 
   server.registerTool(
+    "get_editor_visual_preview",
+    {
+      title: "View the live GEED editor screen",
+      description: "Return one current visual frame from the user's explicitly shared GEED browser tab. The user must first click 'Bật chia sẻ tab' in GEED and select the GEED browser tab in Chrome. Captures are on-demand, reduced to a bounded JPEG, and the temporary command row is deleted after delivery; no image file is written to the user's device.",
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true, openWorldHint: false }
+    },
+    async () => {
+      const session = await activeEditorSession(supabase, user.id);
+      if (!session) {
+        throw new Error("No active GEED tab. Open GEED and sign in before requesting a visual preview.");
+      }
+
+      const { data: queued, error: queueError } = await supabase
+        .from("mcp_editor_commands")
+        .insert({
+          user_id: user.id,
+          session_id: session.session_id,
+          tool: "captureEditorFrame",
+          arguments: { maxWidth: 1280, maxBytes: 180 * 1024 },
+          status: "queued",
+          expires_at: new Date(Date.now() + 90_000).toISOString()
+        })
+        .select("id")
+        .single();
+
+      if (queueError || !queued?.id) {
+        throw new Error("Could not request the GEED visual preview. Refresh the GEED tab and try again.");
+      }
+
+      try {
+        const deadline = Date.now() + ACTION_WAIT_MS;
+        while (Date.now() < deadline) {
+          const { data: current, error } = await supabase
+            .from("mcp_editor_commands")
+            .select("id, status, result, error")
+            .eq("id", queued.id)
+            .eq("user_id", user.id)
+            .maybeSingle();
+
+          if (error) throw new Error("Could not read the GEED visual preview response.");
+          if (current?.status === "failed") {
+            throw new Error(current.error || "GEED could not capture the shared browser tab.");
+          }
+          if (current?.status === "cancelled") {
+            throw new Error("The GEED visual preview request was cancelled.");
+          }
+          if (current?.status === "succeeded") {
+            const frame = current.result?.frame;
+            if (
+              current.result?.verified !== true ||
+              frame?.mimeType !== "image/jpeg" ||
+              typeof frame?.data !== "string" ||
+              frame.data.length > 250_000 ||
+              !/^[A-Za-z0-9+/]+={0,2}$/.test(frame.data) ||
+              !Number.isFinite(frame.width) ||
+              !Number.isFinite(frame.height)
+            ) {
+              throw new Error("GEED returned an invalid or oversized visual preview.");
+            }
+            return {
+              content: [
+                {
+                  type: "text" as const,
+                  text: "Khung hình GEED mới nhất · " + frame.width + " × " + frame.height +
+                    " · " + (frame.capturedAt || "thời điểm không rõ") +
+                    ". Khung hình được truyền tạm thời và không tạo file trên máy."
+                },
+                {
+                  type: "image" as const,
+                  data: frame.data,
+                  mimeType: "image/jpeg"
+                }
+              ]
+            };
+          }
+          await sleep(ACTION_POLL_MS);
+        }
+        throw new Error("GEED chưa trả khung hình trong thời gian chờ. Kiểm tra tab còn mở và chia sẻ màn hình vẫn bật.");
+      } finally {
+        await supabase
+          .from("mcp_editor_commands")
+          .delete()
+          .eq("id", queued.id)
+          .eq("user_id", user.id);
+      }
+    }
+  );
+
+  server.registerTool(
     "execute_editor_action",
     {
       title: "Operate the GEED editor",
