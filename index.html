@@ -5159,12 +5159,14 @@ function bridgeAddCharacterRigKeyframe(){
  return {ok:true,status:bridgeStatus()};
 }
 function bridgeApplyCharacterMotionPreset(args={}){
- const preset=String(args.preset||'').toLowerCase();
- const offsets={stand:[0,12,24],walk:[0,6,12,18,24],run:[0,4,8,12,16],jump:[0,6,12,18,24,30],wave:[0,8,16,24,32,40],dance:[0,6,12,18,24,30,36,42,48],crouch:[0,6,12,18,24]}[preset];
+ const preset=String(args.preset||'').toLowerCase(),durationFrames=args.durationFrames===undefined?undefined:Number(args.durationFrames);
+ const offsets={stand:[0,12,24],walk:[0,6,12,18,24],run:[0,4,8,12,16],jump:[0,6,12,18,24,30],wave:[0,8,16,24,32,40],dance:[0,6,12,18,24,30,36,42,48],crouch:[0,6,12,18,24],breathe:[0,8,16,24,32],nod:[0,6,12,18,24],lookAround:[0,8,16,24,32,40],speak:[0,6,12,18,24,30,36,42,48,54,60]}[preset];
  if(!offsets)throw new Error('Unsupported character motion preset.');
- const startFrame=frame+offsets[offsets.length-1]>MAX?0:frame;
- if(!applyCharacterMotionPreset(preset))throw new Error('Character motion preset was not applied.');
- return {ok:true,preset,startFrame,keyframes:offsets.map(offset=>startFrame+offset),status:bridgeStatus()};
+ if(durationFrames!==undefined&&(!Number.isInteger(durationFrames)||durationFrames<2||durationFrames>MAX))throw new Error('durationFrames must be an integer from 2 to the scene maximum.');
+ const schedule=preset==='speak'&&durationFrames?buildMotionFrameSchedule(offsets,durationFrames):offsets.map((offset,index)=>({offset,index}));
+ const duration=schedule[schedule.length-1]?.offset??offsets[offsets.length-1],startFrame=frame+duration>MAX?0:frame;
+ if(!applyCharacterMotionPreset(preset,{durationFrames}))throw new Error('Character motion preset was not applied.');
+ return {ok:true,preset,startFrame,keyframes:schedule.map(item=>startFrame+item.offset),status:bridgeStatus()};
 }
 
 
