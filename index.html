@@ -3587,6 +3587,44 @@ async function consumeYouTubeAudioHandoff(){
  }
 }
 function createAudioPlayer(o){if(!o||o.type!=='audio'||!o.dataUrl||o.youtubeVideoId)return null;let player=audioPlayers.get(o.id);if(!player){player=new Audio();player.crossOrigin='anonymous';player.preload='auto';player.src=o.dataUrl;audioPlayers.set(o.id,player)}return player}
+let audioMixContext=null;
+const audioMixSources=new WeakMap();
+async function createAudioExportMix(players){
+ const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+ if(!AudioContextClass)throw new Error('Trình duyệt chưa hỗ trợ bộ trộn âm thanh Web Audio.');
+ if(!audioMixContext||audioMixContext.state==='closed')audioMixContext=new AudioContextClass();
+ const context=audioMixContext,destination=context.createMediaStreamDestination(),entries=[];
+ try{
+  for(const player of [...new Set((players||[]).filter(Boolean))]){
+   let entry=audioMixSources.get(player);
+   if(!entry){
+    const source=context.createMediaElementSource(player),gain=context.createGain();
+    source.connect(gain);gain.connect(context.destination);
+    entry={gain};audioMixSources.set(player,entry);
+   }
+   entry.gain.gain.value=Math.max(0,Math.min(1,Number(player.volume)||0));
+   entry.gain.connect(destination);entries.push(entry);
+  }
+  if(context.state==='suspended')await context.resume();
+  const track=destination.stream.getAudioTracks()[0];
+  if(!track)throw new Error('Bộ trộn không tạo được track âm thanh đầu ra.');
+  return {stream:destination.stream,track,sourceCount:entries.length,disconnect(){
+   entries.forEach(entry=>{try{entry.gain.disconnect(destination)}catch{}});
+   destination.stream.getTracks().forEach(track=>{try{track.stop()}catch{}});
+  }};
+ }catch(error){
+  entries.forEach(entry=>{try{entry.gain.disconnect(destination)}catch{}});
+  destination.stream.getTracks().forEach(track=>{try{track.stop()}catch{}});
+  throw error;
+ }
+}
+function updateAudioExportMixVolume(player,volume){
+ const entry=player&&audioMixSources.get(player);
+ if(!entry)return;
+ const value=Math.max(0,Math.min(1,Number(volume)||0));
+ if(typeof entry.gain.gain.setTargetAtTime==='function')entry.gain.gain.setTargetAtTime(value,audioMixContext.currentTime,.01);
+ else entry.gain.gain.value=value;
+}
 function splitAudioClip(o){const start=Number(o.audioStartFrame??o.inFrame??0),end=Number(o.outFrame??MAX);if(frame<=start||frame>=end){toast('Đặt playhead bên trong đoạn âm thanh để cắt');return}const right={...o,id:uid(),name:o.name+' · phần 2',audioStartFrame:frame,inFrame:frame,outFrame:end,audioOffsetFrame:(Number(o.audioOffsetFrame)||0)+(frame-start),fadeInFrames:0,fadeOutFrames:Number(o.fadeOutFrames)||0,keys:(o.keys||[]).map(k=>({...k,state:{...(k.state||{})}})),img:null};o.outFrame=frame;o.fadeOutFrames=0;objects().push(right);createAudioPlayer(right);selectedId=right.id;selectedIds=[right.id];renderAll();recordHistory();toast('Đã tách âm thanh thành hai đoạn')}
 function hydrateImages(){
  audioPlayers.forEach(a=>{a.pause();a.src=''});audioPlayers.clear();
@@ -3834,7 +3872,7 @@ $('frameRange').oninput=e=>{pause();setFrame(Number(e.target.value))};
 function pause(){playing=false;cancelAnimationFrame(raf);$('playBtn').textContent='▶';audioPlayers.forEach(p=>p.pause());pauseYouTubeAudioPlayer()}
 function syncAudioPlayback(force=false){for(const o of objects().filter(x=>x.type==='audio')){if(o.youtubeVideoId)continue;const p=createAudioPlayer(o);if(!p)continue;const start=Number(o.audioStartFrame??o.inFrame??0),end=Number(o.outFrame??MAX);if(frame<start||frame>=end){if(!p.paused)p.pause();continue}
  const elapsed=Math.max(0,frame-start),baseVolume=Math.max(0,Math.min(1,Number(stateAt(o,frame).volume??o.volume??.8))),fadeIn=Math.max(0,Number(o.fadeInFrames)||0),fadeOut=Math.max(0,Number(o.fadeOutFrames)||0);
- const fadeInGain=fadeIn?Math.min(1,elapsed/fadeIn):1,fadeOutGain=fadeOut?Math.min(1,Math.max(0,(end-frame)/fadeOut)):1;p.volume=baseVolume*Math.min(fadeInGain,fadeOutGain);
+ const fadeInGain=fadeIn?Math.min(1,elapsed/fadeIn):1,fadeOutGain=fadeOut?Math.min(1,Math.max(0,(end-frame)/fadeOut)):1;p.volume=baseVolume*Math.min(fadeInGain,fadeOutGain);updateAudioExportMixVolume(p,p.volume);
  if(force||(p.paused&&!p.ended)){const offset=(Math.max(0,Number(o.audioOffsetFrame)||0)+elapsed)/FPS;try{if(force||Math.abs(p.currentTime-offset)>.15)p.currentTime=offset}catch(err){}p.play().catch(()=>{})}}syncYouTubeAudioPlayback(force)}
 function tick(ts){if(!playing)return;if(!lastTick)lastTick=ts;const delta=ts-lastTick;lastTick=ts;frame+=delta/1000*FPS;const area=activeWorkArea();if(frame>area.end){if(loopPlayback){frame=area.start;audioPlayers.forEach(p=>p.pause());syncAudioPlayback(true)}else{frame=area.end;syncAudioPlayback();updatePlayhead();draw();pause();return}}syncAudioPlayback();updatePlayhead();draw();raf=requestAnimationFrame(tick)}
 $('loopPlayback').onclick=()=>{loopPlayback=!loopPlayback;$('loopPlayback').textContent='Loop: '+(loopPlayback?'On':'Off');$('loopPlayback').classList.toggle('active',loopPlayback);toast('Playback loop '+(loopPlayback?'enabled':'disabled'))};$('workAreaIn').onclick=()=>setWorkAreaBoundary('start');$('workAreaOut').onclick=()=>setWorkAreaBoundary('end');$('workAreaClear').onclick=clearWorkArea;$('playBtn').onclick=()=>{if(playing){pause();return}const area=activeWorkArea();if(frame<area.start||frame>area.end)setFrame(area.start);playing=true;lastTick=0;$('playBtn').textContent='Ⅱ';syncAudioPlayback(true);raf=requestAnimationFrame(tick)};$('stopBtn').onclick=()=>{pause();setFrame(activeWorkArea().start)};
@@ -3874,7 +3912,7 @@ async function exportVideo(previewMode=false){
  const originalScene=sceneIndex,originalFrame=frame,originalDuration=DURATION,sceneCount=scenes.length,sceneDurations=scenes.map(item=>sceneDurationSeconds(item)),totalDurationSeconds=sceneDurations.reduce((sum,value)=>sum+value,0),surface=exportCanvasSurface(scale),exportCanvas=surface.canvas,exportContext=surface.context;
  if(!exportCanvas.captureStream){toast('Canvas video capture is not supported in this browser');return}
  const stream=exportCanvas.captureStream(fps),audioTracks=[];
- let tabAudioCapture=null;
+ let tabAudioCapture=null,audioExportMix=null;
  if(youtubeTrackCount){
   try{
    toast('Để xuất nhạc YouTube, hãy chọn “Thẻ Chrome này” và bật “Chia sẻ âm thanh thẻ” trong hộp thoại tiếp theo.');
@@ -3892,7 +3930,16 @@ async function exportVideo(previewMode=false){
    return;
   }
  }else{
-  for(const sc of scenes)for(const o of sc.objects.filter(x=>x.type==='audio')){const player=createAudioPlayer(o),capture=player&&(player.captureStream||player.mozCaptureStream);if(capture){const audioStream=capture.call(player);audioStream.getAudioTracks().forEach(t=>{if(!audioTracks.includes(t)){stream.addTrack(t);audioTracks.push(t)}})}}
+  const players=[...new Set(scenes.flatMap(sc=>(sc.objects||[]).filter(o=>o.type==='audio').map(createAudioPlayer).filter(Boolean)))];
+  if(players.length){
+   try{
+    audioExportMix=await createAudioExportMix(players);
+    stream.addTrack(audioExportMix.track);audioTracks.push(audioExportMix.track);
+   }catch(error){
+    stream.getTracks().forEach(track=>{try{track.stop()}catch{}});
+    toast(error?.message||'Không thể trộn các track âm thanh để xuất video.');return;
+   }
+  }
  }
  let chunks=[],recorder,finished=false,renderTimer=null;
  const mp4=['video/mp4;codecs=avc1.42E01E','video/mp4'],webm=['video/webm;codecs=vp9','video/webm;codecs=vp8'];
@@ -3903,7 +3950,7 @@ async function exportVideo(previewMode=false){
  catch(err){youtubeAudioExportActive=false;stream.getTracks().forEach(track=>track.stop());hideYouTubeAudioDock();toast('This browser cannot start video export');return}
  const outputType=recorder.mimeType||mime||'video/webm',isMp4=outputType.toLowerCase().includes('mp4');
  toast('Rendering '+sceneCount+' scene(s) · '+Math.round(totalDurationSeconds)+'s total · '+fps+' FPS · '+exportCanvas.width+'×'+exportCanvas.height+'…');
- const finish=()=>{if(finished)return;finished=true;youtubeAudioExportActive=false;if(renderTimer)clearTimeout(renderTimer);videoExportState=previewMode?'ready':'complete';pause();hideYouTubeAudioDock();sceneIndex=originalScene;DURATION=sceneDurations[originalScene]||originalDuration;MAX=FPS*DURATION;frame=Math.min(MAX,originalFrame);$('durationInput').value=String(DURATION);$('frameRange').max=MAX;renderAll();stream.getTracks().forEach(track=>track.stop());const blob=new Blob(chunks,{type:outputType}),filename=isMp4?'geed-hardwin-animation.mp4':'geed-hardwin-animation.webm';if(previewMode)showFinishedVideoPreview(blob,filename,audioTracks.length);else download(blob,filename);toast((previewMode?'Preview ready':'Exported')+' '+(isMp4?'MP4':'WebM')+' · '+quality+' quality'+(audioTracks.length?' with audio':' · video only'))};
+ const finish=()=>{if(finished)return;finished=true;youtubeAudioExportActive=false;if(renderTimer)clearTimeout(renderTimer);audioExportMix?.disconnect();videoExportState=previewMode?'ready':'complete';pause();hideYouTubeAudioDock();sceneIndex=originalScene;DURATION=sceneDurations[originalScene]||originalDuration;MAX=FPS*DURATION;frame=Math.min(MAX,originalFrame);$('durationInput').value=String(DURATION);$('frameRange').max=MAX;renderAll();stream.getTracks().forEach(track=>track.stop());const blob=new Blob(chunks,{type:outputType}),filename=isMp4?'geed-hardwin-animation.mp4':'geed-hardwin-animation.webm';if(previewMode)showFinishedVideoPreview(blob,filename,audioTracks.length);else download(blob,filename);toast((previewMode?'Preview ready':'Exported')+' '+(isMp4?'MP4':'WebM')+' · '+quality+' quality'+(audioTracks.length?' with audio':' · video only'))};
  recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
  recorder.onerror=()=>{videoExportState='error';toast('Video export encountered an error');if(recorder.state!=='inactive'){try{recorder.stop()}catch(err){finish()}}else finish()};
  recorder.onstop=finish;recorder.start();
