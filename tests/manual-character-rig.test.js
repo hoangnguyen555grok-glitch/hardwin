@@ -650,7 +650,6 @@ test('audio export mixes multiple voice and music players into one synchronized 
       this.destination = { kind: 'speakers' };
       this.gains = [];
       this.sources = [];
-      this.streamSources = [];
       this.outputTrack = { kind: 'audio', stopped: false, stop() { this.stopped = true; } };
     }
     createMediaStreamDestination() {
@@ -666,11 +665,6 @@ test('audio export mixes multiple voice and music players into one synchronized 
     createMediaElementSource(player) {
       const node = { player, connected: [], connect(target) { this.connected.push(target); } };
       this.sources.push(node);
-      return node;
-    }
-    createMediaStreamSource(stream) {
-      const node = { stream, connected: [], connect(target) { this.connected.push(target); }, disconnect() { this.connected = []; } };
-      this.streamSources.push(node);
       return node;
     }
     createGain() {
@@ -690,19 +684,15 @@ test('audio export mixes multiple voice and music players into one synchronized 
   vm.runInContext(source + '\nglobalThis.mix = createAudioExportMix; globalThis.setMixVolume = updateAudioExportMixVolume;', context);
   const voice = { volume: 0.7 };
   const music = { volume: 0.35 };
-  const tabAudioTrack = { readyState: 'live' };
-  const tabAudioStream = { getAudioTracks: () => [tabAudioTrack] };
-  const mix = await context.mix([voice, music, voice], [tabAudioStream]);
-  assert.equal(mix.sourceCount, 3, 'duplicate players are removed while the YouTube tab stream is also mixed');
+  const mix = await context.mix([voice, music, voice]);
+  assert.equal(mix.sourceCount, 2, 'duplicate player references are included only once');
   assert.equal(mix.stream.getAudioTracks().length, 1, 'the recorder receives one mixed audio track');
   assert.equal(context.audioMixContext.sources.length, 2, 'voice and music both feed the mixer');
-  assert.equal(context.audioMixContext.streamSources.length, 1, 'captured YouTube tab audio also feeds the mixer');
-  assert.deepEqual(context.audioMixContext.gains.map(node => node.gain.value), [1, 0.7, 0.35]);
+  assert.deepEqual(context.audioMixContext.gains.map(node => node.gain.value), [0.7, 0.35]);
   context.setMixVolume(voice, 0.2);
-  assert.equal(context.audioMixContext.gains[1].gain.value, 0.2, 'timeline volume automation reaches the voice mixer gain');
+  assert.equal(context.audioMixContext.gains[0].gain.value, 0.2, 'timeline volume automation reaches the voice mixer gain');
   mix.disconnect();
   assert.equal(mix.stream.getAudioTracks()[0].stopped, true, 'the mixed stream is released after export');
-  assert.equal(tabAudioTrack.readyState, 'live', 'the caller retains ownership of the captured tab stream');
   assert.equal(context.audioMixContext.gains.every(node => node.connected.length === 1), true,
     'export-only destinations are disconnected while live speaker output remains connected');
 });
