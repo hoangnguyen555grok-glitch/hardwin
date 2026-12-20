@@ -592,6 +592,45 @@ test('IK FABRIK solver preserves the root and every segment length for reachable
   });
 });
 
+test('Mesh Skinning converts posed bone world coordinates directly into layer-local draw coordinates', () => {
+  const start = html.indexOf('function drawCharacterSkinnedMesh(');
+  const end = html.indexOf('\\nfunction addCharacterRigKeyframe(', start);
+  assert.ok(start >= 0 && end > start, 'skinned mesh renderer exists');
+  const source = html.slice(start, end);
+  const identity = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  const moved = { a: 1, b: 0, c: 0, d: 1, e: 100, f: 40 };
+  const layer = {
+    id: 'torso', img: { naturalWidth: 100, naturalHeight: 100 },
+    meshSkinning: {
+      enabled: true, columns: 2, rows: 2, bindObjectMatrix: identity,
+      boneBindings: [{ id: 'bone-1', inverseBindMatrix: identity }],
+      vertices: [
+        { u: 0, v: 0, bindWorld: { x: -10, y: -10 }, weights: [{ boneIndex: 0, weight: 1 }] },
+        { u: 1, v: 0, bindWorld: { x: 10, y: -10 }, weights: [{ boneIndex: 0, weight: 1 }] },
+        { u: 0, v: 1, bindWorld: { x: -10, y: 10 }, weights: [{ boneIndex: 0, weight: 1 }] },
+        { u: 1, v: 1, bindWorld: { x: 10, y: 10 }, weights: [{ boneIndex: 0, weight: 1 }] }
+      ]
+    }
+  };
+  const bone = { id: 'bone-1', type: 'bone' };
+  const triangles = [];
+  const context = {
+    ctx: {},
+    selectedIds: [],
+    matrixPoint(matrix, x, y) { return { x: matrix.a*x + matrix.c*y + matrix.e, y: matrix.b*x + matrix.d*y + matrix.f }; },
+    invertMatrix(matrix) { return { a: 1, b: 0, c: 0, d: 1, e: -matrix.e, f: -matrix.f }; },
+    objectWorldMatrix(item) { return item.id === 'torso' ? moved : moved; },
+    drawImageMeshTriangle(_ctx, _image, _source, destination) { triangles.push(destination); }
+  };
+  vm.createContext(context);
+  vm.runInContext(source + '\\nglobalThis.drawMesh = drawCharacterSkinnedMesh;', context);
+  assert.equal(context.drawMesh(layer, { width: 20, height: 20 }, 20, 20, 0, [layer, bone], false), true);
+  assert.equal(triangles.length, 2, 'the quad is drawn as two textured triangles');
+  const drawn = triangles.flat();
+  assert.ok(drawn.every(point => Math.abs(point.x) <= 10.000001 && Math.abs(point.y) <= 10.000001),
+    'a character and its bones translated together must keep the mesh aligned in the layer-local canvas');
+});
+
 test('audio export mixes multiple voice and music players into one synchronized output track', async () => {
   const start = html.indexOf('async function createAudioExportMix(');
   const end = html.indexOf('\nfunction splitAudioClip(', start);
