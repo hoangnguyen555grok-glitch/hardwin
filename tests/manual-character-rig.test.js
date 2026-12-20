@@ -120,11 +120,12 @@ test('project restore rehydrates image layer sources from their resource IDs', (
 });
 
 test('undo snapshots share image payloads instead of copying them into every history entry', () => {
+  const key = sourceFunction('historyAssetKey', 'compactHistorySnapshot');
   const compact = sourceFunction('compactHistorySnapshot', 'hydrateHistorySnapshot');
   const hydrate = sourceFunction('hydrateHistorySnapshot', 'pruneHistoryAssetStore');
   const context = {};
   vm.createContext(context);
-  vm.runInContext('const historyAssetStore = new Map();\n' + compact + '\n' + hydrate + '\nglobalThis.compact = compactHistorySnapshot; globalThis.hydrate = hydrateHistorySnapshot;', context);
+  vm.runInContext('const historyAssetStore = new Map(), historyAssetFingerprints = new Map();\n' + key + '\n' + compact + '\n' + hydrate + '\nglobalThis.compact = compactHistorySnapshot; globalThis.hydrate = hydrateHistorySnapshot;', context);
   const payload = 'data:image/png;base64,VERY_LARGE_IMAGE_PAYLOAD';
   const project = { resourceLibrary: { images: [{ id: 'img-1', name: 'head', dataUrl: payload, width: 800, height: 800 }], fonts: [] }, scenes: [] };
   const first = context.compact(project);
@@ -133,6 +134,11 @@ test('undo snapshots share image payloads instead of copying them into every his
   assert.equal(Object.hasOwn(second.resourceLibrary.images[0], 'dataUrl'), false, 'later history entries also exclude binary image text');
   assert.equal(context.hydrate(JSON.stringify(first)).resourceLibrary.images[0].dataUrl, payload, 'undo restores the shared image payload');
   assert.equal(project.resourceLibrary.images[0].dataUrl, payload, 'live project data is not mutated');
+  const older = context.compact({ resourceLibrary: { images: [{ id: 'img-1', dataUrl: payload }] }, scenes: [] });
+  const changedPayload = 'data:image/png;base64,NEW_EDITED_IMAGE';
+  const newer = context.compact({ resourceLibrary: { images: [{ id: 'img-1', dataUrl: changedPayload }] }, scenes: [] });
+  assert.equal(context.hydrate(JSON.stringify(older)).resourceLibrary.images[0].dataUrl, payload, 'older undo state keeps the original bytes after the same asset ID is edited');
+  assert.equal(context.hydrate(JSON.stringify(newer)).resourceLibrary.images[0].dataUrl, changedPayload, 'newer undo state restores the edited bytes');
 });
 
 test('history snapshots preserve external URLs and current autosave keeps a full project snapshot', () => {
