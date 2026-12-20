@@ -3181,7 +3181,7 @@ function renderResourceLibrary(){
  const images=resourceLibrary.images||[],fonts=resourceLibrary.fonts||[];count.textContent=images.length+fonts.length;list.innerHTML='';
  if(!images.length&&!fonts.length){list.innerHTML='<div class="empty">No reusable resources yet.</div>';return}
  images.forEach(asset=>{
-  const row=document.createElement('div');row.className='resource-row';const preview=document.createElement('img');preview.loading='lazy';preview.decoding='async';preview.src=asset.dataUrl;preview.alt='';
+  const row=document.createElement('div');row.className='resource-row';const preview=document.createElement('img');preview.loading='lazy';preview.decoding='async';preview.src=asset.externalUrl||asset.dataUrl||'';preview.alt='';
   const name=document.createElement('span');name.className='resource-name';name.textContent=asset.name;name.title=asset.name;
   const add=document.createElement('button');add.textContent='Add';add.onclick=()=>addImageResourceToStage(asset);
   const remove=document.createElement('button');remove.textContent='×';remove.onclick=()=>{resourceLibrary.images=resourceLibrary.images.filter(item=>item.id!==asset.id);renderResourceLibrary();recordHistory()};
@@ -3201,8 +3201,10 @@ function renderResourceLibrary(){
  });
 }
 function addImageResourceToStage(asset){
- const img=new Image();img.decoding='async';img.onload=()=>{const character=asset.kind==='character'||asset.kind==='character-part',scale=character?Math.min(360/img.width,560/img.height,1):Math.min(520/img.width,420/img.height,1),width=img.width*scale,height=img.height*scale,placement=nextStageImagePlacement(width,height),extra=character?{name:asset.name,isCharacter:true,filmRole:'character',characterId:asset.characterId||asset.id,characterPart:asset.characterPart||undefined,characterImport:asset.characterImport||null}:{};makeObject('image',{name:asset.name,width,height,x:placement.x,y:placement.y,src:asset.name,img,dataUrl:asset.dataUrl,assetId:asset.id,externalUrl:asset.externalUrl||undefined,communityAssetId:asset.communityAssetId||undefined,privateMaterialId:asset.privateMaterialId||undefined,...extra});if(placement.index>0)toast('Ảnh mới đã được đặt lệch để không che kín ảnh trước. Kéo layer để sắp xếp lại.');if(character){bridgeSortFilmObjects();renderAll();recordHistory()}}; 
- img.onerror=()=>toast('Image resource could not be loaded');if(/^https:\/\//i.test(asset.dataUrl||''))img.crossOrigin='anonymous';img.src=asset.dataUrl;
+ const resourceUrl=asset.externalUrl||asset.dataUrl;
+ if(!resourceUrl){toast('Image resource has no linked source');return}
+ const img=new Image();img.decoding='async';img.onload=()=>{const character=asset.kind==='character'||asset.kind==='character-part',scale=character?Math.min(360/img.width,560/img.height,1):Math.min(520/img.width,420/img.height,1),width=img.width*scale,height=img.height*scale,placement=nextStageImagePlacement(width,height),extra=character?{name:asset.name,isCharacter:true,filmRole:'character',characterId:asset.characterId||asset.id,characterPart:asset.characterPart||undefined,characterImport:asset.characterImport||null}:{};makeObject('image',{name:asset.name,width,height,x:placement.x,y:placement.y,src:asset.name,img,dataUrl:resourceUrl,assetId:asset.id,externalUrl:asset.externalUrl||undefined,communityAssetId:asset.communityAssetId||undefined,privateMaterialId:asset.privateMaterialId||undefined,...extra});if(placement.index>0)toast('Ảnh mới đã được đặt lệch để không che kín ảnh trước. Kéo layer để sắp xếp lại.');if(character){bridgeSortFilmObjects();renderAll();recordHistory()}};
+ img.onerror=()=>toast('Image resource could not be loaded');if(/^https:\/\//i.test(resourceUrl))img.crossOrigin='anonymous';img.src=resourceUrl;
 }
 function applyFontToSelectedText(family){
  const o=selected();if(!o||o.type!=='text'){toast('Select a text layer first');return}
