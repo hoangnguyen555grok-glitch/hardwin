@@ -4924,7 +4924,7 @@ async function bridgeAddPrivateMaterial(args={}){
 function bridgeSetSelectedProperties(args={}){
  const o=selected();if(!o||selectedIds.length!==1)throw new Error('Chọn đúng một layer trước khi chỉnh thuộc tính.');
  if(o.locked)throw new Error('Mở khóa layer trước khi chỉnh sửa.');
- const state=currentState(o),stateKeys=['x','y','width','height','rotation','scale','opacity','brightness','contrast','saturation','blur','glow','fontSize','strokeWidth','volume','parallax'];
+ const state=currentState(o)||baseState(o),stateKeys=['x','y','width','height','rotation','scale','opacity','brightness','contrast','saturation','blur','glow','fontSize','strokeWidth','volume','parallax'];
  for(const key of stateKeys)if(args[key]!==undefined)state[key]=args[key];
  if(args.name!==undefined)o.name=args.name;
  if(args.text!==undefined){if(o.type!=='text')throw new Error('Chỉ layer chữ mới nhận nội dung text.');o.text=args.text}
