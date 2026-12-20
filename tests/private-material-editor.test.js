@@ -144,3 +144,14 @@ test('Face Rig MCP validation accepts the same bounded values as the editor brid
   assert.match(validator, /y:\[-160,880\]/);
   assert.match(validator, /const value=number\(key,min,max\)/);
 });
+
+
+test('stage viewport zoom is independent from camera and export dimensions', () => {
+  assert.match(editor, /let W=1280,H=720;let FPS=24,DURATION=5,MAX=FPS\*DURATION,timelineZoom=1\.5,stageViewZoom=1/);
+  assert.match(editor, /function setStageViewZoom\(value\)[\s\S]*zoom<\.5\|\|zoom>3/);
+  assert.match(editor, /function updateStageViewport\(\)[\s\S]*fitWidth\*stageViewZoom/);
+  assert.match(editor, /id="stageZoomOut"[\s\S]*id="stageZoomIn"[\s\S]*id="fitStage"/);
+  assert.match(editor, /case 'setViewportZoom':[\s\S]*number\('zoom',\.5,3,true\)/);
+  assert.match(editor, /setViewportZoom:bridgeSetViewportZoom/);
+  assert.match(editor, /target\.width=Math\.round\(W\*scale\)/);
+});
