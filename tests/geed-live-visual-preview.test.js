@@ -36,3 +36,12 @@ test('the visual preview is not stored in browser local or session storage', () 
   assert.doesNotMatch(bridge, /localStorage\s*\./);
   assert.doesNotMatch(bridge, /sessionStorage\s*\./);
 });
+
+
+test('live sharing controls default to a compact accessible panel', () => {
+  assert.match(bridge, /let screenShareCollapsed = true/);
+  assert.match(bridge, /aria-expanded/);
+  assert.match(bridge, /screenShareCollapsed \? "Mở" : "Thu gọn"/);
+  assert.match(bridge, /screenShareStopButton\.hidden = screenShareCollapsed \|\| !active/);
+  assert.match(bridge, /toggle\.addEventListener\("click"/);
+});
