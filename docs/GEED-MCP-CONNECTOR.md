@@ -52,6 +52,35 @@ No desktop application, local runtime, CLI, VPS, or project download is required
 - `get_private_materials`: read the signed-in user's Notion materials.
 - `add_material_link`: create a Notion material record from public HTTPS links; it does not upload or duplicate the source file.
 
+
+### Expanded Studio controls
+
+The connector also exposes grouped, intent-oriented tools so ChatGPT can choose a focused control instead of guessing a low-level action:
+
+- `manage_stage_objects`: create scene elements, select one or many layers, transform, duplicate, group/ungroup, flip, align, fill and delete.
+- `manage_layers`: rename, show/hide, lock, reorder, move, mask, crop and edit selected properties.
+- `manage_character_rig`: character cutout, auto skeleton, mesh skinning, IK, rig keyframes, motion presets, assembly and manual bone operations.
+- `manage_animation_timeline`: keyframes, pose keys, holds, classic tween, frame position, FPS/duration, exposure-sheet operations, playback, undo and redo.
+- `manage_audio_tracks`: select an audio layer, change volume, start frame and in/out trim frames, and control synchronized playback.
+- `manage_scenes_camera`: create/select/rename/duplicate/delete scenes, set camera, work area and MovieClip symbols.
+- `insert_materials_into_studio`: insert approved community assets, private Notion materials and project Resource Library images; animate community images.
+- `export_geed_media`: export still images, GIFs, PNG sequences and video previews.
+- `run_editor_workflow`: execute up to 12 supported actions sequentially, stopping at the first failed or unverified step.
+
+The original `execute_editor_action` remains available as a low-level compatibility tool, and `get_editor_action_result` remains available for pending commands.
+
+### Audio scope and limitations
+
+GEED's current audio workspace supports text-to-speech generation (local/remote providers, voice and speed selection, preview and handoff to Studio), YouTube music-link preview and handoff, plus timeline audio layers with synchronized playback, volume, start-frame and in/out timing controls. The grouped audio MCP tool controls those existing capabilities on the Studio timeline. It does not claim to edit waveforms, split audio clips, mix/master tracks, or generate music from text; those capabilities need dedicated editor implementations before they can be exposed safely.
+
+### Recommended operating pattern
+
+1. Call `get_editor_status` and, when visual context matters, `get_editor_visual_preview`.
+2. Inspect the returned layer IDs, selected object, current frame, scene and audio layers.
+3. Use the focused grouped tool for the intended operation, or `run_editor_workflow` for a short sequence.
+4. Re-read status and visual preview to verify the result. If a command is pending, use `get_editor_action_result`.
+5. Keep destructive operations explicit; delete and scene deletion retain the editor's confirmation behavior.
+
 ## Browser bridge behavior
 
 The GEED tab registers a short-lived editor session in Supabase, refreshes its heartbeat every 10 seconds, and checks for queued commands every 1.8 seconds. The MCP server waits up to 18 seconds for an action before returning a pending command ID. MCP commands are scoped by the authenticated user's Supabase identity and the active browser session. The browser validates actions using the existing `validateBrowserAgentAction` logic and verifies the editor state after execution.
