@@ -593,7 +593,10 @@ test('IK FABRIK solver preserves the root and every segment length for reachable
 });
 
 test('IK bone-chain solver applies FABRIK joint angles to the connected editor bones', () => {
-  const source = sourceFunction('solveFABRIKPoints', 'solveBoneChainIK') + '\n' + sourceFunction('solveBoneChainIK', 'activateCharacterIK');
+  const start = html.indexOf('function solveFABRIKPoints(');
+  const end = html.indexOf("\\ncanvas.addEventListener('pointerdown'", start);
+  assert.ok(start >= 0 && end > start, 'FABRIK and connected bone-chain solver source exists');
+  const source = html.slice(start, end);
   const bones = [
     { id: 'root', type: 'bone', parentId: null, width: 40, state: { rotation: 0 } },
     { id: 'upper', type: 'bone', parentId: 'root', width: 30, state: { rotation: 0 } },
