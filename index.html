@@ -881,6 +881,13 @@ function exportSceneFrameCount(durationSeconds,exportFps){
  if(!Number.isFinite(duration)||duration<=0||!Number.isFinite(fps)||fps<=0)return 0;
  return Math.max(1,Math.round(duration*fps));
 }
+function chooseExportFrameRate(requestedFps,slowestRenderMs){
+ const requested=Math.max(1,Math.min(60,Math.round(Number(requestedFps)||24)));
+ const renderMs=Number(slowestRenderMs);
+ if(!Number.isFinite(renderMs)||renderMs<=0)return requested;
+ const sustainable=Math.max(1,Math.floor(1000/(renderMs*1.15)));
+ return Math.min(requested,sustainable);
+}
 function advanceExportSceneCursor(sceneCursor,frameCursor,framesPerScene,sceneCount){
  const nextFrame=frameCursor+1;
  if(nextFrame>=framesPerScene)return {sceneCursor:sceneCursor+1,frameCursor:0,done:sceneCursor+1>=sceneCount};
@@ -3932,9 +3939,25 @@ async function exportVideo(previewMode=false){
  const youtubeClips=scenes.flatMap(item=>(item.objects||[]).filter(object=>object.type==='audio'&&object.youtubeVideoId));
  const youtubeTrackCount=youtubeClips.length;
  pause();if(!window.MediaRecorder){toast('Video export is not supported in this browser');return}
- const scale=exportScale(),quality=exportQuality(),fps=Math.max(1,Math.min(60,Number($('exportVideoFps').value)||FPS)),preference=$('exportVideoFormat').value;
- const originalScene=sceneIndex,originalFrame=frame,originalDuration=DURATION,sceneCount=scenes.length,sceneDurations=scenes.map(item=>sceneDurationSeconds(item)),totalDurationSeconds=sceneDurations.reduce((sum,value)=>sum+value,0),surface=exportCanvasSurface(scale),exportCanvas=surface.canvas,exportContext=surface.context;
+ const scale=exportScale(),quality=exportQuality();let fps=Math.max(1,Math.min(60,Number($('exportVideoFps').value)||FPS));const preference=$('exportVideoFormat').value;
+ const originalScene=sceneIndex,originalFrame=frame,originalDuration=DURATION,originalMax=MAX,originalContext=ctx,sceneCount=scenes.length,sceneDurations=scenes.map(item=>sceneDurationSeconds(item)),totalDurationSeconds=sceneDurations.reduce((sum,value)=>sum+value,0),surface=exportCanvasSurface(scale),exportCanvas=surface.canvas,exportContext=surface.context;
  if(!exportCanvas.captureStream){toast('Canvas video capture is not supported in this browser');return}
+ // Benchmark representative heavy scenes before recording. If the current
+ // device cannot draw at the requested cadence, lower the output frame rate
+ // rather than silently lengthening the exported film and desynchronizing audio.
+ let slowestRenderMs=0;
+ try{
+  const heavyScenes=scenes.map((item,index)=>({index,cost:(item.objects||[]).length})).sort((a,b)=>b.cost-a.cost).slice(0,3).map(item=>item.index);
+  const samples=[...new Set([0,Math.floor((sceneCount-1)/2),sceneCount-1,...heavyScenes])];
+  ctx=exportContext;
+  for(const index of samples){
+   const duration=sceneDurations[index]||1;sceneIndex=index;DURATION=duration;MAX=FPS*duration;
+   for(const sampleFrame of [0,Math.round(MAX*.5)]){
+    frame=sampleFrame;const started=performance.now();draw(true,false,scale);slowestRenderMs=Math.max(slowestRenderMs,performance.now()-started);
+   }
+  }
+ }finally{ctx=originalContext;sceneIndex=originalScene;frame=originalFrame;DURATION=originalDuration;MAX=originalMax}
+ const requestedFps=fps;fps=chooseExportFrameRate(fps,slowestRenderMs);
  const stream=exportCanvas.captureStream(fps),audioTracks=[];
  let tabAudioCapture=null,audioExportMix=null;
  if(youtubeTrackCount){
@@ -3976,7 +3999,7 @@ async function exportVideo(previewMode=false){
  try{recorder=mime?new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:bitrate}):new MediaRecorder(stream,{videoBitsPerSecond:bitrate})}
  catch(err){youtubeAudioExportActive=false;audioExportMix?.disconnect();tabAudioCapture?.stream?.getTracks?.().forEach(track=>{try{track.stop()}catch{}});stream.getTracks().forEach(track=>track.stop());hideYouTubeAudioDock();toast('This browser cannot start video export');return}
  const outputType=recorder.mimeType||mime||'video/webm',isMp4=outputType.toLowerCase().includes('mp4');
- toast('Rendering '+sceneCount+' scene(s) · '+Math.round(totalDurationSeconds)+'s total · '+fps+' FPS · '+exportCanvas.width+'×'+exportCanvas.height+'…');
+ toast('Rendering '+sceneCount+' scene(s) · '+Math.round(totalDurationSeconds)+'s total · '+fps+' FPS'+(fps<requestedFps?' (adaptive)':'')+' · '+exportCanvas.width+'×'+exportCanvas.height+'…');
  const finish=()=>{if(finished)return;finished=true;youtubeAudioExportActive=false;if(renderTimer)clearTimeout(renderTimer);audioExportMix?.disconnect();tabAudioCapture?.stream?.getTracks?.().forEach(track=>{try{track.stop()}catch{}});videoExportState=previewMode?'ready':'complete';pause();hideYouTubeAudioDock();sceneIndex=originalScene;DURATION=sceneDurations[originalScene]||originalDuration;MAX=FPS*DURATION;frame=Math.min(MAX,originalFrame);$('durationInput').value=String(DURATION);$('frameRange').max=MAX;renderAll();stream.getTracks().forEach(track=>track.stop());const blob=new Blob(chunks,{type:outputType}),filename=isMp4?'geed-hardwin-animation.mp4':'geed-hardwin-animation.webm';if(previewMode)showFinishedVideoPreview(blob,filename,audioTracks.length);else download(blob,filename);toast((previewMode?'Preview ready':'Exported')+' '+(isMp4?'MP4':'WebM')+' · '+quality+' quality'+(audioTracks.length?' with audio':' · video only'))};
  recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
  recorder.onerror=()=>{videoExportState='error';toast('Video export encountered an error');if(recorder.state!=='inactive'){try{recorder.stop()}catch(err){finish()}}else finish()};
