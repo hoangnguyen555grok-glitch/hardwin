@@ -70,3 +70,8 @@ test('manual rig edits preserve original source assets and retain undo history',
   assert.match(source, /recordHistory\(\)/);
   assert.doesNotMatch(source, /removeObjectsByIds|\.filter\([^\n]*cutoutSourceBackup[^\n]*\)\.forEach/);
 });
+
+test('MediaPipe face detector uses the published BlazeFace short-range model asset', () => {
+  assert.ok(html.includes('https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite'));
+  assert.ok(!html.includes('https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/face_detector.tflite'));
+});
