@@ -3944,10 +3944,10 @@ async function exportVideo(previewMode=false){
  let chunks=[],recorder,finished=false,renderTimer=null;
  const mp4=['video/mp4;codecs=avc1.42E01E','video/mp4'],webm=['video/webm;codecs=vp9','video/webm;codecs=vp8'];
  const preferred=preference==='mp4'?mp4:preference==='webm'?webm:[...mp4,...webm],mime=preferred.find(type=>MediaRecorder.isTypeSupported?.(type));
- if(preference==='mp4'&&!mime){youtubeAudioExportActive=false;stream.getTracks().forEach(track=>track.stop());hideYouTubeAudioDock();toast('MP4 is not supported here · choose Auto or WebM');return}
+ if(preference==='mp4'&&!mime){youtubeAudioExportActive=false;audioExportMix?.disconnect();stream.getTracks().forEach(track=>track.stop());hideYouTubeAudioDock();toast('MP4 is not supported here · choose Auto or WebM');return}
  const bitrate=quality==='high'?10000000:quality==='compact'?2500000:5000000;
  try{recorder=mime?new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:bitrate}):new MediaRecorder(stream,{videoBitsPerSecond:bitrate})}
- catch(err){youtubeAudioExportActive=false;stream.getTracks().forEach(track=>track.stop());hideYouTubeAudioDock();toast('This browser cannot start video export');return}
+ catch(err){youtubeAudioExportActive=false;audioExportMix?.disconnect();stream.getTracks().forEach(track=>track.stop());hideYouTubeAudioDock();toast('This browser cannot start video export');return}
  const outputType=recorder.mimeType||mime||'video/webm',isMp4=outputType.toLowerCase().includes('mp4');
  toast('Rendering '+sceneCount+' scene(s) · '+Math.round(totalDurationSeconds)+'s total · '+fps+' FPS · '+exportCanvas.width+'×'+exportCanvas.height+'…');
  const finish=()=>{if(finished)return;finished=true;youtubeAudioExportActive=false;if(renderTimer)clearTimeout(renderTimer);audioExportMix?.disconnect();videoExportState=previewMode?'ready':'complete';pause();hideYouTubeAudioDock();sceneIndex=originalScene;DURATION=sceneDurations[originalScene]||originalDuration;MAX=FPS*DURATION;frame=Math.min(MAX,originalFrame);$('durationInput').value=String(DURATION);$('frameRange').max=MAX;renderAll();stream.getTracks().forEach(track=>track.stop());const blob=new Blob(chunks,{type:outputType}),filename=isMp4?'geed-hardwin-animation.mp4':'geed-hardwin-animation.webm';if(previewMode)showFinishedVideoPreview(blob,filename,audioTracks.length);else download(blob,filename);toast((previewMode?'Preview ready':'Exported')+' '+(isMp4?'MP4':'WebM')+' · '+quality+' quality'+(audioTracks.length?' with audio':' · video only'))};
