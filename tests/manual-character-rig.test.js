@@ -181,3 +181,13 @@ test('Auto Skeleton uses recovered forearm endpoints and reports when it estimat
   assert.match(source, /rightForearmEnd\.point/);
   assert.match(source, /một cẳng tay được ước lượng vì khớp chồng lấn/);
 });
+
+test('splitting an image selection registers both generated parts as private resource assets', () => {
+  const source = sourceFunction('imageEditorExtractSelection', 'imageEditorUpdateHistoryButtons');
+  assert.match(source, /const makeLayer=\(name,key,dataUrl,image\)=>/);
+  assert.match(source, /kind:'character-part',characterId,characterPart:key/);
+  assert.match(source, /resourceLibrary\.images\.push\(asset\)/);
+  assert.match(source, /dataUrl,assetId,width:state\.width,height:state\.height/);
+  assert.match(source, /ảnh gốc được giữ ẩn để khôi phục/);
+  assert.doesNotMatch(source, /communityAssetId|privateMaterialId/);
+});
