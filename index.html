@@ -3237,7 +3237,25 @@ $('libraryFontInput').onchange=e=>{
 function renderSymbolLibrary(){const el=$('symbolSelect');if(!el)return;const previous=el.value;el.innerHTML='';symbolLibrary.forEach(def=>{const op=document.createElement('option');op.value=def.id;op.textContent=def.name+' · '+Math.max(1,Number(def.duration)||FPS)+'f';el.appendChild(op)});if(!symbolLibrary.length){const op=document.createElement('option');op.value='';op.textContent='No symbols';el.appendChild(op)}else if(symbolLibrary.some(x=>x.id===previous))el.value=previous;$('symbolCount').textContent=symbolLibrary.length;$('insertSymbol').disabled=!symbolLibrary.length}
 $('insertSymbol').onclick=()=>{const def=symbolLibrary.find(x=>x.id===$('symbolSelect').value);if(!def){toast('Choose a symbol first');return}makeObject('symbol',{name:def.name,symbolId:def.id,x:W/2,y:H/2,width:def.width,height:def.height})};
 function renderAll(full=true){if(full){renderExposureSheet();const cb=$('cameraModeBtn');if(cb){cb.classList.toggle('active',cameraMode);cb.disabled=!!symbolEditId}renderLayers();renderInspector();renderTimeline();renderScenePicker();renderSymbolLibrary();renderResourceLibrary();$('selectionLabel').textContent=selectedIds.length>1?selectedIds.length+' layers selected':selected()?selected().name+' selected':'No selection';$('sceneSelect').disabled=!!symbolEditId;['addScene','renameScene','duplicateScene','deleteScene','fpsSelect','durationInput','exportVideo','exportPngSequence','exportStill','exportGif'].forEach(id=>{const el=$(id);if(el)el.disabled=!!symbolEditId});renderSymbolEditBanner()}draw();updatePlayhead();if(!restoringHistory)recordHistory()}
-function projectSnapshot(){return {format:'geed-hardwin-project',version:26,canvas:{width:W,height:H,preset:stagePreset},studioMode,resourceLibrary,fps:FPS,duration:DURATION,sceneIndex,nextId,nextGroupId,selectedId,selectedIds,frame,frameByFrame,nextSymbolId,symbolLibrary:symbolLibrary.map(def=>({...def,objects:(def.objects||[]).map(o=>({...o,img:undefined}))})),symbolEditId,symbolEditStack:symbolEditStack.map(x=>({...x,selectedIds:[...(x.selectedIds||[])]})),scenes:scenes.map(sc=>{const durationSeconds=sceneDurationSeconds(sc),sceneMax=FPS*durationSeconds;return {...sc,durationSeconds,workArea:normalizeWorkArea(sc.workArea,sceneMax),objects:sc.objects.map(o=>({...o,img:undefined}))}})}}
+function snapshotProjectObject(o,assetIndex){
+ const copy={...o,img:undefined};
+ const asset=o?.type==='image'&&o.assetId?assetIndex.get(String(o.assetId)):null;
+ if(asset&&typeof o.dataUrl==='string'&&o.dataUrl===asset.dataUrl)delete copy.dataUrl;
+ return copy;
+}
+function hydrateProjectImageSources(objectList,assetIndex){
+ for(const object of objectList||[]){
+  if(object?.type!=='image'||object.dataUrl||!object.assetId)continue;
+  const asset=assetIndex.get(String(object.assetId));
+  const source=asset?.externalUrl||asset?.dataUrl||object.externalUrl;
+  if(typeof source==='string'&&source)object.dataUrl=source;
+ }
+ return objectList;
+}
+function projectSnapshot(){
+ const assetIndex=new Map((resourceLibrary.images||[]).filter(asset=>asset?.id).map(asset=>[String(asset.id),asset]));
+ return {format:'geed-hardwin-project',version:26,canvas:{width:W,height:H,preset:stagePreset},studioMode,resourceLibrary,fps:FPS,duration:DURATION,sceneIndex,nextId,nextGroupId,selectedId,selectedIds,frame,frameByFrame,nextSymbolId,symbolLibrary:symbolLibrary.map(def=>({...def,objects:(def.objects||[]).map(o=>snapshotProjectObject(o,assetIndex))})),symbolEditId,symbolEditStack:symbolEditStack.map(x=>({...x,selectedIds:[...(x.selectedIds||[])]})),scenes:scenes.map(sc=>{const durationSeconds=sceneDurationSeconds(sc),sceneMax=FPS*durationSeconds;return {...sc,durationSeconds,workArea:normalizeWorkArea(sc.workArea,sceneMax),objects:sc.objects.map(o=>snapshotProjectObject(o,assetIndex))}})}
+}
 const MAX_HISTORY_ENTRIES=20,MAX_HISTORY_CHARS=12000000; // Keep undo memory near 24 MB of UTF-16 text, while retaining the latest state.
 function recordHistory(){if(restoringHistory)return;const snap=JSON.stringify(projectSnapshot());if(history[historyIndex]===snap)return;const droppedFuture=historyIndex<history.length-1;history=history.slice(0,historyIndex+1);history.push(snap);let historyChars=history.reduce((total,item)=>total+item.length,0),trimmed=false;while(history.length>1&&(history.length>MAX_HISTORY_ENTRIES||historyChars>MAX_HISTORY_CHARS)){historyChars-=history.shift().length;trimmed=true}historyIndex=history.length-1;updateHistoryButtons();if(appReady)scheduleAutosave(snap);if(droppedFuture||trimmed)prunePrivateMaterialObjectUrls()}
 function prunePrivateMaterialObjectUrls(){
@@ -3494,7 +3512,8 @@ function createAudioPlayer(o){if(!o||o.type!=='audio'||!o.dataUrl||o.youtubeVide
 function splitAudioClip(o){const start=Number(o.audioStartFrame??o.inFrame??0),end=Number(o.outFrame??MAX);if(frame<=start||frame>=end){toast('Đặt playhead bên trong đoạn âm thanh để cắt');return}const right={...o,id:uid(),name:o.name+' · phần 2',audioStartFrame:frame,inFrame:frame,outFrame:end,audioOffsetFrame:(Number(o.audioOffsetFrame)||0)+(frame-start),fadeInFrames:0,fadeOutFrames:Number(o.fadeOutFrames)||0,keys:(o.keys||[]).map(k=>({...k,state:{...(k.state||{})}})),img:null};o.outFrame=frame;o.fadeOutFrames=0;objects().push(right);createAudioPlayer(right);selectedId=right.id;selectedIds=[right.id];renderAll();recordHistory();toast('Đã tách âm thanh thành hai đoạn')}
 function hydrateImages(){
  audioPlayers.forEach(a=>{a.pause();a.src=''});audioPlayers.clear();
- const hydrate=o=>{o.img=null;if(o.type==='image')stageImageLoadState.delete(o);else if(o.type==='audio')createAudioPlayer(o)};
+ const assetIndex=new Map((resourceLibrary.images||[]).filter(asset=>asset?.id).map(asset=>[String(asset.id),asset]));
+ const hydrate=o=>{if(o.type==='image')hydrateProjectImageSources([o],assetIndex);o.img=null;if(o.type==='image')stageImageLoadState.delete(o);else if(o.type==='audio')createAudioPlayer(o)};
  for(const sc of scenes)for(const o of sc.objects)hydrate(o);
  for(const def of symbolLibrary)for(const o of def.objects||[])hydrate(o);
 }
