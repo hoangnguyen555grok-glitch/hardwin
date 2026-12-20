@@ -5333,7 +5333,7 @@ async function runAgentEditorAction(rawAction){
  }
  const after=agentSnapshot();let verified=false;
  if(action.tool==='addAudioUrlTrack')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='audio'&&result?.created?.type==='audio';
-  else if(action.tool==='addYouTubeAudioTrack')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='audio'&&result?.created?.videoId===action.args.videoId;
+  else if(action.tool==='addYouTubeAudioTrack')verified=after.selected?.id===result?.created?.id&&after.selected?.type==='audio'&&result?.created?.videoId===action.args.videoId&&(after.layerCount===before.layerCount||after.layerCount===before.layerCount+1);
   else if(action.tool==='splitAudioClip')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='audio';
   else if(action.tool==='createCircle'||action.tool==='animateCircle')verified=after.layerCount>before.layerCount;
  else if(action.tool==='buildScene')verified=after.layerCount===before.layerCount+action.args.elements.length;
