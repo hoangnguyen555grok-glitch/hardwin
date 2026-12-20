@@ -792,7 +792,7 @@ test('audio export mixes multiple voice and music players into one synchronized 
   assert.equal(context.audioMixContext.compressor.ratio.value, 3);
   assert.equal(mix.masterSettings.enabled, true);
   context.setMixVolume(voice, 0.2);
-  assert.equal(context.audioMixContext.gains[0].gain.value, 0.2, 'timeline volume automation reaches the voice mixer gain');
+  assert.equal(context.audioMixContext.gains[1].gain.value, 0.2, 'timeline volume automation reaches the voice mixer gain');
   mix.disconnect();
   assert.equal(mix.stream.getAudioTracks()[0].stopped, true, 'the mixed stream is released after export');
   assert.equal(context.audioMixContext.gains.slice(1).every(node => node.connected.length === 1), true,
