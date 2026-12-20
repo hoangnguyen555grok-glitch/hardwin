@@ -291,11 +291,12 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
           auditNextFrame();
         });
       };
-      auditNextFrame();
       video.pause(); video.currentTime = 0; video.muted = false; video.volume = 1;
       await audioContext.resume();
       await video.play();
+      auditNextFrame();
       await waitUntil(.12);
+      const firstScenePixel = pixel();
       const mouthStart = mouthRegion();
       await waitUntil(.3);
       const audioSamples = new Float32Array(analyser.fftSize);
@@ -309,10 +310,7 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
             mouthStart[index + 1] !== mouthEnd[index + 1] ||
             mouthStart[index + 2] !== mouthEnd[index + 2]) mouthDiff++;
       }
-      const firstSceneTime = Math.max(.12, video.duration * .25);
-      const secondSceneTime = video.duration * .75;
-      await waitUntil(firstSceneTime);
-      const firstScenePixel = pixel();
+      const secondSceneTime = Math.max(.12, video.duration - .08);
       await waitUntil(secondSceneTime);
       const secondScenePixel = pixel();
       const endedTime = await new Promise(resolve => {
