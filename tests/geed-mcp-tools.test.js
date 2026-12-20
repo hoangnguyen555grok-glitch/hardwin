@@ -1,0 +1,36 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const source = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', 'geed-mcp', 'index.ts'), 'utf8');
+const docs = fs.readFileSync(path.join(__dirname, '..', 'docs', 'GEED-MCP-CONNECTOR.md'), 'utf8');
+
+test('GEED MCP exposes focused tools for each major Studio workflow', () => {
+  for (const name of [
+    'manage_stage_objects', 'manage_layers', 'manage_character_rig',
+    'manage_animation_timeline', 'manage_audio_tracks', 'manage_scenes_camera',
+    'insert_materials_into_studio', 'export_geed_media', 'run_editor_workflow'
+  ]) assert.match(source, new RegExp('"' + name + '"'));
+});
+
+test('grouped tools dispatch only through the existing validated editor action queue', () => {
+  assert.match(source, /function registerGroupedActionTool/);
+  assert.match(source, /runEditorCommand\(supabase, user\.id, step\.tool/);
+  assert.match(source, /const EDITOR_ACTIONS = \[/);
+  assert.match(source, /current\.result\?\.verified === true/);
+});
+
+test('audio MCP description matches implemented GEED timeline capabilities', () => {
+  assert.match(source, /audioStartFrame/);
+  assert.match(source, /volume/);
+  assert.match(source, /waveform editing/);
+  assert.match(docs, /does not claim to edit waveforms/);
+});
+
+test('multi-step workflows stop when an action is pending, cancelled, failed or unverified', () => {
+  assert.match(source, /status !== "succeeded" \|\| \(result as any\)\.verified !== true/);
+  assert.match(source, /stoppedAt: index \+ 1/);
+});
