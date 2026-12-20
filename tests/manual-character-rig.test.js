@@ -705,6 +705,44 @@ test('audio export mixes multiple voice and music players into one synchronized 
     'export-only destinations are disconnected while live speaker output remains connected');
 });
 
+test('audio playback honors clip offsets, fades, and scene end boundaries', () => {
+  const source = sourceFunction('syncAudioPlayback', 'tick');
+  const audio = {
+    id: 'voice', type: 'audio', audioStartFrame: 60, outFrame: 180,
+    audioOffsetFrame: 30, fadeInFrames: 30, fadeOutFrames: 30, volume: 0.8
+  };
+  const player = {
+    paused: true, ended: false, currentTime: 0, volume: 1, plays: 0, pauses: 0,
+    play() { this.paused = false; this.plays++; return Promise.resolve(); },
+    pause() { this.paused = true; this.pauses++; }
+  };
+  const mixVolumes = [];
+  const context = {
+    frame: 60, MAX: 600, FPS: 60,
+    objects: () => [audio],
+    createAudioPlayer: () => player,
+    stateAt: (_item, _frame) => ({ volume: audio.volume }),
+    updateAudioExportMixVolume: (_player, volume) => mixVolumes.push(volume),
+    syncYouTubeAudioPlayback() {}
+  };
+  vm.createContext(context);
+  vm.runInContext(source + '\\nglobalThis.sync = syncAudioPlayback;', context);
+  context.sync(true);
+  assert.equal(player.currentTime, 0.5, 'clip starts at its source offset');
+  assert.equal(player.plays, 1, 'audio starts when the timeline reaches its clip start');
+  assert.equal(player.volume, 0, 'fade-in starts silent');
+  context.frame = 75;
+  context.sync();
+  assert.equal(player.volume, 0.4, 'fade-in reaches half volume after half its duration');
+  context.frame = 165;
+  context.sync();
+  assert.equal(player.volume, 0.4, 'fade-out begins at half volume near the clip end');
+  context.frame = 180;
+  context.sync();
+  assert.equal(player.paused, true, 'audio pauses exactly at its out-frame');
+  assert.ok(mixVolumes.includes(0.4), 'the Web Audio mixer receives timeline fade automation');
+});
+
 test('SRT and VTT cues generate Vietnamese visemes at the voice track timeline offset', () => {
   const start = html.indexOf('function parseSubtitleTimestamp(');
   const end = html.indexOf('\nfunction bindFaceRigInspector(', start);
