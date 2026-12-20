@@ -299,9 +299,22 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
       const firstScenePixel = pixel();
       const mouthStart = mouthRegion();
       await waitUntil(.3);
+      analyser.fftSize = 8192;
       const audioSamples = new Float32Array(analyser.fftSize);
       analyser.getFloatTimeDomainData(audioSamples);
       const rms = Math.sqrt(audioSamples.reduce((sum, value) => sum + value * value, 0) / audioSamples.length);
+      const frequencySamples = new Float32Array(analyser.frequencyBinCount);
+      analyser.getFloatFrequencyData(frequencySamples);
+      const frequencyResolution = audioContext.sampleRate / analyser.fftSize;
+      const peakNear = target => {
+        let peak = -Infinity;
+        const first = Math.max(0, Math.floor((target - 24) / frequencyResolution));
+        const last = Math.min(frequencySamples.length - 1, Math.ceil((target + 24) / frequencyResolution));
+        for (let bin = first; bin <= last; bin++) peak = Math.max(peak, frequencySamples[bin]);
+        return peak;
+      };
+      const voicePeakDb = peakNear(220);
+      const musicPeakDb = peakNear(440);
       await waitUntil(.72);
       const mouthEnd = mouthRegion();
       let mouthDiff = 0;
@@ -326,7 +339,7 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
       auditActive = false;
       video.pause();
       await audioContext.close();
-      return { rms, mouthDiff, firstScenePixel, secondScenePixel, endedTime, currentTime, durationProperty, frameAudit };
+      return { rms, voicePeakDb, musicPeakDb, mouthDiff, firstScenePixel, secondScenePixel, endedTime, currentTime, durationProperty, frameAudit };
     }, sceneDurations);
     assert.ok(Number.isFinite(playback.endedTime) &&
       Math.abs(playback.endedTime - expectedDuration) <= .25,
@@ -338,6 +351,8 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
     assert.ok(playback.mouthDiff > 10,
       'the exported character face changes mouth/viseme pixels during the spoken line');
     assert.ok(playback.rms > .0005, 'the exported soundtrack contains audible mixed samples: ' + JSON.stringify({ preview, playback }));
+    assert.ok(playback.voicePeakDb > -55, 'the dialogue frequency is present in the exported mix: ' + JSON.stringify(playback));
+    assert.ok(playback.musicPeakDb > -55, 'the music frequency is present alongside dialogue: ' + JSON.stringify(playback));
     assert.ok(playback.currentTime > .2, 'the exported video actually plays and advances');
     assert.ok(playback.frameAudit.length >= 2, 'the complete exported film presents multiple decoded frames');
     assert.ok(playback.frameAudit.every((item, index, all) => index === 0 || item.mediaTime >= all[index - 1].mediaTime),
