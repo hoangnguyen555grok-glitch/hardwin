@@ -217,6 +217,12 @@ test('manual rig short-bone recovery executes with finite 8.5px endpoints', () =
   const short = context.makeBone('leftForearm', { x: 10, y: 20 }, { x: 11, y: 20 }, null);
   assert.ok(Math.abs(Math.hypot(short.end.x - short.start.x, short.end.y - short.start.y) - 8.5) < 1e-9);
   assert.ok(Number.isFinite(short.end.x) && Number.isFinite(short.end.y));
+  assert.ok(short.end.x > short.start.x && short.end.y === short.start.y, 'short nonzero bones preserve their original direction');
+
+  const normal = context.makeBone('spine', { x: 0, y: 0 }, { x: 0, y: 20 }, null);
+  assert.deepEqual(normal.end, { x: 0, y: 20 }, 'bones already above the minimum retain their anatomical endpoint');
+  assert.throws(() => context.makeBone('invalid', { x: 0, y: 0 }, { x: Number.NaN, y: 1 }, null), /Tọa độ khớp invalid không hợp lệ/);
+  assert.throws(() => context.makeBone('invalid-start', { x: Number.POSITIVE_INFINITY, y: 0 }, { x: 10, y: 1 }, null), /Tọa độ khớp invalid-start không hợp lệ/);
 
   const collapsedHead = context.makeBone('head', { x: 4, y: 9 }, { x: 4, y: 9 }, null);
   assert.ok(Math.abs(Math.hypot(collapsedHead.end.x - collapsedHead.start.x, collapsedHead.end.y - collapsedHead.start.y) - 8.5) < 1e-9);
@@ -226,5 +232,5 @@ test('manual rig short-bone recovery executes with finite 8.5px endpoints', () =
   assert.ok(Math.abs(Math.hypot(collapsedArm.end.x - collapsedArm.start.x, collapsedArm.end.y - collapsedArm.start.y) - 8.5) < 1e-9);
   assert.ok(collapsedArm.end.x > collapsedArm.start.x, 'collapsed limb joint gets a finite horizontal direction');
 
-  assert.equal(created.length, 3);
+  assert.equal(created.length, 4, 'only valid bone inputs reach the bone creator');
 });
