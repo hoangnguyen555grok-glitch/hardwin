@@ -3895,8 +3895,8 @@ function bridgeStatus(){
 }
 function bridgeCreateCircle(args={}){
  if(symbolEditId)throw new Error('Exit MovieClip edit mode before adding a stage object.');
- const x=Math.max(40,Math.min(W-40,Number(args.x)||W/2));
- const y=Math.max(40,Math.min(H-40,Number(args.y)||H/2));
+ const x=Math.max(-PASTEBOARD_MARGIN,Math.min(W+PASTEBOARD_MARGIN,Number(args.x)||W/2));
+ const y=Math.max(-PASTEBOARD_MARGIN,Math.min(H+PASTEBOARD_MARGIN,Number(args.y)||H/2));
  const radius=Math.max(12,Math.min(220,Number(args.radius)||70));
  const color=/^#[0-9a-f]{6}$/i.test(String(args.color||''))?String(args.color):'#4d8ff0';
  const name=String(args.name||'AI Circle').slice(0,60);
@@ -5121,7 +5121,7 @@ function validateBrowserAgentAction(action){
    return {tool:action.tool,args:{materialId}};
   }
   case 'setSelectedProperties':{
-   const clean={};for(const [key,min,max] of [['x',0,1280],['y',0,720],['width',1,2560],['height',1,1440],['rotation',-720,720],['scale',.1,5],['opacity',0,1],['brightness',0,250],['contrast',0,250],['saturation',0,250],['blur',0,30],['glow',0,40],['fontSize',8,200],['strokeWidth',1,80],['volume',0,1],['parallax',0,2],['motionBend',-600,600],['inFrame',0,7199],['outFrame',0,7199],['audioStartFrame',0,7199],['pivotX',-2000,2000],['pivotY',-2000,2000]]){const value=number(key,min,max);if(value!==undefined)clean[key]=value}
+   const clean={};for(const [key,min,max] of [['x',-160,1440],['y',-160,880],['width',1,2560],['height',1,1440],['rotation',-720,720],['scale',.1,5],['opacity',0,1],['brightness',0,250],['contrast',0,250],['saturation',0,250],['blur',0,30],['glow',0,40],['fontSize',8,200],['strokeWidth',1,80],['volume',0,1],['parallax',0,2],['motionBend',-600,600],['inFrame',0,7199],['outFrame',0,7199],['audioStartFrame',0,7199],['pivotX',-2000,2000],['pivotY',-2000,2000]]){const value=number(key,min,max);if(value!==undefined)clean[key]=value}
    for(const [key,max] of [['name',80],['text',1000],['fontFamily',120]]){const value=text(key,max);if(value!==undefined)clean[key]=value}
    for(const key of ['color','fillColor']){const value=color(args,key);if(value!==undefined)clean[key]=value}
    const modes=['source-over','multiply','screen','overlay','darken','lighten','color-dodge','color-burn','hard-light','soft-light','difference','exclusion','hue','saturation','color','luminosity'];if(args.blendMode!==undefined){if(!modes.includes(args.blendMode))throw new Error('Blend mode không hợp lệ.');clean.blendMode=args.blendMode}
@@ -5185,7 +5185,7 @@ function validateBrowserAgentAction(action){
   }
   case 'moveLayer':if(!['front','back'].includes(args.direction))throw new Error('Thứ tự layer chỉ nhận front hoặc back.');return {tool:action.tool,args:{direction:args.direction}};
   case 'transformSelected':{
-   const clean={};for(const [key,min,max] of [['x',0,1280],['y',0,720],['width',1,2560],['height',1,1440],['rotation',-720,720],['scale',0.1,5],['opacity',0,1]]){const value=number(key,min,max);if(value!==undefined)clean[key]=value}
+   const clean={};for(const [key,min,max] of [['x',-160,1440],['y',-160,880],['width',1,2560],['height',1,1440],['rotation',-720,720],['scale',0.1,5],['opacity',0,1]]){const value=number(key,min,max);if(value!==undefined)clean[key]=value}
    if(!Object.keys(clean).length)throw new Error('Cần ít nhất một thuộc tính biến đổi.');
    return {tool:action.tool,args:clean};
   }
@@ -5255,7 +5255,7 @@ function validateBrowserAgentAction(action){
   }
   case 'setFrame':{const frame=number('frame',0,7199,true);if(!Number.isInteger(frame))throw new Error('Frame phải là số nguyên.');return {tool:action.tool,args:{frame}};}
   case 'createCircle':{
-   const clean={};for(const [key,min,max] of [['x',40,1240],['y',40,680],['radius',12,220]]){const value=number(key,min,max);if(value!==undefined)clean[key]=value}
+   const clean={};for(const [key,min,max] of [['x',-160,1440],['y',-160,880],['radius',12,220]]){const value=number(key,min,max);if(value!==undefined)clean[key]=value}
    const c=color(args,'color');if(c!==undefined)clean.color=c;const n=text('name',60);if(n!==undefined)clean.name=n;return {tool:action.tool,args:clean};
   }
   case 'animateCircle':{
