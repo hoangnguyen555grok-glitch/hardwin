@@ -88,7 +88,9 @@ test('MCP recognizes unlabeled private image URLs as insertable materials', () =
 });
 test('audio capability documentation distinguishes linked YouTube from downloaded audio', () => {
   assert.match(docs, /does not download or extract a standalone audio file/);
-  assert.match(docs, /waveform editing, multitrack mixing\/mastering, or direct TTS generation/);
+  assert.match(docs, /YouTube tracks do not expose local waveform samples/);
+  assert.match(docs, /not a full mastering suite/);
+  assert.match(docs, /generate_voice_track/);
 });
 
 test('live editor status exposes audio track source and timeline controls', () => {
