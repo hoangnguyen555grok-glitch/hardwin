@@ -530,7 +530,7 @@ function createServer(req: Request, supabase: any, user: any) {
     for (let index = 0; index < steps.length; index++) {
       const step = steps[index];
       const result = await runEditorCommand(supabase, user.id, step.tool, step.arguments || {});
-      results.push({ step: index + 1, tool: step.tool, ...result });
+      results.push({ step: index + 1, tool: step.tool, ...(result as Record<string, unknown>) });
       if ((result as any).status !== "succeeded" || (result as any).verified !== true) {
         return textResult({ completedSteps: index, totalSteps: steps.length, stoppedAt: index + 1, results, message: "Workflow stopped because the step did not complete with verified success." });
       }
