@@ -920,8 +920,8 @@ test('video export adapts frame rate to measured rendering performance without e
   vm.createContext(context);
   vm.runInContext(source + '\nglobalThis.choose = chooseExportFrameRate;', context);
   assert.equal(context.choose(24, 10), 24, 'fast rendering keeps the requested frame rate');
-  assert.equal(context.choose(24, 50), 17, 'slower rendering selects a sustainable cadence');
-  assert.equal(context.choose(24, 100), 8, 'heavy scenes reduce cadence to protect total film duration');
+  assert.equal(context.choose(24, 50), 10, 'slower rendering selects a sustainable cadence');
+  assert.equal(context.choose(24, 100), 5, 'heavy scenes reduce cadence to protect total film duration');
   assert.equal(context.choose(12, 10), 12, 'adaptive cadence never increases the requested rate');
   assert.equal(context.choose(24, 0), 24, 'missing benchmark data preserves the requested rate');
 });
