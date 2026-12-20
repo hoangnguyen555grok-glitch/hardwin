@@ -202,6 +202,9 @@ test('manual rig short-bone recovery executes with finite 8.5px endpoints', () =
   const factory = source.slice(makeStart, makeEnd);
   const created = [];
   const context = {
+    characterId: 'test-character',
+    rigId: 'test-rig',
+    rigBones: {},
     characterCutoutCreateBone(name, start, end, parent) {
       const bone = { name, start: { ...start }, end: { ...end }, parent };
       created.push(bone);
