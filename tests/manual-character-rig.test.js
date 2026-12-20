@@ -123,6 +123,89 @@ test('manual rig validates six distinct visible unlocked image parts and builds 
   assert.match(source, /if\(length<8\.5\)[\s\S]*end=\{x:start\.x\+dx\*scale,y:start\.y\+dy\*scale\}/, 'short cropped joints receive a finite minimum-length endpoint');
 });
 
+test('Mesh & Skinning commits all six validated meshes with normalized bounded weights', () => {
+  const source = sourceFunction('createCharacterMeshSkinning', 'drawImageMeshTriangle');
+  const parts = ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'].map((characterPart, index) => ({
+    id: 'part-' + characterPart, name: characterPart, type: 'image', characterPart,
+    width: 80 + index * 20, height: 100 + index * 10
+  }));
+  const bones = [];
+  const bindings = {};
+  for (const part of parts) {
+    const names = [part.characterPart + '-bone'];
+    const bone = { id: 'bone-' + part.characterPart, type: 'bone', x: 0, y: 0, width: 20, rotation: 0 };
+    bones.push(bone);
+    bindings[part.characterPart] = names;
+  }
+  const rig = { bones: Object.fromEntries(parts.map((part, index) => [bindings[part.characterPart][0], bones[index].id])), partBindings: bindings };
+  const all = [...parts, ...bones];
+  const context = {
+    frame: 0, selectedIds: [], selectedId: null, renderCount: 0, historyCount: 0,
+    characterCutoutFindContext: () => ({ all, parts, rig }),
+    characterCutoutMatrixPlain: matrix => ({ ...matrix }),
+    objectWorldMatrix: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    invertMatrix: matrix => matrix,
+    matrixPoint: (matrix, x, y) => ({ x: x + matrix.e, y: y + matrix.f }),
+    stateAt: part => ({ width: part.width, height: part.height }),
+    characterCutoutDistanceToSegment: (point, start, end) => Math.hypot(point.x - start.x, point.y - start.y),
+    boneTipWorld: bone => ({ x: bone.x + bone.width, y: bone.y }),
+    renderAll() { this.renderCount++; },
+    recordHistory() { this.historyCount++; },
+    toast(message) { this.lastToast = message; }
+  };
+  vm.createContext(context);
+  vm.runInContext(source + '\nglobalThis.runMesh = createCharacterMeshSkinning;', context);
+
+  assert.equal(context.runMesh(), true);
+  assert.equal(parts.length, 6);
+  for (const part of parts) {
+    const mesh = part.meshSkinning;
+    assert.equal(mesh.enabled, true);
+    assert.ok(mesh.columns >= 9 && mesh.columns <= 15);
+    assert.ok(mesh.rows >= 11 && mesh.rows <= 17);
+    assert.equal(mesh.vertices.length, mesh.columns * mesh.rows);
+    assert.ok(mesh.vertices.every(vertex => vertex.weights.length >= 1 && vertex.weights.length <= 3));
+    assert.ok(mesh.vertices.every(vertex => Math.abs(vertex.weights.reduce((sum, weight) => sum + weight.weight, 0) - 1) < 1e-8));
+  }
+  assert.equal(context.renderCount, 1);
+  assert.equal(context.historyCount, 1);
+  assert.match(context.lastToast, /Mesh & Skinning hoàn tất/);
+});
+
+test('Mesh & Skinning rolls back by committing nothing when a later part has a missing bone', () => {
+  const source = sourceFunction('createCharacterMeshSkinning', 'drawImageMeshTriangle');
+  const parts = ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'].map(characterPart => ({
+    id: 'part-' + characterPart, name: characterPart, type: 'image', characterPart,
+    width: 80, height: 100, meshSkinning: null
+  }));
+  const bones = parts.slice(0, 5).map(part => ({ id: 'bone-' + part.characterPart, type: 'bone', x: 0, y: 0, width: 20, rotation: 0 }));
+  const all = [...parts, ...bones];
+  const partBindings = Object.fromEntries(parts.map(part => [part.characterPart, [part.characterPart + '-bone']]));
+  const rigBones = Object.fromEntries(parts.slice(0, 5).map(part => [part.characterPart + '-bone', 'bone-' + part.characterPart]));
+  const context = {
+    frame: 0, renderCount: 0, historyCount: 0,
+    characterCutoutFindContext: () => ({ all, parts, rig: { bones: rigBones, partBindings } }),
+    characterCutoutMatrixPlain: matrix => ({ ...matrix }),
+    objectWorldMatrix: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    invertMatrix: matrix => matrix,
+    matrixPoint: (matrix, x, y) => ({ x, y }),
+    stateAt: part => ({ width: part.width, height: part.height }),
+    characterCutoutDistanceToSegment: () => 5,
+    boneTipWorld: bone => ({ x: bone.x + bone.width, y: bone.y }),
+    renderAll() { this.renderCount++; },
+    recordHistory() { this.historyCount++; },
+    toast(message) { this.lastToast = message; }
+  };
+  vm.createContext(context);
+  vm.runInContext(source + '\nglobalThis.runMesh = createCharacterMeshSkinning;', context);
+
+  assert.equal(context.runMesh(), false);
+  assert.ok(parts.every(part => part.meshSkinning === null), 'no earlier part is left partially skinned');
+  assert.equal(context.renderCount, 0);
+  assert.equal(context.historyCount, 0);
+  assert.match(context.lastToast, /Mesh & Skinning chưa thay đổi/);
+});
+
 test('manual rig creation executes and binds six parts to an 11-bone hierarchy', () => {
   const source = sourceFunction('createManualCharacterRig', 'createCharacterAutoSkeleton');
   const ids = ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'];
