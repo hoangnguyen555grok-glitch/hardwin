@@ -713,7 +713,7 @@ function createServer(req: Request, supabase: any, user: any) {
     return await queueWorkflowStep(workflow);
   }
 
-  server.registerTool("run_editor_workflow", "continue_editor_workflow", "get_editor_workflow", "cancel_editor_workflow", {
+  server.registerTool("run_editor_workflow", {
     title: "Start a durable GEED workflow",
     description: "Start a resumable cloud-checkpointed workflow of 1–500 validated editor actions. It does not impose a total wall-clock duration: long jobs can be continued across multiple tool calls or browser reconnects. Returns a workflowId; use continue_editor_workflow and get_editor_workflow until complete. Each step is verified before the next is queued. Destructive editor actions still require the editor's confirmation dialog.",
     inputSchema: z.object({ steps: z.array(workflowStepSchema).min(1).max(500) }),
