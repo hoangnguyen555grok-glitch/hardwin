@@ -592,6 +592,44 @@ test('IK FABRIK solver preserves the root and every segment length for reachable
   });
 });
 
+test('IK bone-chain solver applies FABRIK joint angles to the connected editor bones', () => {
+  const source = sourceFunction('solveFABRIKPoints', 'activateCharacterIK');
+  const bones = [
+    { id: 'root', type: 'bone', parentId: null, width: 40, state: { rotation: 0 } },
+    { id: 'upper', type: 'bone', parentId: 'root', width: 30, state: { rotation: 0 } },
+    { id: 'forearm', type: 'bone', parentId: 'upper', width: 20, state: { rotation: 0 } }
+  ];
+  const context = {
+    frame: 0,
+    objects: () => bones,
+    stateAt: bone => ({ width: bone.width, ...(bone.state || {}) }),
+    writeBoneState(bone, patch) { bone.state = { ...(bone.state || {}), ...patch }; },
+    identityMatrix: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    objectWorldMatrix(bone) {
+      let angle = 0, current = bone, guard = 0;
+      while (current && guard++ < 8) {
+        angle += Number(current.state?.rotation || 0) * Math.PI / 180;
+        current = current.parentId ? bones.find(item => item.id === current.parentId) : null;
+      }
+      return { a: Math.cos(angle), b: Math.sin(angle), c: -Math.sin(angle), d: Math.cos(angle), e: 100, f: 100 };
+    }
+  };
+  vm.createContext(context);
+  vm.runInContext(source + '\\nglobalThis.solveChain = solveBoneChainIK; globalThis.solve = solveFABRIKPoints;', context);
+  const pose = [{ x: 100, y: 100 }, { x: 140, y: 100 }, { x: 170, y: 100 }, { x: 190, y: 100 }];
+  const lengths = [40, 30, 20];
+  const target = { x: 150, y: 145 };
+  const solved = context.solve(pose, lengths, target, 40);
+  assert.equal(context.solveChain({ boneIds: bones.map(bone => bone.id), pose, lengths }, target), true);
+  assert.equal(bones.every(bone => Number.isFinite(bone.state.rotation)), true, 'every connected bone receives a finite IK rotation');
+  bones.forEach((bone, index) => {
+    const actual = Math.atan2(context.objectWorldMatrix(bone).b, context.objectWorldMatrix(bone).a);
+    const expected = Math.atan2(solved[index + 1].y - solved[index].y, solved[index + 1].x - solved[index].x);
+    assert.ok(Math.abs(Math.atan2(Math.sin(actual - expected), Math.cos(actual - expected))) < 1e-6,
+      'each editor bone follows the corresponding FABRIK segment direction');
+  });
+});
+
 test('Mesh Skinning converts posed bone world coordinates directly into layer-local draw coordinates', () => {
   const start = html.indexOf('function drawCharacterSkinnedMesh(');
   const end = html.indexOf('\nfunction activateCharacterIK(', start);
