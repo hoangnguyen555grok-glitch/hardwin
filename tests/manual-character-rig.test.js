@@ -672,7 +672,7 @@ test('Mesh Skinning converts posed bone world coordinates directly into layer-lo
   const source = html.slice(start, end);
   const identity = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   let layerMatrix = { a: 1, b: 0, c: 0, d: 1, e: 100, f: 40 };
-  let boneMatrix = { ...layerMatrix };
+  let boneMatrix = { a: 0, b: 1, c: -1, d: 0, e: 100, f: 40 };
   const layer = {
     id: 'torso', img: { naturalWidth: 100, naturalHeight: 100 },
     meshSkinning: {
@@ -702,7 +702,12 @@ test('Mesh Skinning converts posed bone world coordinates directly into layer-lo
   assert.equal(triangles.length, 2, 'the quad is drawn as two textured triangles');
   const drawn = triangles.flat();
   assert.ok(drawn.every(point => Math.abs(point.x) <= 10.000001 && Math.abs(point.y) <= 10.000001),
-    'a character and its bones translated together must keep the mesh aligned in the layer-local canvas');
+    'a translated and rotated character mesh stays aligned in layer-local coordinates');
+  boneMatrix = { ...layerMatrix };
+  triangles.length = 0;
+  assert.equal(context.drawMesh(layer, { width: 20, height: 20 }, 20, 20, 0, [layer, bone], false), false,
+    'rigidly translated character parts bypass unnecessary mesh deformation');
+  assert.equal(triangles.length, 0);
   layerMatrix = { ...identity };
   boneMatrix = { a: 0, b: 1, c: -1, d: 0, e: 0, f: 0 };
   triangles.length = 0;
