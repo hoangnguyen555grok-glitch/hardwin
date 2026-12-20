@@ -3621,6 +3621,9 @@ async function createAudioExportMix(players){
 function updateAudioExportMixVolume(player,volume){
  const entry=player&&audioMixSources.get(player);
  if(!entry)return;
+ // The Web Audio gain node owns per-track volume while routed through the mixer.
+ // Keep the media element at unity to avoid applying the same fade twice.
+ player.volume=1;
  const value=Math.max(0,Math.min(1,Number(volume)||0));
  if(typeof entry.gain.gain.setTargetAtTime==='function')entry.gain.gain.setTargetAtTime(value,audioMixContext.currentTime,.01);
  else entry.gain.gain.value=value;
