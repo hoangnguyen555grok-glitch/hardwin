@@ -252,7 +252,8 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
         audioInfo: document.getElementById('videoPreviewAudioInfo').textContent,
         videoInfo: document.getElementById('videoPreviewInfo').textContent,
         exportTrace: window.__geedLastExportSceneTrace || [],
-        exportFps: window.__geedLastExportFps || 0
+        exportFps: window.__geedLastExportFps || 0,
+        audioDebug: window.__geedAudioExportDebug || null
       };
     });
     assert.ok(preview.width >= 640 && preview.height >= 360 && preview.size > 10000,
@@ -352,7 +353,7 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
       'the second scene marker appears after the first scene');
     assert.ok(playback.mouthDiff > 10,
       'the exported character face changes mouth/viseme pixels during the spoken line');
-    assert.ok(playback.rms > .0005, 'the exported soundtrack contains audible mixed samples');
+    assert.ok(playback.rms > .0005, 'the exported soundtrack contains audible mixed samples: ' + JSON.stringify({ preview, playback }));
     assert.ok(playback.currentTime > .2, 'the exported video actually plays and advances');
     assert.ok(playback.frameAudit.length >= 2, 'the complete exported film presents multiple decoded frames');
     assert.ok(playback.frameAudit.every((item, index, all) => index === 0 || item.mediaTime >= all[index - 1].mediaTime),
