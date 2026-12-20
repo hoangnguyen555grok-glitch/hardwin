@@ -776,6 +776,30 @@ test('SRT and VTT cues generate Vietnamese visemes at the voice track timeline o
   assert.ok(face.keys.every((key, index, keys) => index === 0 || keys[index - 1].frame <= key.frame), 'viseme keyframes remain sorted');
 });
 
+test('YouTube audio timeline position applies source offset, fades, and exact clip bounds', () => {
+  const source = sourceFunction('youtubeAudioPlaybackPosition', 'captureYouTubeTabAudio');
+  const track = {
+    type: 'audio', youtubeVideoId: 'abcdefghijk', audioStartFrame: 120,
+    outFrame: 300, audioOffsetFrame: 60, fadeInFrames: 30,
+    fadeOutFrames: 60, volume: 0.8
+  };
+  const context = {
+    FPS: 60, frame: 135, MAX: 600,
+    stateAt: (_item, _frame) => ({ volume: track.volume })
+  };
+  vm.createContext(context);
+  vm.runInContext(source + '\\nglobalThis.position = youtubeAudioPlaybackPosition;', context);
+  const fadeIn = context.position(track, 135);
+  assert.equal(fadeIn.active, true);
+  assert.equal(fadeIn.sourceSeconds, 1.25, 'YouTube source playback includes its trim offset');
+  assert.equal(fadeIn.volume, 0.4, 'YouTube fade-in follows the timeline frame');
+  const fadeOut = context.position(track, 270);
+  assert.equal(fadeOut.volume, 0.4, 'YouTube fade-out is applied before the out-frame');
+  const ended = context.position(track, 300);
+  assert.equal(ended.active, false, 'YouTube playback stops exactly at the clip out-frame');
+  assert.equal(ended.volume, 0, 'the track is silent at its out-frame');
+});
+
 test('video export frame counts match each scene duration without an extra terminal frame', () => {
   const source = sourceFunction('exportSceneFrameCount', 'activateSceneTimeline');
   const context = {};
