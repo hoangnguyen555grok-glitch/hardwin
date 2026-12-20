@@ -31,6 +31,17 @@ const EDITOR_ACTIONS = [
 
 type EditorAction = typeof EDITOR_ACTIONS[number];
 
+function isImageMaterialUrl(value: unknown): boolean {
+  if (typeof value !== "string" || !value.trim()) return false;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" && !url.username && !url.password &&
+      /\\.(?:avif|bmp|gif|jpe?g|png|webp)$/i.test(url.pathname);
+  } catch {
+    return false;
+  }
+}
+
 function textResult(value: unknown) {
   const text = JSON.stringify(value, null, 2);
   return { content: [{ type: "text" as const, text }] };
@@ -383,7 +394,7 @@ function createServer(req: Request, supabase: any, user: any) {
       id: item.id, name: item.name, type: item.type, roles: item.roles || [],
       format: item.format || null, tags: item.tags || [], license: item.license || null,
       hasPreview: Boolean(item.previewUrl), hasSourceFile: Boolean(item.fileUrl),
-      canInsertIntoStudio: ["Hình ảnh", "Texture", "Âm thanh", "Nhạc", "Giọng đọc", "Hiệu ứng âm thanh"].includes(item.type) && Boolean(item.previewUrl || item.fileUrl),
+      canInsertIntoStudio: (["Hình ảnh", "Texture", "Âm thanh", "Nhạc", "Giọng đọc", "Hiệu ứng âm thanh"].includes(item.type) || isImageMaterialUrl(item.previewUrl) || isImageMaterialUrl(item.fileUrl)) && Boolean(item.previewUrl || item.fileUrl),
       note: item.note || null
     }));
     return textResult({ notionAvailable: payload.notionAvailable !== false, count: matches.length, items: matches, nextCursor: payload.nextCursor || null });
