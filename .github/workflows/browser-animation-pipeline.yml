@@ -1,0 +1,44 @@
+name: GEED browser animation pipeline
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "tests/browser-animation-pipeline.test.cjs"
+      - ".github/workflows/browser-animation-pipeline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-animation-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Playwright and Chromium
+        run: |
+          npm init -y
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Start local GEED editor
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 > /tmp/geed-http.log 2>&1 &
+          echo $! > /tmp/geed-http.pid
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/index.html > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/geed-http.log
+          exit 1
+      - name: Run six-part rig, IK, skinning, lip-sync, audio mix and two-scene export
+        run: node --test tests/browser-animation-pipeline.test.cjs
