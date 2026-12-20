@@ -10,9 +10,7 @@ create table if not exists public.mcp_editor_workflows (
   error text check (error is null or char_length(error) <= 2000),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  expires_at timestamptz not null default (now() + interval '30 days'),
-  constraint mcp_editor_workflows_session_owner_fkey foreign key (session_id,user_id)
-    references public.mcp_editor_sessions(session_id,user_id) on delete cascade
+  expires_at timestamptz
 );
 create index if not exists mcp_editor_workflows_user_updated_idx
   on public.mcp_editor_workflows(user_id,updated_at desc);
@@ -21,8 +19,9 @@ create index if not exists mcp_editor_workflows_expiry_idx
 alter table public.mcp_editor_commands
   add column if not exists workflow_id uuid references public.mcp_editor_workflows(id) on delete cascade,
   add column if not exists step_index integer;
+alter table public.mcp_editor_commands alter column expires_at drop not null;
 create unique index if not exists mcp_editor_commands_workflow_step_uidx
-  on public.mcp_editor_commands(workflow_id,step_index) where workflow_id is not null;
+  on public.mcp_editor_commands(workflow_id,step_index);
 alter table public.mcp_editor_workflows enable row level security;
 revoke all on public.mcp_editor_workflows from anon, authenticated;
 grant select,insert,update,delete on public.mcp_editor_workflows to authenticated;
