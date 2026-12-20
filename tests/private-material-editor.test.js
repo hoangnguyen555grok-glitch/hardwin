@@ -123,3 +123,11 @@ test('stage has an editable pasteboard while preview and export remain cropped t
   assert.match(editor, /if\(!exportMode\)ctx\.restore\(\)/);
   assert.match(editor, /function exportCanvasSurface\(scale=1\)[\s\S]*target\.width=Math\.round\(W\*scale\)/);
 });
+
+
+test('pasteboard coordinates are accepted by editor actions and remain bounded to the visible draft area', () => {
+  assert.match(editor, /Math\.max\(-PASTEBOARD_MARGIN,Math\.min\(W\+PASTEBOARD_MARGIN,Number\(args\.x\)\|\|W\/2\)\)/);
+  assert.match(editor, /Math\.max\(-PASTEBOARD_MARGIN,Math\.min\(H\+PASTEBOARD_MARGIN,Number\(args\.y\)\|\|H\/2\)\)/);
+  assert.match(editor, /\['x',-160,1440\],\['y',-160,880\],\['radius',12,220\]/);
+  assert.match(editor, /case 'transformSelected':[\s\S]*?\['x',-160,1440\],\['y',-160,880\]/);
+});
