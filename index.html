@@ -4885,6 +4885,30 @@ function bridgeCreateVectorPath(args={}){
  const object=makeObject('path',{name:String(args.name||'Vector path').slice(0,80),x:cx,y:cy,width:Math.max(16,maxX-minX),height:Math.max(16,maxY-minY),points:points.map(point=>({...point,x:point.x-cx,y:point.y-cy})),closed,strokeWidth,color,fillColor,inFrame:frame,outFrame:MAX});
  selectOne(object.id);renderAll();recordHistory();return {ok:true,created:{id:object.id,name:object.name,type:'path',pointCount:points.length,closed},status:bridgeStatus()};
 }
+async function bridgeControlFaceRig(args={}){
+ const face=selected();if(!face||face.type!=='face')throw new Error('Select one Face Rig layer first.');
+ const operation=String(args.operation||'');let result={ok:true,operation};
+ if(operation==='set'){
+  const patch={};const ranges={eyeOpen:[0,1.25],mouthOpen:[0,1],mouthSmile:[-1,1],browTilt:[-1,1],eyeScale:[.45,1.7],eyeLookX:[-1,1],eyeLookY:[-1,1],faceEyeGap:[.08,.38],faceEyeY:[-.42,.12],faceMouthY:[.02,.48],rotation:[-720,720],x:[-160,1440],y:[-160,880]};
+  for(const [key,[min,max]] of Object.entries(ranges))if(args[key]!==undefined){const value=Number(args[key]);if(!Number.isFinite(value)||value<min||value>max)throw new Error('Face Rig value out of range: '+key);patch[key]=value;}
+  if(args.mouthShape!==undefined){const shape=String(args.mouthShape);if(!['auto','smile','frown','round','flat','A','E','I','O','U','M','F','L'].includes(shape))throw new Error('Unsupported mouth shape.');patch.mouthShape=shape;}
+  if(!Object.keys(patch).length)throw new Error('Provide at least one Face Rig property.');writeFaceKey(face,frame,patch);renderAll();recordHistory();result.patch=patch;
+ }else if(operation==='expression'){
+  const preset=String(args.preset||'');if(!['neutral','happy','sad','surprised','angry','talking'].includes(preset))throw new Error('Unsupported facial expression.');applyFaceExpression(face,preset);result.preset=preset;
+ }else if(operation==='acting'){
+  const style=String(args.style||'natural');if(!['natural','thinking'].includes(style))throw new Error('Unsupported acting style.');const duration=args.durationFrames===undefined?null:Number(args.durationFrames);if(duration!==null&&(!Number.isInteger(duration)||duration<1||duration>7200))throw new Error('Face acting duration must be 1–7200 frames.');result={ok:true,operation,...generateFaceActingKeys(face,style,duration)};
+ }else if(operation==='blink')result={ok:true,operation,keyframes:generateFaceBlinkKeys(face)};
+ else if(operation==='visemes'){
+  const audioId=String(args.audioId||'');const transcript=String(args.transcript||'');if(transcript.length>12000)throw new Error('Transcript is too long (maximum 12,000 characters).');result={ok:true,operation,...createTranscriptVisemeKeys(face,audioId,transcript)};
+ }else if(operation==='subtitle_visemes'){
+  const audioId=String(args.audioId||'');const subtitleText=String(args.subtitleText||'');if(subtitleText.length>250000)throw new Error('Subtitle text is too long (maximum 250 KB).');result={ok:true,operation,...createSubtitleVisemeKeys(face,audioId,subtitleText)};
+ }else if(operation==='lip_sync'){
+  const audioId=String(args.audioId||'');result={ok:true,operation,...await generateFaceLipSync(face,audioId)};
+ }else if(operation==='auto_align')result={ok:true,operation,...await autoAlignFaceRig(face)};
+ else throw new Error('Unsupported Face Rig operation.');
+ return {...result,status:bridgeStatus()};
+}
+
 function bridgeCreateFaceRig(){
  const parent=selected();if(!parent||!['image','bone'].includes(parent.type))throw new Error('Select an image head or head bone before creating Face Rig.');
  const before=objects().length;if(!createFaceRigFromSelection())throw new Error('Face Rig could not be created.');
@@ -4920,7 +4944,7 @@ window["GeedHardwinBridge"] = Object.freeze({
  selectLayer:bridgeSelectLayer,selectLayers:bridgeSelectLayers,addImageResource:bridgeAddImageResource,setLayerMask:bridgeSetLayerMask,removeLayerMask:bridgeRemoveLayerMask,renameLayer:bridgeRenameLayer,setLayerVisibility:bridgeSetLayerVisibility,
  duplicateSelected:bridgeDuplicateSelected,moveLayer:bridgeMoveLayer,transformSelected:bridgeTransformSelected,
  groupSelected:bridgeGroupSelected,ungroupSelected:bridgeUngroupSelected,addKeyframe:bridgeAddKeyframe,
- imageEditorAction:bridgeImageEditorAction,createVectorPath:bridgeCreateVectorPath,createFaceRig:bridgeCreateFaceRig,setTimeline:bridgeSetTimeline,setTimelineZoom:bridgeSetTimelineZoom,setPlaybackOptions:bridgeSetPlaybackOptions,manageSymbol:bridgeManageSymbol,cropSelectedImage:bridgeCropSelectedImage,addPrivateMaterial:bridgeAddPrivateMaterial,setSelectedProperties:bridgeSetSelectedProperties,setCamera:bridgeSetCamera,manageScene:bridgeManageScene,setWorkArea:bridgeSetWorkArea,setExposure:bridgeSetExposure,exportVideoPreview:bridgeExportVideoPreview,exportStill:bridgeExportStill,exportGif:bridgeExportGif,exportPngSequence:bridgeExportPngSequence,undo:bridgeUndo,redo:bridgeRedo,
+ imageEditorAction:bridgeImageEditorAction,createVectorPath:bridgeCreateVectorPath,createFaceRig:bridgeCreateFaceRig,controlFaceRig:bridgeControlFaceRig,setTimeline:bridgeSetTimeline,setTimelineZoom:bridgeSetTimelineZoom,setPlaybackOptions:bridgeSetPlaybackOptions,manageSymbol:bridgeManageSymbol,cropSelectedImage:bridgeCropSelectedImage,addPrivateMaterial:bridgeAddPrivateMaterial,setSelectedProperties:bridgeSetSelectedProperties,setCamera:bridgeSetCamera,manageScene:bridgeManageScene,setWorkArea:bridgeSetWorkArea,setExposure:bridgeSetExposure,exportVideoPreview:bridgeExportVideoPreview,exportStill:bridgeExportStill,exportGif:bridgeExportGif,exportPngSequence:bridgeExportPngSequence,undo:bridgeUndo,redo:bridgeRedo,
  play:bridgePlay,stop:bridgeStop,setFrame:bridgeSetFrame,deleteSelected:bridgeDeleteSelected,exportVideo:bridgeExport,
  executeAgentAction:runAgentEditorAction,getAgentSnapshot:agentSnapshot
 });
@@ -5264,6 +5288,15 @@ function validateBrowserAgentAction(action){
    const clean={points,closed:args.closed===true};if(args.name!==undefined)clean.name=text('name',80);if(args.strokeWidth!==undefined)clean.strokeWidth=number('strokeWidth',1,80);for(const key of ['color','fillColor']){const value=color(args,key);if(value!==undefined)clean[key]=value;}return {tool:action.tool,args:clean};
   }
   case 'createFaceRig':if(!['image','bone'].includes(agentSnapshot().selected?.type))throw new Error('Chọn layer ảnh đầu hoặc xương đầu trước khi tạo Face Rig.');return {tool:action.tool,args:{}};
+  case 'controlFaceRig':{
+   if(agentSnapshot().selected?.type!=='face')throw new Error('Chọn một layer Face Rig trước.');
+   const operation=text('operation',24,true);const allowed=['set','expression','acting','blink','visemes','subtitle_visemes','lip_sync','auto_align'];if(!allowed.includes(operation))throw new Error('Face Rig operation không hợp lệ.');
+   const clean={operation};if(operation==='expression'){clean.preset=text('preset',16,true);if(!['neutral','happy','sad','surprised','angry','talking'].includes(clean.preset))throw new Error('Biểu cảm không hợp lệ.');}
+   if(operation==='acting'){clean.style=args.style===undefined?'natural':text('style',16,true);if(!['natural','thinking'].includes(clean.style))throw new Error('Phong cách diễn xuất không hợp lệ.');if(args.durationFrames!==undefined){clean.durationFrames=number('durationFrames',1,7200,true);if(!Number.isInteger(clean.durationFrames))throw new Error('durationFrames phải là số nguyên.');}}
+   if(operation==='set'){for(const key of ['eyeOpen','mouthOpen','mouthSmile','browTilt','eyeScale','eyeLookX','eyeLookY','faceEyeGap','faceEyeY','faceMouthY','rotation','x','y']){const value=number(key,key==='mouthSmile'||key==='browTilt'||key==='eyeLookX'||key==='eyeLookY'?-1:0,key==='rotation'?720:key==='x'?1440:key==='y'?880:key==='eyeScale'?1.7:key==='faceEyeGap'?.38:key==='faceEyeY'?.12:key==='faceMouthY'?.48:key==='eyeOpen'?1.25:1);if(value!==undefined)clean[key]=value;}if(args.mouthShape!==undefined){clean.mouthShape=text('mouthShape',16,true);if(!['auto','smile','frown','round','flat','A','E','I','O','U','M','F','L'].includes(clean.mouthShape))throw new Error('mouthShape không hợp lệ.');}if(Object.keys(clean).length===1)throw new Error('Cần ít nhất một thuộc tính Face Rig.');}
+   if(['visemes','subtitle_visemes','lip_sync'].includes(operation)){clean.audioId=text('audioId',100,true);if(operation==='visemes'){clean.transcript=text('transcript',12000,true);}if(operation==='subtitle_visemes'){clean.subtitleText=text('subtitleText',250000,true);}}
+   return {tool:action.tool,args:clean};
+  }
   case 'imageEditorAction':{
    const operation=text('operation',32,true);const allowed=['open','mode','reset_crop','invert_selection','cut_selection','clear_selection','extract_selection','clean_edges','undo','redo','apply','cancel'];
    if(!allowed.includes(operation))throw new Error('Image Editor operation không hợp lệ.');const clean={operation};
@@ -5393,6 +5426,7 @@ async function runAgentEditorAction(rawAction){
   case 'setTimelineZoom':result=window.GeedHardwinBridge.setTimelineZoom(action.args);break;
   case 'createVectorPath':result=window.GeedHardwinBridge.createVectorPath(action.args);break;
   case 'createFaceRig':result=window.GeedHardwinBridge.createFaceRig();break;
+  case 'controlFaceRig':result=await window.GeedHardwinBridge.controlFaceRig(action.args);break;
   case 'imageEditorAction':result=await window.GeedHardwinBridge.imageEditorAction(action.args);break;
   case 'setPlaybackOptions':result=window.GeedHardwinBridge.setPlaybackOptions(action.args);break;
   case 'manageSymbol':result=window.GeedHardwinBridge.manageSymbol(action.args);break;
@@ -5430,6 +5464,7 @@ async function runAgentEditorAction(rawAction){
  else if(action.tool==='applyCharacterMotionPreset')verified=result?.ok===true&&after.characterRigs.some(rig=>rig.boneIds.length===11&&rig.boneIds.every(id=>after.bones.some(bone=>bone.id===id&&result.keyframes.every(keyframe=>bone.keyframes.includes(keyframe)))));
  else if(action.tool==='createVectorPath')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='path'&&result?.created?.pointCount===action.args.points.length;
  else if(action.tool==='createFaceRig')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='face'&&result?.created?.parentId===before.selected?.id;
+ else if(action.tool==='controlFaceRig')verified=result?.ok===true&&after.selected?.type==='face';
  else if(action.tool==='imageEditorAction')verified=result?.ok===true;
  else if(action.tool==='addCommunityAsset')verified=after.layerCount>before.layerCount;
  else if(action.tool==='animateCommunityImage')verified=after.selectedCommunityAssetId===action.args.assetId&&after.selectedLayerKeyCount>=2&&after.selected?.type==='image';
