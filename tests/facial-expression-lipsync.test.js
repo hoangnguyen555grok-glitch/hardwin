@@ -46,7 +46,7 @@ test('automatic lip sync analyzes an audio track locally and creates mouth-open 
   assert.ok(source.includes('decodeAudioData'));
   assert.ok(source.includes('const samples=[]'));
   assert.ok(source.includes('Math.sqrt(sum/count)'));
-  assert.ok(source.includes("writeFaceKey(face,item.frame,{mouthOpen:smoothed,mouthShape:'auto'})"));
+  assert.ok(source.includes("writeFaceKey(face,item.frame,{mouthOpen:smoothed})"));
   assert.ok(source.includes("await audioContext.close()"));
   assert.ok(!source.includes('fetch(/api/'));
 });
