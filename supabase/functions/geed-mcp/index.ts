@@ -36,7 +36,7 @@ function isImageMaterialUrl(value: unknown): boolean {
   try {
     const url = new URL(value.trim());
     return url.protocol === "https:" && !url.username && !url.password &&
-      /\\.(?:avif|bmp|gif|jpe?g|png|webp)$/i.test(url.pathname);
+      /\.(?:avif|bmp|gif|jpe?g|png|webp)$/i.test(url.pathname);
   } catch {
     return false;
   }
