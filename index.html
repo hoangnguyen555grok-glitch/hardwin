@@ -5375,6 +5375,7 @@ function bridgeApplyAudioMix(args={}){
   const object=item.object;
   for(const key of ['volume','fadeInFrames','fadeOutFrames','audioStartFrame','inFrame','outFrame','audioOffsetFrame'])if(item[key]!==undefined)object[key]=item[key];
   if(item.audioStartFrame!==undefined)object.inFrame=item.audioStartFrame;
+  else if(item.inFrame!==undefined)object.audioStartFrame=item.inFrame;
   if(object.dataUrl)createAudioPlayer(object);
  }
  renderAll();recordHistory();
