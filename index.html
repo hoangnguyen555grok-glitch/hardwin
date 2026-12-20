@@ -885,7 +885,7 @@ function chooseExportFrameRate(requestedFps,slowestRenderMs){
  const requested=Math.max(1,Math.min(60,Math.round(Number(requestedFps)||24)));
  const renderMs=Number(slowestRenderMs);
  if(!Number.isFinite(renderMs)||renderMs<=0)return requested;
- const sustainable=Math.max(1,Math.floor(1000/(renderMs*1.15)));
+ const sustainable=Math.max(1,Math.floor(1000/(renderMs*2)));
  return Math.min(requested,sustainable);
 }
 function advanceExportSceneCursor(sceneCursor,frameCursor,framesPerScene,sceneCount){
