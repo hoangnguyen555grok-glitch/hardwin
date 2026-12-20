@@ -209,7 +209,7 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
       return !!dialog?.open && !!video && video.readyState >= 1;
     }, null, { timeout: 25000 });
 
-    const preview = await page.evaluate(() => ({
+    const preview = await page.evaluate(async () => ({
       duration: document.getElementById('finishedVideo').duration,
       width: document.getElementById('finishedVideo').videoWidth,
       height: document.getElementById('finishedVideo').videoHeight,
