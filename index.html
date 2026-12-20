@@ -5499,6 +5499,16 @@ function validateBrowserAgentAction(action){
    case 'autoCutoutCharacter':
    if(agentSnapshot().selected?.type!=='image')throw new Error('Chọn một layer ảnh nhân vật trước khi tách.');
    return {tool:action.tool,args:{}};
+  case 'manualCharacterRig':{
+   const clean={};
+   for(const part of ['head','torso','leftArm','rightArm','leftLeg','rightLeg']){
+    const id=layerId(args[part+'Id']),layer=agentSnapshot().layers.find(item=>item.id===id&&item.type==='image'&&item.visible!==false&&!item.locked);
+    if(!layer)throw new Error('Layer '+part+' phải là ảnh đang hiển thị và mở khóa.');
+    clean[part+'Id']=id;
+   }
+   if(new Set(Object.values(clean)).size!==6)throw new Error('Sáu layer của Manual Rig phải khác nhau.');
+   return {tool:action.tool,args:clean};
+  }
   case 'autoSkeleton':
    if(agentSnapshot().characterParts.filter(part=>part.landmarkCount>=29).length<6)throw new Error('Cần hoàn tất Auto Cutout cho một nhân vật trước.');
    return {tool:action.tool,args:{}};
