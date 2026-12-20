@@ -2446,9 +2446,9 @@ function createCharacterAutoSkeleton(){
   bones.neck=characterCutoutCreateBone('Neck',shoulder,headBase,bones.spine,context.characterId,rigId,2);
   bones.head=characterCutoutCreateBone('Head',headBase,headTop,bones.neck,context.characterId,rigId);
   bones.leftUpperArm=characterCutoutCreateBone('Left Upper Arm',points[11],points[13],bones.spine,context.characterId,rigId);
-  bones.leftForearm=characterCutoutCreateBone('Left Forearm',points[13],points[15],bones.leftUpperArm,context.characterId,rigId);
+  bones.leftForearm=characterCutoutCreateBone('Left Forearm',points[13],leftForearmEnd.point,bones.leftUpperArm,context.characterId,rigId);
   bones.rightUpperArm=characterCutoutCreateBone('Right Upper Arm',points[12],points[14],bones.spine,context.characterId,rigId);
-  bones.rightForearm=characterCutoutCreateBone('Right Forearm',points[14],points[16],bones.rightUpperArm,context.characterId,rigId);
+  bones.rightForearm=characterCutoutCreateBone('Right Forearm',points[14],rightForearmEnd.point,bones.rightUpperArm,context.characterId,rigId);
   bones.leftThigh=characterCutoutCreateBone('Left Thigh',points[23],points[25],bones.spine,context.characterId,rigId);
   bones.leftShin=characterCutoutCreateBone('Left Shin',points[25],ankleL,bones.leftThigh,context.characterId,rigId);
   bones.rightThigh=characterCutoutCreateBone('Right Thigh',points[24],points[26],bones.spine,context.characterId,rigId);
