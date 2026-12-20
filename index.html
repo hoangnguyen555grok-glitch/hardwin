@@ -2417,6 +2417,13 @@ function createManualCharacterRig(){
  bridgeSortFilmObjects();selectedIds=parts.map(item=>item.id);selectedId=torso.id;renderAll();recordHistory();$('manualRigDialog').close();toast('Manual Cartoon Rig hoàn tất · 11 xương · 6 layer đã gắn. Tiếp theo dùng Mesh & Skinning rồi IK Control.');return true;
 }
 
+function characterCutoutResolveArmEndpoint(elbow,wrist,shoulder,hand,minLength=8,side='right'){
+ if(characterCutoutDistance(elbow,wrist)>=minLength)return {point:wrist,estimated:false};
+ if(hand&&characterCutoutDistance(elbow,hand)>=minLength)return {point:hand,estimated:true};
+ let dx=elbow.x-shoulder.x,dy=elbow.y-shoulder.y,length=Math.hypot(dx,dy);
+ if(!Number.isFinite(length)||length<1){dx=side==='left'?-1:1;dy=0;length=1}
+ return {point:{x:elbow.x+dx/length*minLength,y:elbow.y+dy/length*minLength},estimated:true};
+}
 function createCharacterAutoSkeleton(){
  let context;
  try{context=characterCutoutFindContext(false)}catch(error){toast(error.message);return false}
@@ -2431,6 +2438,8 @@ function createCharacterAutoSkeleton(){
  const headHeight=Math.max(24,characterCutoutDistance(headBase,points[0])*1.55,characterCutoutDistance(eyeMid,points[0])*1.6);
  const headTop={x:headBase.x,y:headBase.y-headHeight*.85};
  const ankleL=points[27],ankleR=points[28],footL=p(31,.04)||p(29,.04)||{x:ankleL.x+20,y:ankleL.y+4},footR=p(32,.04)||p(30,.04)||{x:ankleR.x+20,y:ankleR.y+4};
+ const leftHand=characterCutoutAverage([17,19,21].map(index=>p(index,.04))),rightHand=characterCutoutAverage([18,20,22].map(index=>p(index,.04)));
+ const leftForearmEnd=characterCutoutResolveArmEndpoint(points[13],points[15],points[11],leftHand,8,'left'),rightForearmEnd=characterCutoutResolveArmEndpoint(points[14],points[16],points[12],rightHand,8,'right');
  const rigId='rig-'+uid(),bones={};
  try{
   bones.spine=characterCutoutCreateBone('Spine',hips,shoulder,null,context.characterId,rigId);
@@ -2451,7 +2460,7 @@ function createCharacterAutoSkeleton(){
  const rig={id:rigId,characterId:context.characterId,characterGroupId:context.groupId,createdAt:new Date().toISOString(),bones:Object.fromEntries(Object.entries(bones).map(([name,bone])=>[name,bone.id])),partBindings:{head:['head','neck'],torso:['spine','neck'],leftArm:['leftUpperArm','leftForearm'],rightArm:['rightUpperArm','rightForearm'],leftLeg:['leftThigh','leftShin'],rightLeg:['rightThigh','rightShin']}};
  context.parts.forEach(part=>{part.characterRig=rig;part.characterRigId=rigId;part.meshSkinning=null});
  context.source.characterRig=rig;context.source.characterRigId=rigId;
- selectedIds=Object.values(bones).map(bone=>bone.id);selectedId=bones.spine.id;renderAll();recordHistory();toast('Auto Skeleton hoàn tất · 11 xương, 5 chuỗi IK đã sẵn sàng');return true;
+ selectedIds=Object.values(bones).map(bone=>bone.id);selectedId=bones.spine.id;renderAll();recordHistory();toast('Auto Skeleton hoàn tất · 11 xương, 5 chuỗi IK đã sẵn sàng'+(leftForearmEnd.estimated||rightForearmEnd.estimated?' · một cẳng tay được ước lượng vì khớp chồng lấn':''));return true;
 }
 function characterCutoutDistanceToSegment(point,start,end){
  const dx=end.x-start.x,dy=end.y-start.y,length=dx*dx+dy*dy||1,t=characterCutoutClamp(((point.x-start.x)*dx+(point.y-start.y)*dy)/length),x=start.x+t*dx,y=start.y+t*dy;return Math.hypot(point.x-x,point.y-y);
