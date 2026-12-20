@@ -3681,7 +3681,7 @@ async function createAudioExportMix(players){
  if(!AudioContextClass)throw new Error('Trình duyệt chưa hỗ trợ bộ trộn âm thanh Web Audio.');
  if(!audioMixContext||audioMixContext.state==='closed')audioMixContext=new AudioContextClass();
  const context=audioMixContext,destination=context.createMediaStreamDestination(),entries=[],settings={...audioExportMasterSettings};
- const masterGain=context.createGain();masterGain.gain.value=settings.gain;
+ const masterGain=context.createGain();masterGain.gain.value=settings.enabled?settings.gain:1;
  let compressor=null;
  if(settings.enabled){
   compressor=context.createDynamicsCompressor();
