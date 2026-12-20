@@ -572,3 +572,40 @@ test('IK drag commits one undoable history snapshot on pointerup and pointercanc
   assert.match(pointerCancel, /if\(hadCameraDrag\|\|hadIKDrag\)recordHistory\(\)/,
     'a cancelled IK gesture must still leave its final pose recoverable through history');
 });
+
+
+test('IK FABRIK solver preserves the root and every segment length for reachable targets', () => {
+  const source = sourceFunction('solveFABRIKPoints', 'solveBoneChainIK');
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext(source + '\\nglobalThis.solve = solveFABRIKPoints;', context);
+  const pose = [{ x: 10, y: 20 }, { x: 30, y: 20 }, { x: 45, y: 35 }];
+  const lengths = [20, Math.hypot(15, 15)];
+  const target = { x: 38, y: 52 };
+  const points = context.solve(pose, lengths, target, 64);
+  assert.deepEqual({ ...points[0] }, pose[0], 'root remains fixed');
+  assert.equal(points.length, lengths.length + 1);
+  points.slice(1).forEach((point, index) => {
+    const measured = Math.hypot(point.x - points[index].x, point.y - points[index].y);
+    assert.ok(Number.isFinite(point.x) && Number.isFinite(point.y));
+    assert.ok(Math.abs(measured - lengths[index]) < 1e-6, 'segment ' + index + ' retains its bind length');
+  });
+});
+
+test('IK FABRIK solver safely extends toward unreachable targets and handles a target at the root', () => {
+  const source = sourceFunction('solveFABRIKPoints', 'solveBoneChainIK');
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext(source + '\\nglobalThis.solve = solveFABRIKPoints;', context);
+  const pose = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }];
+  const lengths = [10, 10];
+  const far = context.solve(pose, lengths, { x: 100, y: 0 });
+  assert.deepEqual(far.map(point => Math.round(point.x * 1e6) / 1e6), [0, 10, 20]);
+  assert.ok(far.every(point => Number.isFinite(point.x) && Number.isFinite(point.y)));
+  const rootTarget = context.solve(pose, lengths, { x: 0, y: 0 });
+  assert.deepEqual({ ...rootTarget[0] }, { x: 0, y: 0 });
+  rootTarget.slice(1).forEach((point, index) => {
+    const measured = Math.hypot(point.x - rootTarget[index].x, point.y - rootTarget[index].y);
+    assert.ok(Math.abs(measured - lengths[index]) < 1e-6);
+  });
+});
