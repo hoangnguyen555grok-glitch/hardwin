@@ -835,6 +835,30 @@ test('video export frame counts match each scene duration without an extra termi
   assert.equal(context.count(0, 30), 0, 'invalid zero-duration scenes are rejected');
 });
 
+test('multi-scene export advances every frame in scene order with no gaps or extra frames', () => {
+  const source = sourceFunction('advanceExportSceneCursor', 'activateSceneTimeline');
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext(source + '\\nglobalThis.advance = advanceExportSceneCursor;', context);
+  const frameCounts = [context.exportSceneFrameCount(2, 30), context.exportSceneFrameCount(3, 30)];
+  assert.deepEqual(frameCounts, [60, 90]);
+  const sequence = [];
+  let sceneCursor = 0, frameCursor = 0, done = false;
+  while (!done) {
+    sequence.push({ scene: sceneCursor, frame: frameCursor });
+    const next = context.advance(sceneCursor, frameCursor, frameCounts[sceneCursor], frameCounts.length);
+    sceneCursor = next.sceneCursor;
+    frameCursor = next.frameCursor;
+    done = next.done;
+  }
+  assert.equal(sequence.length, 150, 'two scenes render exactly 150 output frames');
+  assert.ok(sequence.slice(0, 60).every((item, index) => item.scene === 0 && item.frame === index),
+    'all first-scene frames render in order before the next scene');
+  assert.ok(sequence.slice(60).every((item, index) => item.scene === 1 && item.frame === index),
+    'all second-scene frames render in order after the first scene');
+  assert.equal(sequence.at(-1).frame, 89, 'the final scene ends on its exact last frame');
+});
+
 test('IK FABRIK solver safely extends toward unreachable targets and handles a target at the root', () => {
   const source = sourceFunction('solveFABRIKPoints', 'solveBoneChainIK');
   const context = {};
