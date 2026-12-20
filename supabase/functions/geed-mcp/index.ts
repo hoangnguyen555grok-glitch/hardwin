@@ -631,7 +631,7 @@ function createServer(req: Request, supabase: any, user: any) {
       await supabase.from("mcp_editor_workflows").update({ status: "succeeded", current_command_id: null, error: null }).eq("id", workflow.id).eq("user_id", user.id);
       return { workflowId: workflow.id, status: "succeeded", currentStep: stepIndex, totalSteps: workflow.steps.length, verified: true };
     }
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60_000).toISOString();
+    const expiresAt = null;
     const { data: inserted, error: insertError } = await supabase.from("mcp_editor_commands").upsert({
       user_id: user.id, session_id: active.session_id, workflow_id: workflow.id,
       step_index: stepIndex, tool: step.tool, arguments: step.arguments || {},
@@ -654,7 +654,7 @@ function createServer(req: Request, supabase: any, user: any) {
   async function continueWorkflow(workflowId: string) {
     const { data: workflow, error } = await supabase.from("mcp_editor_workflows").select("*").eq("id", workflowId).eq("user_id", user.id).maybeSingle();
     if (error || !workflow) throw new Error("Workflow not found for this signed-in account.");
-    if (new Date(workflow.expires_at).getTime() <= Date.now()) {
+    if (workflow.expires_at && new Date(workflow.expires_at).getTime() <= Date.now()) {
       await supabase.from("mcp_editor_workflows").update({ status: "expired", error: "Workflow retention period expired." }).eq("id", workflowId).eq("user_id", user.id);
       return { workflowId, status: "expired", currentStep: workflow.current_step, totalSteps: workflow.steps.length };
     }
@@ -664,8 +664,20 @@ function createServer(req: Request, supabase: any, user: any) {
     if (workflow.current_command_id) {
       const { data: command, error: commandError } = await supabase.from("mcp_editor_commands").select("id,tool,status,result,error").eq("id", workflow.current_command_id).eq("user_id", user.id).maybeSingle();
       if (commandError || !command) throw new Error("Could not read the current workflow step.");
-      if (command.status === "queued" || command.status === "running") {
-        return { workflowId, status: "waiting", currentStep: workflow.current_step + 1, totalSteps: workflow.steps.length, commandId: command.id, message: "GEED is still processing this step. Continue later; no progress is lost." };
+      if (command.status === "queued") {
+        const active = await activeEditorSession(supabase, user.id);
+        if (!active) {
+          await supabase.from("mcp_editor_workflows").update({ status: "paused", error: "GEED editor is offline; reopen the signed-in tab and resume." }).eq("id", workflowId).eq("user_id", user.id);
+          return { workflowId, status: "paused", currentStep: workflow.current_step + 1, totalSteps: workflow.steps.length, commandId: command.id };
+        }
+        if (active.session_id !== workflow.session_id) {
+          await supabase.from("mcp_editor_commands").update({ session_id: active.session_id }).eq("id", command.id).eq("user_id", user.id).eq("status", "queued");
+          await supabase.from("mcp_editor_workflows").update({ session_id: active.session_id, status: "running", error: null }).eq("id", workflowId).eq("user_id", user.id);
+        }
+        return { workflowId, status: "waiting", currentStep: workflow.current_step + 1, totalSteps: workflow.steps.length, commandId: command.id, message: "Step is queued for the active GEED tab. Continue later; progress is saved." };
+      }
+      if (command.status === "running") {
+        return { workflowId, status: "waiting", currentStep: workflow.current_step + 1, totalSteps: workflow.steps.length, commandId: command.id, message: "GEED is processing this step. Continue later; no progress is lost." };
       }
       if (command.status !== "succeeded" || command.result?.verified !== true) {
         const failedStatus = command.status === "cancelled" ? "cancelled" : "failed";
@@ -703,7 +715,7 @@ function createServer(req: Request, supabase: any, user: any) {
     const { data, error } = await supabase.from("mcp_editor_workflows").insert({
       user_id: user.id, session_id: session.session_id, steps, current_step: 0,
       current_command_id: null, status: "running", results: [],
-      expires_at: new Date(Date.now() + 30 * 24 * 60 * 60_000).toISOString()
+      expires_at: null
     }).select("*").single();
     if (error || !data) throw new Error("Could not create a durable GEED workflow.");
     return textResult(await queueWorkflowStep(data));
