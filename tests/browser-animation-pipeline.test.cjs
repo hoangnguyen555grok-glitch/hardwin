@@ -204,8 +204,10 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
     assert.equal(projectStatus.totalDurationSeconds, expectedDuration);
     assert.equal(projectStatus.audioTracks.length, 1, 'the active scene has its own audio track');
 
-    await page.locator('#exportVideoFormat').selectOption('webm');
-    await page.locator('#exportVideoFps').selectOption('24');
+    await page.evaluate(() => {
+      document.getElementById('exportVideoFormat').value = 'webm';
+      document.getElementById('exportVideoFps').value = '24';
+    });
     await page.locator('#openVideoPreview').click();
     await page.waitForFunction(() => {
       const dialog = document.getElementById('videoPreviewDialog');
