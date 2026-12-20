@@ -596,7 +596,7 @@ test('video export frame counts match each scene duration without an extra termi
   const source = sourceFunction('exportSceneFrameCount', 'activateSceneTimeline');
   const context = {};
   vm.createContext(context);
-  vm.runInContext(source + '\\nglobalThis.count = exportSceneFrameCount;', context);
+  vm.runInContext(source + '\nglobalThis.count = exportSceneFrameCount;', context);
   assert.equal(context.count(2, 30), 60, 'two seconds at 30 FPS must render exactly 60 frames');
   assert.equal(context.count(5, 60), 300, 'five seconds at 60 FPS must render exactly 300 frames');
   assert.equal(context.count(2.5, 24), 60, 'fractional durations must use the requested output FPS');
