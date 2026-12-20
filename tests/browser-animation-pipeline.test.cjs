@@ -236,8 +236,7 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
         audioInfo: document.getElementById('videoPreviewAudioInfo').textContent,
         videoInfo: document.getElementById('videoPreviewInfo').textContent,
         exportTrace: window.__geedLastExportSceneTrace || [],
-        exportFps: window.__geedLastExportFps || 0,
-        audioDebug: window.__geedAudioExportDebug || null
+        exportFps: window.__geedLastExportFps || 0
       };
     });
     assert.ok(preview.width >= 640 && preview.height >= 360 && preview.size > 10000,
