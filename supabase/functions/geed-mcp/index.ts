@@ -60,6 +60,48 @@ async function activeEditorSession(supabase: any, userId: string) {
   return data || null;
 }
 
+
+async function runEditorCommand(supabase: any, userId: string, tool: EditorAction, args: Record<string, unknown> = {}) {
+  const session = await activeEditorSession(supabase, userId);
+  if (!session) throw new Error("No active GEED editor tab. Open GEED, sign in, and keep the editor tab open.");
+  const { data: queued, error: queueError } = await supabase
+    .from("mcp_editor_commands")
+    .insert({ user_id: userId, session_id: session.session_id, tool, arguments: args, status: "queued" })
+    .select("id")
+    .single();
+  if (queueError || !queued?.id) throw new Error("Could not queue the GEED action. Refresh the editor tab and try again.");
+  const deadline = Date.now() + ACTION_WAIT_MS;
+  while (Date.now() < deadline) {
+    const { data: current, error } = await supabase
+      .from("mcp_editor_commands")
+      .select("id, status, result, error")
+      .eq("id", queued.id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw new Error("Could not read the GEED action result.");
+    if (current?.status === "succeeded") return { commandId: queued.id, status: current.status, verified: current.result?.verified === true, result: current.result };
+    if (current?.status === "failed") throw new Error(current.error || "GEED could not complete the requested action.");
+    if (current?.status === "cancelled") return { commandId: queued.id, status: "cancelled", verified: false };
+    await sleep(ACTION_POLL_MS);
+  }
+  return { commandId: queued.id, status: "pending", verified: false, message: "Check completion with get_editor_action_result." };
+}
+
+function registerGroupedActionTool(server: McpServer, supabase: any, userId: string, name: string, title: string, description: string, operations: Record<string, (args: Record<string, unknown>) => Promise<unknown> | unknown>) {
+  server.registerTool(name, {
+    title,
+    description,
+    inputSchema: z.object({
+      operation: z.enum(Object.keys(operations) as [string, ...string[]]),
+      arguments: z.record(z.string(), z.unknown()).optional().default({})
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  }, async ({ operation, arguments: args }) => {
+    const result = await operations[operation](args || {});
+    return textResult(result);
+  });
+}
+
 function createServer(req: Request, supabase: any, user: any) {
   const server = new McpServer({
     name: "GEED Studio Connector",
@@ -349,6 +391,152 @@ function createServer(req: Request, supabase: any, user: any) {
       return textResult(payload);
     }
   );
+
+
+  const action = (tool: EditorAction, args: Record<string, unknown> = {}) => runEditorCommand(supabase, user.id, tool, args);
+
+  registerGroupedActionTool(server, supabase, user.id, "manage_stage_objects", "Manage stage objects",
+    "Create, select, transform, duplicate, group, align, flip, fill or delete objects on the GEED stage. Supply operation and arguments. For create_circle: x,y,radius,color,name. For build_scene: durationSeconds and elements[]. For select: layerId. For transform: x,y,width,height,rotation,scale,opacity. Destructive delete opens GEED's confirmation dialog.",
+    {
+      create_circle: a => action("createCircle", a),
+      build_scene: a => action("buildScene", a),
+      select: a => action("selectLayer", a),
+      select_many: a => action("selectLayers", a),
+      transform: a => action("transformSelected", a),
+      duplicate: a => action("duplicateSelected", a),
+      group: () => action("groupSelected"),
+      ungroup: () => action("ungroupSelected"),
+      flip: a => action("flipSelected", a),
+      align: a => action("alignSelected", a),
+      fill: a => action("fillSelectedColor", a),
+      delete: () => action("deleteSelected")
+    });
+
+  registerGroupedActionTool(server, supabase, user.id, "manage_layers", "Manage layers and image editing",
+    "Manage GEED layers: select, rename, show/hide, lock, reorder, move, attach/remove masks, crop images, and change selected properties. Arguments: layerId, name, visible, locked, direction, targetLayerId, maskLayerId, mode, x/y/width/height/rotation/scale/opacity/brightness/contrast/saturation/blur/glow/color/fillColor/blendMode/inFrame/outFrame.",
+    {
+      select: a => action("selectLayer", a),
+      select_many: a => action("selectLayers", a),
+      rename: a => action("renameLayer", a),
+      visibility: a => action("setLayerVisibility", a),
+      lock: a => action("setLayerLock", a),
+      order: a => action("setLayerOrder", a),
+      move: a => action("moveLayer", a),
+      attach_mask: a => action("setLayerMask", a),
+      remove_mask: a => action("removeLayerMask", a),
+      crop_image: a => action("cropSelectedImage", a),
+      properties: a => action("setSelectedProperties", a)
+    });
+
+  registerGroupedActionTool(server, supabase, user.id, "manage_character_rig", "Manage character rig and motion",
+    "Operate character cutout and rigging. Operations: auto_cutout (select one full-body image first), auto_skeleton, mesh_skinning, activate_ik, add_rig_keyframe, motion_preset (preset stand/walk/run/jump/wave/dance/crouch), assemble, control, create_bone (name,x,y,length,rotation,parentId), rotate_bone (boneId,rotation), solve_ik (boneId,targetX,targetY).",
+    {
+      auto_cutout: () => action("autoCutoutCharacter"),
+      auto_skeleton: () => action("autoSkeleton"),
+      mesh_skinning: () => action("meshSkinning"),
+      activate_ik: () => action("activateCharacterIK"),
+      add_rig_keyframe: () => action("addCharacterRigKeyframe"),
+      motion_preset: a => action("applyCharacterMotionPreset", a),
+      assemble: () => action("assembleCharacter"),
+      control: a => action("controlCharacter", a),
+      create_bone: a => action("createBone", a),
+      rotate_bone: a => action("rotateBone", a),
+      solve_ik: a => action("solveBoneIK", a)
+    });
+
+  registerGroupedActionTool(server, supabase, user.id, "manage_animation_timeline", "Manage animation and timeline",
+    "Control keyframes, poses, tweening, exposure sheet, frame position, FPS/duration, playback options, play/stop, undo and redo. Arguments depend on operation: set_frame {frame}; set_timeline {fps,durationSeconds}; exposure {operation:split|blank|hold|duplicateCel|copyRange|pasteRange}; hold_frames {frames}; classic_tween {frames,easing}; playback_options {loopPlayback,frameByFrame,onionSkin,onionPrevCount,onionNextCount,onionPrevOpacity,onionNextOpacity,onionSelectedOnly}.",
+    {
+      add_keyframe: () => action("addKeyframe"),
+      add_pose_key: () => action("addPoseKey"),
+      hold_frames: a => action("holdFrames", a),
+      classic_tween: a => action("applyClassicTween", a),
+      set_frame: a => action("setFrame", a),
+      set_timeline: a => action("setTimeline", a),
+      playback_options: a => action("setPlaybackOptions", a),
+      exposure: a => action("setExposure", a),
+      play: () => action("play"),
+      stop: () => action("stop"),
+      undo: () => action("undo"),
+      redo: () => action("redo")
+    });
+
+  registerGroupedActionTool(server, supabase, user.id, "manage_audio_tracks", "Manage audio and music tracks",
+    "Manage an existing audio/music layer on the GEED timeline. First select the audio layer using select_audio, then set_track_properties to change volume (0-1), audioStartFrame, inFrame or outFrame; this supports moving the clip's start point and trimming its visible range. Use play/stop/set_frame for synchronized preview. This does not download YouTube audio or provide waveform editing; it edits the track metadata already supported by GEED.",
+    {
+      select_audio: async a => {
+        const status = await activeEditorSession(supabase, user.id);
+        if (!status) throw new Error("No active GEED editor tab.");
+        const state = status.editor_state || {};
+        const layer = (state.layers || []).find((item: any) => item.id === a.layerId && item.type === "audio");
+        if (!layer) throw new Error("Audio layer ID was not found in the current scene.");
+        return action("selectLayer", { layerId: a.layerId });
+      },
+      set_track_properties: async a => {
+        if (typeof a.layerId === "string") await action("selectLayer", { layerId: a.layerId });
+        const props: Record<string, unknown> = {};
+        for (const key of ["volume", "audioStartFrame", "inFrame", "outFrame"] as const) if (a[key] !== undefined) props[key] = a[key];
+        if (!Object.keys(props).length) throw new Error("Provide at least one of volume, audioStartFrame, inFrame or outFrame.");
+        return action("setSelectedProperties", props);
+      },
+      play: () => action("play"),
+      stop: () => action("stop"),
+      set_playhead: a => action("setFrame", a)
+    });
+
+  registerGroupedActionTool(server, supabase, user.id, "manage_scenes_camera", "Manage scenes and camera",
+    "Create, select, rename, duplicate or delete scenes; adjust camera and work area; manage reusable MovieClip symbols. Scene operations use sceneIndex where needed. Camera supports x,y,zoom,rotation,addKey,easing. Work area supports start,end or clear:true.",
+    {
+      create_scene: a => action("manageScene", { ...a, operation: "create" }),
+      select_scene: a => action("manageScene", { ...a, operation: "select" }),
+      rename_scene: a => action("manageScene", { ...a, operation: "rename" }),
+      duplicate_scene: a => action("manageScene", { ...a, operation: "duplicate" }),
+      delete_scene: a => action("manageScene", { ...a, operation: "delete" }),
+      set_camera: a => action("setCamera", a),
+      set_work_area: a => action("setWorkArea", a),
+      manage_symbol: a => action("manageSymbol", a)
+    });
+
+  registerGroupedActionTool(server, supabase, user.id, "insert_materials_into_studio", "Use GEED materials in Studio",
+    "Add an approved community asset, a private Notion material, or an image already present in the project's Resource Library to the stage. Community operation expects assetId and optional usePreview; private material expects materialId; resource image expects assetId.",
+    {
+      add_community_asset: a => action("addCommunityAsset", a),
+      add_private_material: a => action("addPrivateMaterial", a),
+      insert_resource_image: a => action("addImageResource", a),
+      animate_community_image: a => action("animateCommunityImage", a)
+    });
+
+  registerGroupedActionTool(server, supabase, user.id, "export_geed_media", "Export GEED animation",
+    "Export the current project as a still image, animated GIF, PNG sequence, or video preview. Export operations use the current GEED export settings and show progress/results in the browser.",
+    {
+      still_image: a => action("exportStill", a),
+      animated_gif: a => action("exportGif", a),
+      png_sequence: a => action("exportPngSequence", a),
+      video_preview: a => action("exportVideoPreview", a)
+    });
+
+  server.registerTool("run_editor_workflow", {
+    title: "Run a multi-step GEED workflow",
+    description: "Run up to 12 validated GEED editor actions in order, like a user completing a sequence of tasks. Stops at the first failed or unverified step and returns every completed step. Each step has tool (one of the supported editor action names) and arguments. Use get_editor_status before complex workflows; destructive actions still use the editor's confirmation dialog.",
+    inputSchema: z.object({
+      steps: z.array(z.object({
+        tool: z.enum(EDITOR_ACTIONS),
+        arguments: z.record(z.string(), z.unknown()).optional().default({})
+      })).min(1).max(12)
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+  }, async ({ steps }) => {
+    const results: unknown[] = [];
+    for (let index = 0; index < steps.length; index++) {
+      const step = steps[index];
+      const result = await runEditorCommand(supabase, user.id, step.tool, step.arguments || {});
+      results.push({ step: index + 1, tool: step.tool, ...result });
+      if ((result as any).status !== "succeeded" || (result as any).verified !== true) {
+        return textResult({ completedSteps: index, totalSteps: steps.length, stoppedAt: index + 1, results, message: "Workflow stopped because the step did not complete with verified success." });
+      }
+    }
+    return textResult({ completedSteps: steps.length, totalSteps: steps.length, verified: true, results });
+  });
 
   return server;
 }
