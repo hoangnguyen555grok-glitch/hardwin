@@ -123,6 +123,100 @@ test('manual rig validates six distinct visible unlocked image parts and builds 
   assert.match(source, /if\(length<8\.5\)[\s\S]*end=\{x:start\.x\+dx\*scale,y:start\.y\+dy\*scale\}/, 'short cropped joints receive a finite minimum-length endpoint');
 });
 
+test('manual rig creation executes and binds six parts to an 11-bone hierarchy', () => {
+  const source = sourceFunction('createManualCharacterRig', 'createCharacterAutoSkeleton');
+  const ids = ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'];
+  const bounds = {
+    head: { left: 40, top: 0, right: 60, bottom: 20 },
+    torso: { left: 30, top: 20, right: 70, bottom: 70 },
+    leftArm: { left: 5, top: 25, right: 30, bottom: 65 },
+    rightArm: { left: 70, top: 25, right: 95, bottom: 65 },
+    leftLeg: { left: 30, top: 70, right: 48, bottom: 110 },
+    rightLeg: { left: 52, top: 70, right: 70, bottom: 110 }
+  };
+  const parts = ids.map((part, index) => ({
+    id: 'part-' + part, name: part, type: 'image', visible: true, locked: false,
+    box: bounds[part], characterPart: part, groupId: 'old-group', characterId: 'old-character'
+  }));
+  const sceneObjects = [...parts];
+  const elements = Object.fromEntries([
+    'manualRigHead', 'manualRigTorso', 'manualRigLeftArm',
+    'manualRigRightArm', 'manualRigLeftLeg', 'manualRigRightLeg'
+  ].map((id, index) => [id, { value: parts[index].id }]));
+  const dialog = { closed: false, close() { this.closed = true; } };
+  let uid = 0;
+  const context = {
+    objects: () => sceneObjects,
+    $: id => id === 'manualRigDialog' ? dialog : elements[id],
+    frame: 0,
+    uid: () => String(++uid),
+    bridgeObjectBounds: item => item.box,
+    characterCutoutCreateBone(name, start, end, parent, characterId, rigId) {
+      const bone = { id: 'bone-' + name, name, start: { ...start }, end: { ...end }, parent, characterId, rigId, type: 'bone', visible: true };
+      sceneObjects.push(bone);
+      return bone;
+    },
+    bridgeSortFilmObjects() {},
+    renderAll() {},
+    recordHistory() {},
+    toast(message) { context.lastToast = message; }
+  };
+  vm.createContext(context);
+  vm.runInContext(source + '\nglobalThis.createRig = createManualCharacterRig;', context);
+
+  assert.equal(context.createRig(), true);
+  const bones = sceneObjects.filter(item => item.type === 'bone');
+  assert.equal(bones.length, 11);
+  assert.equal(new Set(bones.map(item => item.id)).size, 11);
+  assert.ok(bones.every(item => item.characterId && item.rigId));
+  assert.ok(parts.every(item => item.characterRigId && item.characterRig && item.meshSkinning === null));
+  assert.equal(new Set(parts.map(item => item.groupId)).size, 1, 'all six parts receive one shared character group');
+  assert.equal(new Set(parts.map(item => item.characterId)).size, 1, 'all six parts receive one shared character ID');
+  assert.equal(context.selectedId, parts[1].id, 'torso becomes the active selection');
+  assert.equal(context.selectedIds.length, 6);
+  assert.equal(dialog.closed, true);
+  assert.match(context.lastToast, /11 xương · 6 layer đã gắn/);
+});
+
+test('manual rig creation rolls back all partial bones when an invalid joint is encountered', () => {
+  const source = sourceFunction('createManualCharacterRig', 'createCharacterAutoSkeleton');
+  const parts = [
+    { id: 'head', type: 'image', visible: true, box: { left: 0, top: 0, right: 20, bottom: 20 } },
+    { id: 'torso', type: 'image', visible: true, box: { left: 0, top: 20, right: 20, bottom: 70 } },
+    { id: 'left-arm', type: 'image', visible: true, box: { left: -20, top: 25, right: 0, bottom: 65 } },
+    { id: 'right-arm', type: 'image', visible: true, box: { left: 20, top: 25, right: 40, bottom: 65 } },
+    { id: 'left-leg', type: 'image', visible: true, box: { left: 0, top: 70, right: 10, bottom: 110 } },
+    { id: 'right-leg', type: 'image', visible: true, box: { left: 10, top: 70, right: 20, bottom: 110 } }
+  ];
+  const sceneObjects = [...parts];
+  const elements = Object.fromEntries([
+    'manualRigHead', 'manualRigTorso', 'manualRigLeftArm',
+    'manualRigRightArm', 'manualRigLeftLeg', 'manualRigRightLeg'
+  ].map((id, index) => [id, { value: parts[index].id }]));
+  const context = {
+    objects: () => sceneObjects,
+    $: id => id === 'manualRigDialog' ? { close() {} } : elements[id],
+    frame: 0, uid: (() => { let n = 0; return () => String(++n); })(),
+    bridgeObjectBounds: item => item.id === 'head'
+      ? { left: Number.NaN, top: 0, right: Number.NaN, bottom: 20 }
+      : item.box,
+    characterCutoutCreateBone(name, start, end) {
+      const bone = { id: 'bone-' + name, name, start, end, type: 'bone' };
+      sceneObjects.push(bone);
+      return bone;
+    },
+    bridgeSortFilmObjects() {}, renderAll() {}, recordHistory() {},
+    toast(message) { context.lastToast = message; }
+  };
+  vm.createContext(context);
+  vm.runInContext(source + '\nglobalThis.createRig = createManualCharacterRig;', context);
+
+  assert.equal(context.createRig(), false);
+  assert.equal(sceneObjects.filter(item => item.type === 'bone').length, 0, 'partial rig bones are removed');
+  assert.match(context.lastToast, /Không thể tạo bộ xương/);
+  assert.ok(parts.every(item => !item.characterRigId), 'parts are not marked rigged after rollback');
+});
+
 test('manual rig edits preserve original source assets and retain undo history', () => {
   const source = sourceFunction('createManualCharacterRig', 'createCharacterAutoSkeleton');
   assert.match(source, /recordHistory\(\)/);
