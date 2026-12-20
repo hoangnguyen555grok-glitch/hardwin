@@ -2387,17 +2387,19 @@ function characterCutoutCreateBone(name,start,end,parent,characterId,rigId,minLe
 }
 function openManualCharacterRig(){
  const selects=['manualRigHead','manualRigTorso','manualRigLeftArm','manualRigRightArm','manualRigLeftLeg','manualRigRightLeg'];
- const images=objects().filter(item=>item.type==='image'&&!item.isMask&&!item.cutoutSourceBackup);
+ const images=objects().filter(item=>item.type==='image'&&item.visible!==false&&!item.isMask&&!item.cutoutSourceBackup);
  if(images.length<6){toast('Cần ít nhất 6 layer ảnh đã tách: đầu, thân, hai tay và hai chân.');return false}
+ const partKeys={manualRigHead:'head',manualRigTorso:'torso',manualRigLeftArm:'leftArm',manualRigRightArm:'rightArm',manualRigLeftLeg:'leftLeg',manualRigRightLeg:'rightLeg'};
  const guesses={manualRigHead:/head|đầu/i,manualRigTorso:/torso|body|thân/i,manualRigLeftArm:/left.*arm|tay trái/i,manualRigRightArm:/right.*arm|tay phải/i,manualRigLeftLeg:/left.*leg|chân trái/i,manualRigRightLeg:/right.*leg|chân phải/i};
- selects.forEach(id=>{const el=$(id),pattern=guesses[id];el.innerHTML='<option value="">— Chọn layer —</option>'+images.map(item=>'<option value="'+String(item.id).replace(/"/g,'&quot;')+'">'+String(item.name||'Image layer').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</option>').join('');const match=images.find(item=>pattern.test(item.name||''));el.value=match?.id||''});
+ selects.forEach(id=>{const el=$(id),pattern=guesses[id],partKey=partKeys[id];el.innerHTML='<option value="">— Chọn layer —</option>'+images.map(item=>'<option value="'+String(item.id).replace(/"/g,'&quot;')+'">'+String(item.name||'Image layer').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</option>').join('');const match=images.find(item=>item.characterPart===partKey)||images.find(item=>pattern.test(item.name||''));el.value=match?.id||''});
  $('manualRigDialog').showModal();return true;
 }
 function createManualCharacterRig(){
  const ids=['manualRigHead','manualRigTorso','manualRigLeftArm','manualRigRightArm','manualRigLeftLeg','manualRigRightLeg'].map(id=>$(id).value);
  if(ids.some(id=>!id)||new Set(ids).size!==6){toast('Hãy chọn 6 layer ảnh khác nhau cho đủ đầu, thân, hai tay và hai chân.');return false}
- const parts=ids.map(id=>objects().find(item=>item.id===id));
- if(parts.some(item=>!item||item.type!=='image'||item.locked||item.isMask||item.cutoutSourceBackup)){toast('Mỗi bộ phận phải là layer ảnh đang mở khóa.');return false}
+ const images=objects().filter(item=>item.type==='image'&&item.visible!==false&&!item.isMask&&!item.cutoutSourceBackup);
+ const parts=ids.map(id=>images.find(item=>item.id===id));
+ if(parts.some(item=>!item||item.type!=='image'||item.locked||item.isMask||item.cutoutSourceBackup)){toast('Mỗi bộ phận phải là layer ảnh đang hiển thị và mở khóa.');return false}
  const [head,torso,leftArm,rightArm,leftLeg,rightLeg]=parts,groupId='char-'+uid(),characterId='char-'+uid(),rigId='rig-'+uid();
  const bounds=parts.map(item=>bridgeObjectBounds(item,frame)),center=b=>({x:(b.left+b.right)/2,y:(b.top+b.bottom)/2});
  const [hb,tb,lab,rab,llb,rlb]=bounds,headC=center(hb),torsoC=center(tb),laC=center(lab),raC=center(rab),llC=center(llb),rlC=center(rlb);
