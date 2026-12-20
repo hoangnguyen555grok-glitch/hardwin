@@ -65,7 +65,7 @@ The connector also exposes grouped, intent-oriented tools so ChatGPT can choose 
 - `manage_scenes_camera`: create/select/rename/duplicate/delete scenes, set camera, work area and MovieClip symbols.
 - `insert_materials_into_studio`: insert approved community assets, private Notion materials and project Resource Library images; animate community images.
 - `export_geed_media`: export still images, GIFs, PNG sequences and video previews.
-- `run_editor_workflow`: execute up to 12 supported actions sequentially, stopping at the first failed or unverified step.
+- `run_editor_workflow`: execute up to 6 supported actions sequentially, stopping at the first failed or unverified step.
 
 The original `execute_editor_action` remains available as a low-level compatibility tool, and `get_editor_action_result` remains available for pending commands.
 
