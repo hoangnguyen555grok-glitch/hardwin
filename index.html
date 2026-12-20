@@ -5585,7 +5585,7 @@ async function runAgentEditorAction(rawAction){
  else if(action.tool==='addCharacterRigKeyframe')verified=result?.ok===true&&after.characterRigs.some(rig=>rig.boneIds.length===11&&rig.boneIds.every(id=>after.bones.some(bone=>bone.id===id&&bone.keyframes.includes(before.currentFrame))));
  else if(action.tool==='applyCharacterMotionPreset')verified=result?.ok===true&&after.characterRigs.some(rig=>rig.boneIds.length===11&&rig.boneIds.every(id=>after.bones.some(bone=>bone.id===id&&result.keyframes.every(keyframe=>bone.keyframes.includes(keyframe)))));
  else if(action.tool==='createVectorPath')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='path'&&result?.created?.pointCount===action.args.points.length;
- else if(action.tool==='editVectorPoints')verified=result?.ok===true&&after.selected?.id===action.args.layerId&&after.selected?.type==='path'&&after.selectedPathPointCount===undefined;
+ else if(action.tool==='editVectorPoints')verified=result?.ok===true&&after.selected?.id===action.args.layerId&&after.selected?.type==='path'&&Number.isInteger(result.pointCount)&&result.pointCount>=2&&result.pointCount<=500;
  else if(action.tool==='createFaceRig')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='face'&&result?.created?.parentId===before.selected?.id;
  else if(action.tool==='controlFaceRig')verified=result?.ok===true&&after.selected?.type==='face';
  else if(action.tool==='imageEditorAction')verified=result?.ok===true;
