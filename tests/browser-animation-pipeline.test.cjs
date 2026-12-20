@@ -232,6 +232,7 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
       document.getElementById('exportVideoFormat').value = 'webm';
       document.getElementById('exportVideoFps').value = '24';
       document.getElementById('exportScale').value = '0.5';
+      document.getElementById('exportQuality').value = 'compact';
     });
     await page.locator('#openVideoPreview').click();
     await page.waitForFunction(() => {
