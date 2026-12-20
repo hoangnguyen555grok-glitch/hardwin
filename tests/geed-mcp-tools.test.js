@@ -18,7 +18,9 @@ test('GEED MCP exposes focused tools for each major Studio workflow', () => {
 
 test('grouped tools dispatch only through the existing validated editor action queue', () => {
   assert.match(source, /function registerGroupedActionTool/);
-  assert.match(source, /runEditorCommand\(supabase, user\.id, step\.tool/);
+  assert.match(source, /const action = \(tool: EditorAction, args: Record<string, unknown> = \{\}\) => runEditorCommand\(supabase, user\.id, tool, args\)/);
+  assert.match(source, /queueWorkflowStep\(workflow: any\)/);
+  assert.match(source, /workflow_id: workflow\.id/);
   assert.match(source, /const EDITOR_ACTIONS = \[/);
   assert.match(source, /current\.result\?\.verified === true/);
 });
