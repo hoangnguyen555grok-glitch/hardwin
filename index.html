@@ -4870,6 +4870,24 @@ function bridgeSplitAudioClip(){
  return {ok:true,splitTrackId:track.id,frame,status:bridgeStatus()};
 }
 
+function bridgeImageEditorAction(args={}){
+ const operation=String(args.operation||'');const state=imageEditorState;
+ if(operation==='open'){const object=selected();if(!object||object.type!=='image')throw new Error('Select one image layer before opening Image Editor.');if(state)throw new Error('Image Editor is already open.');openImageEditor(object);return {ok:true,operation,status:bridgeStatus()};}
+ if(!state)throw new Error('Open Image Editor on a selected image layer first.');if(state.processing)throw new Error('Image Editor is processing; wait for it to finish.');
+ if(operation==='mode'){const mode=String(args.mode||'');if(!['crop','eraser','lasso','rectSelect','ellipseSelect'].includes(mode))throw new Error('Unsupported Image Editor mode.');imageEditorSetMode(mode);}
+ else if(operation==='reset_crop'){state.crop={x:0,y:0,w:state.width,h:state.height};renderImageEditor();}
+ else if(operation==='invert_selection')imageEditorInvertSelection();
+ else if(operation==='cut_selection')imageEditorCutSelection();
+ else if(operation==='clear_selection'){if(!imageEditorHasSelection(state))throw new Error('There is no active selection to clear.');state.actions.push({type:'clearSelection'});state.redo=[];imageEditorRebuild();renderImageEditor();}
+ else if(operation==='extract_selection')return imageEditorExtractSelection().then(()=>({ok:true,operation,status:bridgeStatus()}));
+ else if(operation==='clean_edges')imageEditorCleanEdges();
+ else if(operation==='undo'){if(!state.actions.length)throw new Error('Nothing to undo in Image Editor.');state.redo.push(state.actions.pop());imageEditorRebuild();renderImageEditor();}
+ else if(operation==='redo'){if(!state.redo.length)throw new Error('Nothing to redo in Image Editor.');state.actions.push(state.redo.pop());imageEditorRebuild();renderImageEditor();}
+ else if(operation==='apply')applyImageEditor();else if(operation==='cancel')closeImageEditor();
+ else throw new Error('Unsupported Image Editor operation.');
+ return {ok:true,operation,status:bridgeStatus()};
+}
+
 window["GeedHardwinBridge"] = Object.freeze({
  getStatus:bridgeStatus,listLayers:()=>bridgeStatus().layers,
  createCircle:bridgeCreateCircle,animateCircle:bridgeAnimateCircle,buildScene:bridgeBuildScene,
@@ -4880,7 +4898,7 @@ window["GeedHardwinBridge"] = Object.freeze({
  selectLayer:bridgeSelectLayer,selectLayers:bridgeSelectLayers,addImageResource:bridgeAddImageResource,setLayerMask:bridgeSetLayerMask,removeLayerMask:bridgeRemoveLayerMask,renameLayer:bridgeRenameLayer,setLayerVisibility:bridgeSetLayerVisibility,
  duplicateSelected:bridgeDuplicateSelected,moveLayer:bridgeMoveLayer,transformSelected:bridgeTransformSelected,
  groupSelected:bridgeGroupSelected,ungroupSelected:bridgeUngroupSelected,addKeyframe:bridgeAddKeyframe,
- setTimeline:bridgeSetTimeline,setTimelineZoom:bridgeSetTimelineZoom,setPlaybackOptions:bridgeSetPlaybackOptions,manageSymbol:bridgeManageSymbol,cropSelectedImage:bridgeCropSelectedImage,addPrivateMaterial:bridgeAddPrivateMaterial,setSelectedProperties:bridgeSetSelectedProperties,setCamera:bridgeSetCamera,manageScene:bridgeManageScene,setWorkArea:bridgeSetWorkArea,setExposure:bridgeSetExposure,exportVideoPreview:bridgeExportVideoPreview,exportStill:bridgeExportStill,exportGif:bridgeExportGif,exportPngSequence:bridgeExportPngSequence,undo:bridgeUndo,redo:bridgeRedo,
+ imageEditorAction:bridgeImageEditorAction,setTimeline:bridgeSetTimeline,setTimelineZoom:bridgeSetTimelineZoom,setPlaybackOptions:bridgeSetPlaybackOptions,manageSymbol:bridgeManageSymbol,cropSelectedImage:bridgeCropSelectedImage,addPrivateMaterial:bridgeAddPrivateMaterial,setSelectedProperties:bridgeSetSelectedProperties,setCamera:bridgeSetCamera,manageScene:bridgeManageScene,setWorkArea:bridgeSetWorkArea,setExposure:bridgeSetExposure,exportVideoPreview:bridgeExportVideoPreview,exportStill:bridgeExportStill,exportGif:bridgeExportGif,exportPngSequence:bridgeExportPngSequence,undo:bridgeUndo,redo:bridgeRedo,
  play:bridgePlay,stop:bridgeStop,setFrame:bridgeSetFrame,deleteSelected:bridgeDeleteSelected,exportVideo:bridgeExport,
  executeAgentAction:runAgentEditorAction,getAgentSnapshot:agentSnapshot
 });
@@ -5218,6 +5236,13 @@ function validateBrowserAgentAction(action){
    if(!Object.keys(clean).length)throw new Error('Cần ít nhất một tùy chọn phát hoặc onion skin.');
    return {tool:action.tool,args:clean};
   }
+  case 'imageEditorAction':{
+   const operation=text('operation',32,true);const allowed=['open','mode','reset_crop','invert_selection','cut_selection','clear_selection','extract_selection','clean_edges','undo','redo','apply','cancel'];
+   if(!allowed.includes(operation))throw new Error('Image Editor operation không hợp lệ.');const clean={operation};
+   if(operation==='mode'){const mode=text('mode',16,true);if(!['crop','eraser','lasso','rectSelect','ellipseSelect'].includes(mode))throw new Error('Image Editor mode không hợp lệ.');clean.mode=mode;}
+   if(operation==='open'&&agentSnapshot().selected?.type!=='image')throw new Error('Chọn một layer ảnh trước khi mở Image Editor.');
+   if(operation!=='open'&&!imageEditorState)throw new Error('Hãy mở Image Editor trên layer ảnh trước.');return {tool:action.tool,args:clean};
+  }
   case 'setTimelineZoom':{
    const zoom=number('zoom',1,8,true);
    const fit=args.fit===undefined?false:args.fit;
@@ -5338,6 +5363,7 @@ async function runAgentEditorAction(rawAction){
   case 'addKeyframe':result=window.GeedHardwinBridge.addKeyframe();break;
   case 'setTimeline':result=window.GeedHardwinBridge.setTimeline(action.args);break;
   case 'setTimelineZoom':result=window.GeedHardwinBridge.setTimelineZoom(action.args);break;
+  case 'imageEditorAction':result=await window.GeedHardwinBridge.imageEditorAction(action.args);break;
   case 'setPlaybackOptions':result=window.GeedHardwinBridge.setPlaybackOptions(action.args);break;
   case 'manageSymbol':result=window.GeedHardwinBridge.manageSymbol(action.args);break;
   case 'cropSelectedImage':result=await window.GeedHardwinBridge.cropSelectedImage(action.args);break;
@@ -5372,6 +5398,7 @@ async function runAgentEditorAction(rawAction){
  else if(action.tool==='activateCharacterIK')verified=result?.ok===true;
  else if(action.tool==='addCharacterRigKeyframe')verified=result?.ok===true&&after.characterRigs.some(rig=>rig.boneIds.length===11&&rig.boneIds.every(id=>after.bones.some(bone=>bone.id===id&&bone.keyframes.includes(before.currentFrame))));
  else if(action.tool==='applyCharacterMotionPreset')verified=result?.ok===true&&after.characterRigs.some(rig=>rig.boneIds.length===11&&rig.boneIds.every(id=>after.bones.some(bone=>bone.id===id&&result.keyframes.every(keyframe=>bone.keyframes.includes(keyframe)))));
+ else if(action.tool==='imageEditorAction')verified=result?.ok===true;
  else if(action.tool==='addCommunityAsset')verified=after.layerCount>before.layerCount;
  else if(action.tool==='animateCommunityImage')verified=after.selectedCommunityAssetId===action.args.assetId&&after.selectedLayerKeyCount>=2&&after.selected?.type==='image';
  else if(action.tool==='selectLayer')verified=after.selected?.id===action.args.layerId;
