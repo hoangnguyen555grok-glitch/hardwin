@@ -5209,8 +5209,10 @@ function bridgeManualCharacterRig(args={}){
  for(const part of Object.keys(fields)){
   const id=String(args[part+'Id']),layer=visible.find(item=>item.id===id);
   if(!layer||layer.locked)throw new Error('Layer '+part+' không tồn tại, đang ẩn hoặc bị khóa.');
-  $(fields[part]).value=id;
  }
+ const dialog=$('manualRigDialog');
+ if(!dialog.open&&!openManualCharacterRig())throw new Error('Không thể mở bộ chọn sáu bộ phận của Manual Cartoon Rig.');
+ for(const part of Object.keys(fields))$(fields[part]).value=String(args[part+'Id']);
  if(!createManualCharacterRig())throw new Error('Manual Cartoon Rig không thể tạo bộ xương từ sáu layer đã chọn.');
  const rig=bridgeCurrentCharacterRig();
  if(!rig||rig.boneCount!==11||rig.partCount!==6)throw new Error('Manual Cartoon Rig chưa gắn đủ 11 xương và 6 bộ phận.');
