@@ -182,12 +182,14 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
       args: { tracks: [
         { layerId: voiceId, volume: .72, fadeInSeconds: .2, fadeOutSeconds: .3 },
         { layerId: musicId, volume: .55, fadeInSeconds: .1, fadeOutSeconds: .1 }
-      ] }
+      ], master: { enabled: true, gain: 1, thresholdDb: -6, ratio: 2, kneeDb: 12, attackSeconds: .003, releaseSeconds: .25 } }
     }), { voiceId, musicId });
     assert.equal(mixAction.verified, true, 'batch multi-track mix is verified as one action');
     assert.equal(mixAction.result.updatedTracks.length, 2);
     assert.equal(mixAction.result.updatedTracks.find(track => track.layerId === voiceId).volume, .72);
     assert.equal(mixAction.result.updatedTracks.find(track => track.layerId === musicId).volume, .55);
+    assert.equal(mixAction.result.masterSettings.enabled, true);
+    assert.equal(mixAction.result.masterSettings.ratio, 2);
 
     await page.route('**/lib/korvatts-browser.mjs', route => route.fulfill({
       status: 200,
