@@ -3591,18 +3591,12 @@ async function consumeYouTubeAudioHandoff(){
 function createAudioPlayer(o){if(!o||o.type!=='audio'||!o.dataUrl||o.youtubeVideoId)return null;let player=audioPlayers.get(o.id);if(!player){player=new Audio();player.crossOrigin='anonymous';player.preload='auto';player.src=o.dataUrl;audioPlayers.set(o.id,player)}return player}
 let audioMixContext=null;
 const audioMixSources=new WeakMap();
-async function createAudioExportMix(players,extraStreams=[]){
+async function createAudioExportMix(players){
  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
  if(!AudioContextClass)throw new Error('Trình duyệt chưa hỗ trợ bộ trộn âm thanh Web Audio.');
  if(!audioMixContext||audioMixContext.state==='closed')audioMixContext=new AudioContextClass();
- const context=audioMixContext,destination=context.createMediaStreamDestination(),entries=[],externalSources=[];
+ const context=audioMixContext,destination=context.createMediaStreamDestination(),entries=[];
  try{
-  for(const externalStream of (extraStreams||[]).filter(Boolean)){
-   const hasAudio=externalStream.getAudioTracks?.().some(track=>track.readyState!=='ended');
-   if(!hasAudio)continue;
-   const source=context.createMediaStreamSource(externalStream),gain=context.createGain();
-   gain.gain.value=1;source.connect(gain);gain.connect(destination);externalSources.push({source,gain});
-  }
   for(const player of [...new Set((players||[]).filter(Boolean))]){
    let entry=audioMixSources.get(player);
    if(!entry){
@@ -3616,14 +3610,12 @@ async function createAudioExportMix(players,extraStreams=[]){
   if(context.state==='suspended')await context.resume();
   const track=destination.stream.getAudioTracks()[0];
   if(!track)throw new Error('Bộ trộn không tạo được track âm thanh đầu ra.');
-  return {stream:destination.stream,track,sourceCount:entries.length+externalSources.length,disconnect(){
+  return {stream:destination.stream,track,sourceCount:entries.length,disconnect(){
    entries.forEach(entry=>{try{entry.gain.disconnect(destination)}catch{}});
-   externalSources.forEach(entry=>{try{entry.gain.disconnect(destination)}catch{};try{entry.source.disconnect()}catch{}});
    destination.stream.getTracks().forEach(track=>{try{track.stop()}catch{}});
   }};
  }catch(error){
   entries.forEach(entry=>{try{entry.gain.disconnect(destination)}catch{}});
-  externalSources.forEach(entry=>{try{entry.gain.disconnect(destination)}catch{};try{entry.source.disconnect()}catch{}});
   destination.stream.getTracks().forEach(track=>{try{track.stop()}catch{}});
   throw error;
  }
@@ -3926,32 +3918,35 @@ async function exportVideo(previewMode=false){
  if(!exportCanvas.captureStream){toast('Canvas video capture is not supported in this browser');return}
  const stream=exportCanvas.captureStream(fps),audioTracks=[];
  let tabAudioCapture=null,audioExportMix=null;
- const players=[...new Set(scenes.flatMap(sc=>(sc.objects||[]).filter(o=>o.type==='audio').map(createAudioPlayer).filter(Boolean)))];
  if(youtubeTrackCount){
   try{
    toast('Để xuất nhạc YouTube, hãy chọn “Thẻ Chrome này” và bật “Chia sẻ âm thanh thẻ” trong hộp thoại tiếp theo.');
    tabAudioCapture=await captureYouTubeTabAudio();
    await ensureYouTubeAudioPlayer(youtubeClips[0]);
    youtubeAudioExportActive=true;
-  }catch(error){
-   youtubeAudioExportActive=false;
-   tabAudioCapture?.stream?.getTracks?.().forEach(track=>{try{track.stop()}catch{}});
-   stream.getTracks().forEach(track=>track.stop());
-   hideYouTubeAudioDock();
-   toast(error?.message||'Không thể lấy âm thanh của tab YouTube để xuất video.');
-   return;
-  }
- }
- if(players.length||tabAudioCapture?.stream){
-  try{
-   audioExportMix=await createAudioExportMix(players,tabAudioCapture?.stream?[tabAudioCapture.stream]:[]);
-   stream.addTrack(audioExportMix.track);audioTracks.push(audioExportMix.track);
+   // Chrome tab capture records the tab's complete output mix: YouTube plus
+   // synchronized local voice/music players. Do not add those players again,
+   // or their audio would be duplicated in the exported soundtrack.
+   stream.addTrack(tabAudioCapture.audioTrack);
+   audioTracks.push(tabAudioCapture.audioTrack);
   }catch(error){
    youtubeAudioExportActive=false;
    tabAudioCapture?.stream?.getTracks?.().forEach(track=>{try{track.stop()}catch{}});
    stream.getTracks().forEach(track=>{try{track.stop()}catch{}});
    hideYouTubeAudioDock();
-   toast(error?.message||'Không thể trộn các track thoại và nhạc để xuất video.');return;
+   toast(error?.message||'Không thể lấy âm thanh của tab YouTube để xuất video.');
+   return;
+  }
+ }else{
+  const players=[...new Set(scenes.flatMap(sc=>(sc.objects||[]).filter(o=>o.type==='audio').map(createAudioPlayer).filter(Boolean)))];
+  if(players.length){
+   try{
+    audioExportMix=await createAudioExportMix(players);
+    stream.addTrack(audioExportMix.track);audioTracks.push(audioExportMix.track);
+   }catch(error){
+    stream.getTracks().forEach(track=>{try{track.stop()}catch{}});
+    toast(error?.message||'Không thể trộn các track âm thanh để xuất video.');return;
+   }
   }
  }
  let chunks=[],recorder,finished=false,renderTimer=null;
