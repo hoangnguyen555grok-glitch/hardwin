@@ -197,7 +197,7 @@ test('splitting an image selection registers both generated parts as private res
 test('manual rig short-bone recovery executes with finite 8.5px endpoints', () => {
   const source = sourceFunction('createManualCharacterRig', 'createCharacterAutoSkeleton');
   const makeStart = source.indexOf('const make=');
-  const makeEnd = source.indexOf(';\\n try{', makeStart) + 1;
+  const makeEnd = source.indexOf(';\n try{', makeStart) + 1;
   assert.ok(makeStart >= 0 && makeEnd > makeStart, 'manual rig bone factory exists');
   const factory = source.slice(makeStart, makeEnd);
   const created = [];
@@ -209,7 +209,7 @@ test('manual rig short-bone recovery executes with finite 8.5px endpoints', () =
     }
   };
   vm.createContext(context);
-  vm.runInContext(factory + '\\nglobalThis.makeBone = make;', context);
+  vm.runInContext(factory + '\nglobalThis.makeBone = make;', context);
 
   const short = context.makeBone('leftForearm', { x: 10, y: 20 }, { x: 11, y: 20 }, null);
   assert.ok(Math.abs(Math.hypot(short.end.x - short.start.x, short.end.y - short.start.y) - 8.5) < 1e-9);
