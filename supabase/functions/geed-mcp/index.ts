@@ -11,7 +11,7 @@ const ACTION_WAIT_MS = 18_000;
 const ACTION_POLL_MS = 600;
 
 const EDITOR_ACTIONS = [
-  "inspect", "createCircle", "animateCircle", "buildScene", "addYouTubeAudioTrack", "addAudioUrlTrack", "splitAudioClip",
+  "inspect", "operateResourcePage", "createCircle", "animateCircle", "buildScene", "addYouTubeAudioTrack", "addAudioUrlTrack", "splitAudioClip",
   "createBone", "rotateBone", "solveBoneIK", "autoCutoutCharacter",
   "autoSkeleton", "meshSkinning", "activateCharacterIK",
   "addCharacterRigKeyframe", "applyCharacterMotionPreset",
@@ -253,7 +253,7 @@ function createServer(req: Request, supabase: any, user: any) {
     "execute_editor_action",
     {
       title: "Operate the GEED editor",
-      description: "Execute one validated action in the user's currently open GEED Studio tab. Supports stage/layer editing, image insertion, character cutout, skeleton and IK, animation keyframes, scene/timeline/camera changes, crop/masks, undo/redo, playback and export. The GEED browser tab must be open and signed in. The editor validates each action and verifies the result. deleteSelected always triggers a confirmation dialog in the browser.",
+      description: "Execute one validated action in the user's currently open GEED Studio tab. Supports safe navigation and visible controls on GEED resource pages (personal materials, community library and audio), plus stage/layer editing, image insertion, character cutout, skeleton and IK, animation keyframes, scene/timeline/camera changes, crop/masks, undo/redo, playback and export. Resource-page actions are limited to same-origin GEED pages; destructive control labels, password/file fields and arbitrary URLs are blocked. The GEED browser tab must be open and signed in. The editor validates each action and verifies the result. deleteSelected always triggers a confirmation dialog in the browser.",
       inputSchema: z.object({
         tool: z.enum(EDITOR_ACTIONS),
         arguments: z.record(z.string(), z.unknown()).optional().default({})
