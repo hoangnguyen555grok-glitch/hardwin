@@ -86,3 +86,35 @@ test('resource library can preview and insert URL-only image links without embed
   assert.match(insertSource, /dataUrl:resourceUrl/);
   assert.match(insertSource, /externalUrl:asset\.externalUrl\|\|undefined/);
 });
+
+test('project snapshots store image bytes once in the resource library, not again in every layer/history snapshot', () => {
+  const source = sourceFunction('snapshotProjectObject', 'hydrateProjectImageSources');
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext(source + '\nglobalThis.snapshot = snapshotProjectObject;', context);
+  const sharedData = 'data:image/png;base64,AAAB';
+  const assetIndex = new Map([['img-1', { id: 'img-1', dataUrl: sharedData }]]);
+  const layer = { id: 'obj-1', type: 'image', assetId: 'img-1', dataUrl: sharedData, name: 'Character head', img: { runtime: true } };
+  const saved = context.snapshot(layer, assetIndex);
+  assert.equal(Object.hasOwn(saved, 'dataUrl'), false, 'layer does not repeat the resource payload');
+  assert.equal(Object.hasOwn(saved, 'img'), true);
+  assert.equal(saved.img, undefined, 'runtime Image object is never serialized');
+  assert.equal(layer.dataUrl, sharedData, 'live editor layer remains unchanged');
+  const unrelated = context.snapshot({ ...layer, assetId: 'missing' }, assetIndex);
+  assert.equal(unrelated.dataUrl, sharedData, 'unknown resource references retain their source for backward compatibility');
+  const changed = context.snapshot({ ...layer, dataUrl: 'data:image/png;base64,DIFFERENT' }, assetIndex);
+  assert.equal(changed.dataUrl, 'data:image/png;base64,DIFFERENT', 'edited image payloads are not replaced by stale library data');
+});
+
+test('project restore rehydrates image layer sources from their resource IDs', () => {
+  const source = sourceFunction('hydrateProjectImageSources', 'normalizeSceneObjectIds');
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext(source + '\nglobalThis.hydrate = hydrateProjectImageSources;', context);
+  const linked = { id: 'obj-1', type: 'image', assetId: 'img-1' };
+  const legacy = { id: 'obj-2', type: 'image', dataUrl: 'data:image/png;base64,OLD' };
+  const assets = new Map([['img-1', { id: 'img-1', dataUrl: 'https://cdn.example.test/character.png' }]]);
+  context.hydrate([linked, legacy], assets);
+  assert.equal(linked.dataUrl, 'https://cdn.example.test/character.png');
+  assert.equal(legacy.dataUrl, 'data:image/png;base64,OLD', 'legacy project layers remain readable');
+});
