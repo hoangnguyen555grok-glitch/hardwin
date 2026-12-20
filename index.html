@@ -5405,7 +5405,7 @@ function validateBrowserAgentAction(action){
    const c=color(args,'color');if(c!==undefined)clean.color=c;const n=text('name',80);if(n!==undefined)clean.name=n;return {tool:action.tool,args:clean};
   }
   case 'setObjectParent':{
-   const layer=layerId(args.layerId),parentId=args.parentId===null?null:layerId(args.parentId);
+   const layer=layerId(args.layerId),parentId=args.parentId===undefined||args.parentId===null?null:layerId(args.parentId);
    if(parentId===layer)throw new Error('A layer cannot be its own parent.');
    return {tool:action.tool,args:{layerId:layer,parentId}};
   }
