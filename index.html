@@ -2536,6 +2536,17 @@ function drawCharacterSkinnedMesh(layer,state,width,height,f,siblings,editing){
  const currentObject=objectWorldMatrix(layer,f,siblings),inverseCurrent=invertMatrix(currentObject),bindObject=mesh.bindObjectMatrix;
  if(!bindObject)return false;
  const bindingMatrices=mesh.boneBindings.map(binding=>({inverse:binding.inverseBindMatrix,current:(()=>{const bone=siblings.find(item=>item.id===binding.id&&item.type==='bone');return bone?objectWorldMatrix(bone,f,siblings):null})()}));
+ // If every bound bone has exactly the same world-space delta as the image
+ // layer, the character part has only moved rigidly: draw its source image
+ // directly instead of running hundreds of identical skinning triangles.
+ const objectDelta=multiplyMatrix(currentObject,invertMatrix(bindObject));
+ const matrixKeys=['a','b','c','d','e','f'];
+ const rigidlyMoved=bindingMatrices.length>0&&bindingMatrices.every(binding=>{
+  if(!binding.current||!binding.inverse)return false;
+  const delta=multiplyMatrix(binding.current,binding.inverse);
+  return matrixKeys.every(key=>Number.isFinite(delta[key])&&Math.abs(delta[key]-objectDelta[key])<1e-4);
+ });
+ if(rigidlyMoved)return false;
  const cols=mesh.columns|0,rows=mesh.rows|0;if(cols<2||rows<2||mesh.vertices.length!==cols*rows)return false;
  const destinations=mesh.vertices.map(vertex=>{
   let x=0,y=0,total=0;
