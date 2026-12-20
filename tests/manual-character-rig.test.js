@@ -592,6 +592,38 @@ test('IK FABRIK solver preserves the root and every segment length for reachable
   });
 });
 
+test('manual rig bridge populates the six selectors before assigning layer IDs', () => {
+  const source = sourceFunction('bridgeManualCharacterRig', 'bridgeAutoSkeleton');
+  const ids = ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'];
+  const layers = ids.map((part, index) => ({
+    id: 'part-' + index, name: part, type: 'image', visible: true, locked: false
+  }));
+  const selectors = Object.fromEntries(ids.map(part => [part, { value: '' }]));
+  const dialog = { open: false };
+  let opened = 0;
+  const context = {
+    objects: () => layers,
+    $: id => id === 'manualRigDialog' ? dialog : selectors[id.replace('manualRig', '').replace(/^./, value => value.toLowerCase())],
+    openManualCharacterRig() {
+      opened++; dialog.open = true;
+      Object.values(selectors).forEach(select => { select.value = 'populated-option'; });
+      return true;
+    },
+    createManualCharacterRig() { dialog.open = false; return true; },
+    bridgeCurrentCharacterRig: () => ({ id: 'rig-1', boneCount: 11, partCount: 6 }),
+    bridgeStatus: () => ({ sceneCount: 1 })
+  };
+  vm.createContext(context);
+  vm.runInContext(source + '\\nglobalThis.runBridge = bridgeManualCharacterRig;', context);
+  const args = Object.fromEntries(ids.map((part, index) => [part + 'Id', 'part-' + index]));
+  const result = context.runBridge(args);
+  assert.equal(result.ok, true);
+  assert.equal(opened, 1, 'the bridge initializes the manual rig dialog when it is closed');
+  assert.deepEqual(ids.map(part => selectors[part].value), ids.map((_, index) => 'part-' + index),
+    'all six selector values are assigned after options exist');
+  assert.equal(dialog.open, false, 'the rig creation flow closes the dialog after committing');
+});
+
 test('IK bone-chain solver applies FABRIK joint angles to the connected editor bones', () => {
   const start = html.indexOf('function solveFABRIKPoints(');
   const end = html.indexOf("\ncanvas.addEventListener('pointerdown'", start);
