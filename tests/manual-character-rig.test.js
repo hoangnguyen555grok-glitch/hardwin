@@ -693,6 +693,7 @@ test('Mesh Skinning converts posed bone world coordinates directly into layer-lo
     selectedIds: [],
     matrixPoint(matrix, x, y) { return { x: matrix.a*x + matrix.c*y + matrix.e, y: matrix.b*x + matrix.d*y + matrix.f }; },
     invertMatrix(matrix) { return { a: 1, b: 0, c: 0, d: 1, e: -matrix.e, f: -matrix.f }; },
+    multiplyMatrix(left, right) { return { a:left.a*right.a+left.c*right.b,b:left.b*right.a+left.d*right.b,c:left.a*right.c+left.c*right.d,d:left.b*right.c+left.d*right.d,e:left.a*right.e+left.c*right.f+left.e,f:left.b*right.e+left.d*right.f+left.f }; },
     objectWorldMatrix(item) { return item.id === 'torso' ? layerMatrix : boneMatrix; },
     drawImageMeshTriangle(_ctx, _image, _source, destination) { triangles.push(destination); }
   };
