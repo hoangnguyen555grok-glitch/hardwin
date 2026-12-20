@@ -149,9 +149,9 @@ test('Mesh & Skinning commits all six validated meshes with normalized bounded w
     stateAt: part => ({ width: part.width, height: part.height }),
     characterCutoutDistanceToSegment: (point, start, end) => Math.hypot(point.x - start.x, point.y - start.y),
     boneTipWorld: bone => ({ x: bone.x + bone.width, y: bone.y }),
-    renderAll() { this.renderCount++; },
-    recordHistory() { this.historyCount++; },
-    toast(message) { this.lastToast = message; }
+    renderAll() { context.renderCount++; },
+    recordHistory() { context.historyCount++; },
+    toast(message) { context.lastToast = message; }
   };
   vm.createContext(context);
   vm.runInContext(source + '\nglobalThis.runMesh = createCharacterMeshSkinning;', context);
@@ -192,9 +192,9 @@ test('Mesh & Skinning rolls back by committing nothing when a later part has a m
     stateAt: part => ({ width: part.width, height: part.height }),
     characterCutoutDistanceToSegment: () => 5,
     boneTipWorld: bone => ({ x: bone.x + bone.width, y: bone.y }),
-    renderAll() { this.renderCount++; },
-    recordHistory() { this.historyCount++; },
-    toast(message) { this.lastToast = message; }
+    renderAll() { context.renderCount++; },
+    recordHistory() { context.historyCount++; },
+    toast(message) { context.lastToast = message; }
   };
   vm.createContext(context);
   vm.runInContext(source + '\nglobalThis.runMesh = createCharacterMeshSkinning;', context);
