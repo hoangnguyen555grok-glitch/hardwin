@@ -755,7 +755,7 @@ test('waveform lip sync preserves transcript viseme shapes on shared frames', ()
     easingAt: () => 'easeInOut'
   };
   vm.createContext(context);
-  vm.runInContext(source + '\\nglobalThis.write = writeFaceKey;', context);
+  vm.runInContext(source + '\nglobalThis.write = writeFaceKey;', context);
   context.write(face, 60, { mouthOpen: 0.42 });
   assert.equal(face.keys[0].state.mouthShape, 'A', 'audio amplitude updates must retain the transcript vowel viseme');
   assert.equal(face.keys[0].state.mouthOpen, 0.42, 'audio amplitude controls mouth opening');
@@ -836,7 +836,7 @@ test('video export frame counts match each scene duration without an extra termi
 });
 
 test('multi-scene export advances every frame in scene order with no gaps or extra frames', () => {
-  const source = sourceFunction('exportSceneFrameCount', 'activateSceneTimeline');
+  const source = sourceFunction('exportSceneFrameCount', 'advanceExportSceneCursor') + '\\n' + sourceFunction('advanceExportSceneCursor', 'activateSceneTimeline');
   const context = {};
   vm.createContext(context);
   vm.runInContext(source + '\nglobalThis.advance = advanceExportSceneCursor; globalThis.count = exportSceneFrameCount;', context);
