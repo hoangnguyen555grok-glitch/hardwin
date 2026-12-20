@@ -98,3 +98,8 @@ test('MCP audio controls expose validated fade-in and fade-out in frames or seco
   assert.match(editor, /\['fadeOutFrames',0,7199\]/);
   assert.match(editor, /o\[key\]=args\[key\]/);
 });
+
+test('MCP audio fade conversion reads FPS from the active editor session', () => {
+  assert.match(source, /const session = await activeEditorSession\(supabase, user\.id\);[\s\S]*?const fps = Number\(session\.editor_state\?\.fps\) \|\| 60/);
+  assert.doesNotMatch(source, /const fps = Number\(status\.editor_state\?\.fps\)/);
+});
