@@ -33,4 +33,7 @@ test('audio MCP description matches implemented GEED timeline capabilities', () 
 test('multi-step workflows stop when an action is pending, cancelled, failed or unverified', () => {
   assert.match(source, /status !== "succeeded" \|\| \(result as any\)\.verified !== true/);
   assert.match(source, /stoppedAt: index \+ 1/);
+  assert.match(source, /steps: z\.array\(z\.object\(\{/);
+  assert.match(source, /\.min\(1\)\.max\(6\)/);
+  assert.match(source, /expires_at: new Date\(Date\.now\(\) \+ 10 \* 60_000\)/);
 });
