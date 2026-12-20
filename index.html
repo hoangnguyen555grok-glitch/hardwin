@@ -3675,11 +3675,20 @@ async function drawAudioWaveform(audio,canvas){
 }
 let audioMixContext=null;
 const audioMixSources=new WeakMap();
+let audioExportMasterSettings={enabled:false,gain:1,thresholdDb:-6,ratio:2,kneeDb:12,attackSeconds:.003,releaseSeconds:.25};
 async function createAudioExportMix(players){
  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
  if(!AudioContextClass)throw new Error('Trình duyệt chưa hỗ trợ bộ trộn âm thanh Web Audio.');
  if(!audioMixContext||audioMixContext.state==='closed')audioMixContext=new AudioContextClass();
- const context=audioMixContext,destination=context.createMediaStreamDestination(),entries=[];
+ const context=audioMixContext,destination=context.createMediaStreamDestination(),entries=[],settings={...audioExportMasterSettings};
+ const masterGain=context.createGain();masterGain.gain.value=settings.gain;
+ let compressor=null;
+ if(settings.enabled){
+  compressor=context.createDynamicsCompressor();
+  compressor.threshold.value=settings.thresholdDb;compressor.ratio.value=settings.ratio;compressor.knee.value=settings.kneeDb;
+  compressor.attack.value=settings.attackSeconds;compressor.release.value=settings.releaseSeconds;
+  masterGain.connect(compressor);compressor.connect(destination);
+ }else masterGain.connect(destination);
  try{
   for(const player of [...new Set((players||[]).filter(Boolean))]){
    let entry=audioMixSources.get(player);
@@ -3689,17 +3698,19 @@ async function createAudioExportMix(players){
     entry={gain};audioMixSources.set(player,entry);
    }
    entry.gain.gain.value=Math.max(0,Math.min(1,Number(player.volume)||0));
-   entry.gain.connect(destination);entries.push(entry);
+   entry.gain.connect(masterGain);entries.push(entry);
   }
   if(context.state==='suspended')await context.resume();
   const track=destination.stream.getAudioTracks()[0];
   if(!track)throw new Error('Bộ trộn không tạo được track âm thanh đầu ra.');
-  return {stream:destination.stream,track,sourceCount:entries.length,disconnect(){
-   entries.forEach(entry=>{try{entry.gain.disconnect(destination)}catch{}});
+  return {stream:destination.stream,track,sourceCount:entries.length,masterSettings:settings,disconnect(){
+   entries.forEach(entry=>{try{entry.gain.disconnect(masterGain)}catch{}});
+   try{masterGain.disconnect()}catch{};if(compressor)try{compressor.disconnect()}catch{}
    destination.stream.getTracks().forEach(track=>{try{track.stop()}catch{}});
   }};
  }catch(error){
-  entries.forEach(entry=>{try{entry.gain.disconnect(destination)}catch{}});
+  entries.forEach(entry=>{try{entry.gain.disconnect(masterGain)}catch{}});
+  try{masterGain.disconnect()}catch{};if(compressor)try{compressor.disconnect()}catch{}
   destination.stream.getTracks().forEach(track=>{try{track.stop()}catch{}});
   throw error;
  }
@@ -5354,7 +5365,13 @@ async function bridgeAnalyzeAudioWaveform(args={}){
 function bridgeApplyAudioMix(args={}){
  const tracks=Array.isArray(args.tracks)?args.tracks:[];
  if(!tracks.length||tracks.length>80)throw new Error('Bộ trộn cần từ 1 đến 80 track.');
- const prepared=[],seen=new Set();
+ const prepared=[],seen=new Set();let nextMasterSettings=null;
+ if(args.master!==undefined){
+  const master=args.master;if(!master||typeof master!=='object'||Array.isArray(master))throw new Error('Thông số master bus phải là một object.');
+  const enabled=master.enabled===undefined?true:master.enabled;if(typeof enabled!=='boolean')throw new Error('master.enabled phải là boolean.');
+  const read=(key,current,min,max)=>{if(master[key]===undefined)return current;const value=Number(master[key]);if(!Number.isFinite(value)||value<min||value>max)throw new Error('Master '+key+' nằm ngoài giới hạn cho phép.');return value};
+  nextMasterSettings={enabled,gain:read('gain',1,0,2),thresholdDb:read('thresholdDb',-6,-30,0),ratio:read('ratio',2,1,20),kneeDb:read('kneeDb',12,0,40),attackSeconds:read('attackSeconds',.003,.001,1),releaseSeconds:read('releaseSeconds',.25,.01,2)};
+ }
  for(const item of tracks){
   if(!item||typeof item!=='object'||Array.isArray(item))throw new Error('Thông số track trộn không hợp lệ.');
   const id=String(item.layerId||''),sceneIndex=item.sceneIndex===undefined?sceneIndexCurrent():Number(item.sceneIndex);
@@ -5371,6 +5388,7 @@ function bridgeApplyAudioMix(args={}){
   if(end<=start||end>maxFrame)throw new Error('Khoảng thời gian track phải hợp lệ và nằm trong cảnh.');
   prepared.push(clean);
  }
+ if(nextMasterSettings)audioExportMasterSettings=nextMasterSettings;
  for(const item of prepared){
   const object=item.object;
   for(const key of ['volume','fadeInFrames','fadeOutFrames','audioStartFrame','inFrame','outFrame','audioOffsetFrame'])if(item[key]!==undefined)object[key]=item[key];
@@ -5379,7 +5397,7 @@ function bridgeApplyAudioMix(args={}){
   if(object.dataUrl)createAudioPlayer(object);
  }
  renderAll();recordHistory();
- return {ok:true,verified:true,updatedTracks:prepared.map(item=>({sceneIndex:item.sceneIndex,layerId:item.object.id,name:item.object.name,volume:item.object.volume??.8,fadeInFrames:item.object.fadeInFrames||0,fadeOutFrames:item.object.fadeOutFrames||0,audioStartFrame:item.object.audioStartFrame??item.object.inFrame,outFrame:item.object.outFrame})),mixing:'Web Audio export bus combines local audio tracks; timeline playback applies per-track volume and fade curves. YouTube remains browser-tab audio capture.',message:'Đã áp dụng mix cho các track được chỉ định trong một giao dịch.'};
+ return {ok:true,verified:true,updatedTracks:prepared.map(item=>({sceneIndex:item.sceneIndex,layerId:item.object.id,name:item.object.name,volume:item.object.volume??.8,fadeInFrames:item.object.fadeInFrames||0,fadeOutFrames:item.object.fadeOutFrames||0,audioStartFrame:item.object.audioStartFrame??item.object.inFrame,outFrame:item.object.outFrame})),masterSettings:{...audioExportMasterSettings},mixing:'Web Audio export bus combines local audio tracks with optional master gain and dynamics compressor; timeline playback applies per-track volume and fade curves. YouTube remains browser-tab audio capture.',message:'Đã áp dụng mix và master bus cho các track được chỉ định trong một giao dịch.'};
 }
 function sceneIndexCurrent(){return sceneIndex}
 async function bridgeGenerateVoiceTrack(args={}){
@@ -5724,7 +5742,7 @@ function validateBrowserAgentAction(action){
  switch(action.tool){
   case 'generateVoiceTrack':{const value=text('text',5000,true),speed=number('speed',.75,1.25),steps=number('steps',8,24);if(steps!==undefined&&(!Number.isInteger(steps)||![8,16,24].includes(steps)))throw new Error('TTS steps phải là 8, 16 hoặc 24.');return {tool:action.tool,args:{text:value,speed:speed===undefined?1.05:speed,steps:steps===undefined?8:steps}};}
   case 'analyzeAudioWaveform':{const id=layerId(args.layerId),buckets=number('buckets',32,1024);if(buckets!==undefined&&!Number.isInteger(buckets))throw new Error('Số điểm waveform phải là số nguyên.');return {tool:action.tool,args:{layerId:id,buckets:buckets===undefined?240:buckets}};}
-  case 'applyAudioMix':{if(!Array.isArray(args.tracks)||args.tracks.length<1||args.tracks.length>80)throw new Error('Mix cần từ 1 đến 80 track.');return {tool:action.tool,args:{tracks:args.tracks}};}
+  case 'applyAudioMix':{if(!Array.isArray(args.tracks)||args.tracks.length<1||args.tracks.length>80)throw new Error('Mix cần từ 1 đến 80 track.');return {tool:action.tool,args:{tracks:args.tracks,...(args.master!==undefined?{master:args.master}:{})}};}
   case 'addAudioUrlTrack':{
     const url=text('url',2000,true);let parsed;try{parsed=new URL(url)}catch{throw new Error('Liên kết âm thanh không hợp lệ.')}
     if(parsed.protocol!=='https:'||parsed.username||parsed.password)throw new Error('Chỉ chấp nhận liên kết âm thanh HTTPS công khai.');
@@ -6202,7 +6220,7 @@ async function runAgentEditorAction(rawAction){
  else if(action.tool==='setFrame')verified=after.currentFrame===action.args.frame;
  else if(action.tool==='deleteSelected')verified=before.selectedCount>0&&after.layerCount===before.layerCount-before.selectedCount;
  if(!verified)throw new Error('Editor chưa xác nhận được kết quả của thao tác '+action.tool+'. Mình đã dừng để tránh báo sai.');
- return {tool:action.tool,verified:true,result:result?{ok:result.ok===true,created:result.created||null,cropped:result.cropped||null,solvedBoneIds:result.solvedBoneIds||null,actualTip:result.actualTip||null,trackId:result.trackId||null,name:result.name||null,durationSeconds:result.durationSeconds??null,sampleRate:result.sampleRate??null,backend:result.backend||null,provider:result.provider||null,characters:result.characters??null,layerId:result.layerId||null,samples:result.samples||null,channels:result.channels??null,fps:result.fps??null,startFrame:result.startFrame??null,endFrame:result.endFrame??null,updatedTracks:result.updatedTracks||null,mixing:result.mixing||null,message:result.message||null}:null,before,after};
+ return {tool:action.tool,verified:true,result:result?{ok:result.ok===true,created:result.created||null,cropped:result.cropped||null,solvedBoneIds:result.solvedBoneIds||null,actualTip:result.actualTip||null,trackId:result.trackId||null,name:result.name||null,durationSeconds:result.durationSeconds??null,sampleRate:result.sampleRate??null,backend:result.backend||null,provider:result.provider||null,characters:result.characters??null,layerId:result.layerId||null,samples:result.samples||null,channels:result.channels??null,fps:result.fps??null,startFrame:result.startFrame??null,endFrame:result.endFrame??null,updatedTracks:result.updatedTracks||null,masterSettings:result.masterSettings||null,mixing:result.mixing||null,message:result.message||null}:null,before,after};
 }
 function setAgentBusy(busy){
  aiAgentBusy=busy;
