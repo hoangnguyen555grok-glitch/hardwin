@@ -250,13 +250,18 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
         height: video.videoHeight,
         size: await fetch(video.currentSrc).then(response => response.blob()).then(blob => blob.size),
         audioInfo: document.getElementById('videoPreviewAudioInfo').textContent,
-        videoInfo: document.getElementById('videoPreviewInfo').textContent
+        videoInfo: document.getElementById('videoPreviewInfo').textContent,
+        exportTrace: window.__geedLastExportSceneTrace || [],
+        exportFps: window.__geedLastExportFps || 0
       };
     });
     assert.ok(preview.width >= 640 && preview.height >= 360 && preview.size > 10000,
       'exported video contains encoded frames at a valid resolution');
     assert.match(preview.audioInfo, /Có 1 track âm thanh/);
     assert.match(preview.videoInfo, /WebM|MP4/);
+    assert.deepEqual(preview.exportTrace.map(item => item.index), [0, 1],
+      'the exporter renders every scene exactly once and in order: ' + JSON.stringify(preview.exportTrace));
+    assert.ok(preview.exportFps >= 1 && preview.exportFps <= 24, 'the preview reports a valid effective export frame rate');
 
     const playback = await page.evaluate(async sceneDurations => {
       const video = document.getElementById('finishedVideo');
