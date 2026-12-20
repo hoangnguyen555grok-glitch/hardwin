@@ -77,5 +77,6 @@ test('community images with a public thumbnail can be inserted as preview layers
 
 test('no private uploads, storage APIs or database writes are introduced', () => {
   assert.doesNotMatch(script, /localStorage|indexedDB|supabase|R2/);
-  assert.doesNotMatch(page, /supabase|storage\/v1|upload\.do/i);
+  // The community page may load the shared Supabase Auth client; forbid storage uploads, not authentication.
+  assert.doesNotMatch(page, /storage\/v1|upload\.do/i);
 });

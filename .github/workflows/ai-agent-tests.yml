@@ -20,4 +20,4 @@ jobs:
         with:
           node-version: 20
       - name: Run AI agent and editor regression tests
-        run: node --test tests/ai-agent.test.js tests/sprite-sheet-animation.test.js tests/private-material-editor.test.js tests/geed-mcp-tools.test.js
+        run: node --test tests/ai-agent.test.js tests/sprite-sheet-animation.test.js tests/private-material-editor.test.js tests/geed-mcp-tools.test.js tests/geed-resource-controls.test.js
