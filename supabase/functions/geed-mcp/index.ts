@@ -478,7 +478,7 @@ function createServer(req: Request, supabase: any, user: any) {
 
   server.registerTool("generate_voice_track", {
     title: "Generate a local Vietnamese voice track",
-    description: "Generate Vietnamese narration with the local Phương Linh KorvaTTS engine in the signed-in GEED browser and insert the WAV as a normal audio timeline layer. Text is processed in the browser, not sent to an external TTS provider. The first use downloads the ONNX model into browser memory (the largest model file is about 256 MB); it is not saved to local disk. Supports up to 5,000 characters, speed 0.75–1.25, and 8/16/24 denoising steps. Long generations may return pending; check get_editor_action_result.",
+    description: "Generate Vietnamese narration with the local Phương Linh KorvaTTS engine in the signed-in GEED browser and insert the WAV as a normal audio timeline layer. The text is passed through the authenticated Supabase MCP command queue (temporary command row expires after 24 hours); synthesis runs locally in the signed-in browser and is not sent to a third-party TTS provider. The first use fetches ONNX model files with cache disabled into browser memory (largest model about 256 MB); no model file is saved to local disk or browser cache. The generated WAV uses a temporary IndexedDB handoff (15-minute expiry) before becoming a normal GEED audio layer. Supports up to 5,000 characters, speed 0.75–1.25, and 8/16/24 denoising steps. Long generations may return pending; check get_editor_action_result.",
     inputSchema: z.object({
       text: z.string().trim().min(1).max(5000),
       speed: z.number().min(0.75).max(1.25).optional().default(1.05),
