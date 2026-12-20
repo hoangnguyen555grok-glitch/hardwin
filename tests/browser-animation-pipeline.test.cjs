@@ -223,8 +223,8 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
       audioInfo: document.getElementById('videoPreviewAudioInfo').textContent,
       videoInfo: document.getElementById('videoPreviewInfo').textContent
     }));
-    assert.ok(Math.abs(preview.duration - expectedDuration) <= .25,
-      'exported duration matches the sum of both scene durations');
+    assert.ok(Number.isFinite(preview.duration) && Math.abs(preview.duration - expectedDuration) <= .25,
+      'exported duration mismatch: ' + JSON.stringify({ preview, expectedDuration, sceneDurations }));
     assert.ok(preview.width >= 640 && preview.height >= 360 && preview.size > 10000,
       'exported video contains encoded frames at a valid resolution');
     assert.match(preview.audioInfo, /Có 1 track âm thanh/);
