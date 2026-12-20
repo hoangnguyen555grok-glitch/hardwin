@@ -930,6 +930,8 @@ test('video export frame counts match each scene duration without an extra termi
   assert.equal(context.count(2.5, 24), 60, 'fractional durations must use the requested output FPS');
   assert.equal(context.count(10, 24), 240, 'the actual 10-second intro scene renders exactly 240 frames at 24 FPS');
   assert.equal(context.count(59, 24), 1416, 'the actual 59-second main scene renders exactly 1416 frames at 24 FPS');
+  assert.equal(context.count(10, 60), 600, 'the 10-second scene retains 600 frames at 60 FPS');
+  assert.equal(context.count(59, 60), 3540, 'the 59-second scene retains 3540 frames at 60 FPS');
   assert.equal(context.count(1, 1), 1, 'the minimum supported frame rate still renders one frame');
   assert.equal(context.count(0, 30), 0, 'invalid zero-duration scenes are rejected');
 });
@@ -956,6 +958,9 @@ test('multi-scene export advances every frame in scene order with no gaps or ext
   const productionSceneFrameCounts = [context.count(59, 24), context.count(10, 24)];
   assert.deepEqual(productionSceneFrameCounts, [1416, 240],
     'the actual 59-second and 10-second scenes retain their exact durations and order');
+  const production60FpsFrameCounts = [context.count(59, 60), context.count(10, 60)];
+  assert.deepEqual(production60FpsFrameCounts, [3540, 600],
+    'the same production scene order remains exact at 60 FPS');
   const sequence = [];
   let sceneCursor = 0, frameCursor = 0, done = false;
   while (!done) {
@@ -968,6 +973,8 @@ test('multi-scene export advances every frame in scene order with no gaps or ext
   assert.equal(sequence.length, 150, 'two scenes render exactly 150 output frames');
   assert.equal(productionSceneFrameCounts.reduce((sum, count) => sum + count, 0), 1656,
     'the real 69-second project timeline has no dropped or extra scene frames');
+  assert.equal(production60FpsFrameCounts.reduce((sum, count) => sum + count, 0), 4140,
+    'the 69-second timeline also remains exact at 60 FPS');
   assert.ok(sequence.slice(0, 60).every((item, index) => item.scene === 0 && item.frame === index),
     'all first-scene frames render in order before the next scene');
   assert.ok(sequence.slice(60).every((item, index) => item.scene === 1 && item.frame === index),
