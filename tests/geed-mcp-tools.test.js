@@ -63,6 +63,12 @@ test('GEED MCP supports safe YouTube URL parsing and public HTTPS audio links', 
   assert.match(editor, /if\(action\.tool==='addAudioUrlTrack'\)verified=/);
 });
 
+test('MCP recognizes unlabeled private image URLs as insertable materials', () => {
+  assert.ok(source.includes('function isImageMaterialUrl(value: unknown): boolean'));
+  assert.ok(source.includes('isImageMaterialUrl(item.previewUrl)'));
+  assert.ok(source.includes('isImageMaterialUrl(item.fileUrl)'));
+  assert.ok(source.includes('canInsertIntoStudio: ('));
+});
 test('audio capability documentation distinguishes linked YouTube from downloaded audio', () => {
   assert.match(docs, /does not download or extract a standalone audio file/);
   assert.match(docs, /waveform editing, multitrack mixing\/mastering, or direct TTS generation/);
