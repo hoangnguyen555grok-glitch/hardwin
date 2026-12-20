@@ -93,10 +93,22 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
       }, { id: imageIds[part], x, y, width, height });
     }
 
-    const rig = await page.evaluate(ids => window.GeedHardwinBridge.manualCharacterRig({
-      headId: ids.head, torsoId: ids.torso, leftArmId: ids.leftArm,
-      rightArmId: ids.rightArm, leftLegId: ids.leftLeg, rightLegId: ids.rightLeg
-    }), imageIds);
+    const rigAttempt = await page.evaluate(ids => {
+      try {
+        return { ok: true, result: window.GeedHardwinBridge.manualCharacterRig({
+          headId: ids.head, torsoId: ids.torso, leftArmId: ids.leftArm,
+          rightArmId: ids.rightArm, leftLegId: ids.leftLeg, rightLegId: ids.rightLeg
+        }) };
+      } catch (error) {
+        return {
+          ok: false, error: error.message,
+          toast: document.getElementById('toast')?.textContent || '',
+          layers: window.GeedHardwinBridge.getStatus().layers
+        };
+      }
+    }, imageIds);
+    assert.equal(rigAttempt.ok, true, 'manual rig diagnostic: ' + JSON.stringify(rigAttempt));
+    const rig = rigAttempt.result;
     assert.equal(rig.created.partCount, 6);
     assert.equal(rig.created.boneCount, 11);
 
