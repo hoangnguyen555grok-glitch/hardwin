@@ -108,6 +108,23 @@ button,input,select{font:inherit}button{border:1px solid var(--line);background:
 @media(max-width:700px){.image-editor-modal{padding:5px}.image-editor-window{width:100%;height:98vh}.image-editor-toolbar{gap:5px;padding:7px}.image-editor-workspace{padding:7px}.image-editor-foot{flex-wrap:wrap}}
 
 
+/* Image editor layout repair: keep the full image reachable and actions visible. */
+.image-editor-modal{z-index:2147483000}
+.image-editor-window{min-height:0}
+.image-editor-head{flex:0 0 auto}
+.image-editor-toolbar{flex:0 0 auto;max-height:28vh;overflow-y:auto;overscroll-behavior:contain;align-content:flex-start}
+.image-editor-workspace{display:flex;flex:1 1 auto;min-width:0;min-height:0;align-items:flex-start;justify-content:center;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.image-editor-canvas-wrap{display:block;flex:0 0 auto;width:max-content;height:max-content;max-width:none;max-height:none;overflow:visible}
+#imageEditorCanvas{display:block;max-width:none;max-height:none;flex:none}
+.image-editor-foot{flex:0 0 auto;position:relative;z-index:2;box-shadow:0 -8px 20px #0005}
+@media(max-width:700px){
+ .image-editor-modal{padding:4px}
+ .image-editor-window{width:100%;height:calc(100dvh - 8px);max-height:calc(100dvh - 8px)}
+ .image-editor-toolbar{max-height:30vh;overflow-y:auto}
+ .image-editor-workspace{justify-content:flex-start;padding:8px}
+ .image-editor-foot{position:sticky;bottom:0;flex-wrap:wrap}
+}
+
 /* Google account menu, profile dialog and editor shortcuts */
 .account-area{position:relative;display:flex;align-items:center;gap:10px;min-width:0}
 .account-status{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9eacc0;font-size:11px}
