@@ -594,7 +594,7 @@ test('IK FABRIK solver preserves the root and every segment length for reachable
 
 test('Mesh Skinning converts posed bone world coordinates directly into layer-local draw coordinates', () => {
   const start = html.indexOf('function drawCharacterSkinnedMesh(');
-  const end = html.indexOf('\nfunction addCharacterRigKeyframe(', start);
+  const end = html.indexOf('\nfunction activateCharacterIK(', start);
   assert.ok(start >= 0 && end > start, 'skinned mesh renderer exists');
   const source = html.slice(start, end);
   const identity = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
