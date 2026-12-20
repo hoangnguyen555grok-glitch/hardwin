@@ -11,7 +11,9 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
   });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const pageErrors = [];
+  const consoleErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
 
   try {
     await page.addInitScript(() => {
@@ -19,14 +21,17 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
     });
     await page.goto('http://127.0.0.1:4173/index.html', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#stage', { state: 'visible', timeout: 20000 });
-    await page.waitForFunction(() =>
-      typeof makeObject === 'function' &&
-      typeof createManualCharacterRig === 'function' &&
-      typeof createCharacterMeshSkinning === 'function' &&
-      typeof exportVideo === 'function',
-      null,
-      { timeout: 15000 }
-    );
+    const runtime = await page.evaluate(() => ({
+      readyState: document.readyState,
+      title: document.title,
+      makeObject: typeof makeObject,
+      createManualCharacterRig: typeof createManualCharacterRig,
+      createCharacterMeshSkinning: typeof createCharacterMeshSkinning,
+      exportVideo: typeof exportVideo,
+      inlineScripts: [...document.scripts].map(script => ({ type: script.type, src: script.src || 'inline' }))
+    }));
+    assert.equal(runtime.makeObject, 'function',
+      'editor runtime must initialize: ' + JSON.stringify({ runtime, pageErrors, consoleErrors }));
 
     const setup = await page.evaluate(async () => {
       sceneIndex = 0;
