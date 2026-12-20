@@ -118,6 +118,14 @@ test('each durable workflow MCP tool is registered with its own name and callbac
 });
 
 
+test('manual rig is available through the authenticated GEED MCP character tool', () => {
+  assert.match(source, /"manualCharacterRig", "autoSkeleton"/);
+  assert.match(source, /manual_rig: a => action\("manualCharacterRig", a\)/);
+  const editor = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(editor, /function bridgeManualCharacterRig\(args=\{\}\)/);
+  assert.match(editor, /case 'manualCharacterRig':result=window\.GeedHardwinBridge\.manualCharacterRig\(action\.args\)/);
+});
+
 test('Auto Skeleton accepts a short stylized neck without weakening other joint validation', () => {
   const editor = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.match(editor, /function characterCutoutCreateBone\(name,start,end,parent,characterId,rigId,minLength=8\)/);
