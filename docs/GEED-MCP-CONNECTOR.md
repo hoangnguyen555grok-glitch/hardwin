@@ -111,3 +111,20 @@ Deleting selected layers still opens GEED's in-editor confirmation dialog. Expor
 ## Deployment
 
 The Edge Function name is `geed-mcp` in Supabase project `rdzitdoarrfjugzogkrf`. Its gateway `verify_jwt` is false only because the MCP OAuth protected-resource middleware must serve discovery; user authentication is enforced by the function middleware on every MCP request.
+
+
+### Human-style workflow and media insertion
+
+New discovery tools:
+- `get_editor_capabilities` describes supported operations and the recommended inspect → find materials → insert → edit → verify workflow.
+- `search_my_materials` filters the signed-in user's Notion library by name, type, role and tags and returns safe material IDs/eligibility metadata.
+
+Audio input:
+- `manage_audio_tracks` → `add_youtube_track` accepts a pasted YouTube URL or an 11-character video ID. Supported URL forms include watch, youtu.be, Shorts, embed and live. GEED creates an embedded YouTube timeline track; it does not download or extract a standalone audio file.
+- `manage_audio_tracks` → `add_audio_url` accepts a public HTTPS audio-file URL and adds it as a linked audio timeline clip. It does not duplicate the source file in GEED.
+- `insert_materials_into_studio` → `add_private_audio_or_voice` inserts supported private Notion audio, music, voiceover and sound-effect materials. `add_community_asset` inserts approved community images or audio.
+- Existing audio editing supports clip splitting at the playhead, volume, start frame, in/out frame and synchronized playback.
+
+Limitations are explicit: GEED does not currently expose waveform editing, multitrack mixing/mastering, or direct TTS generation through MCP. A TTS file already saved as a supported Notion audio material can be inserted with `add_private_audio_or_voice`. Local file upload from ChatGPT is not implemented by this MCP bridge.
+
+The browser bridge now accepts only public HTTPS audio URLs and rejects YouTube domains from the generic audio URL operation; use the dedicated YouTube operation for those.
