@@ -284,8 +284,8 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
             mouthStart[index + 1] !== mouthEnd[index + 1] ||
             mouthStart[index + 2] !== mouthEnd[index + 2]) mouthDiff++;
       }
-      const firstSceneTime = Math.max(.75, sceneDurations[0] / 2);
-      const secondSceneTime = sceneDurations[0] + sceneDurations[1] / 2;
+      const firstSceneTime = Math.max(.12, video.duration * .25);
+      const secondSceneTime = video.duration * .75;
       await waitUntil(firstSceneTime);
       const firstScenePixel = pixel();
       await waitUntil(secondSceneTime);
