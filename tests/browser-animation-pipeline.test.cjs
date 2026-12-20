@@ -287,7 +287,11 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
           const sample = context.getImageData(0, 0, 8, 8).data;
           let checksum = 0;
           for (let index = 0; index < sample.length; index += 4) checksum += sample[index] + sample[index + 1] + sample[index + 2];
-          frameAudit.push({ mediaTime: metadata.mediaTime, checksum });
+          const marker = Array.from(context.getImageData(90, 90, 1, 1).data);
+          const mouth = context.getImageData(300, 55, 40, 45).data;
+          let mouthChecksum = 0;
+          for (let index = 0; index < mouth.length; index += 4) mouthChecksum += mouth[index] + mouth[index + 1] + mouth[index + 2];
+          frameAudit.push({ mediaTime: metadata.mediaTime, checksum, marker, mouthChecksum });
           auditNextFrame();
         });
       };
@@ -358,6 +362,10 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
     assert.ok(playback.frameAudit.length >= 2, 'the complete exported film presents multiple decoded frames');
     assert.ok(playback.frameAudit.every((item, index, all) => index === 0 || item.mediaTime >= all[index - 1].mediaTime),
       'decoded film frames remain in chronological order');
+    const redFrame = playback.frameAudit.find(item => item.marker[0] > item.marker[2] * 1.5);
+    const blueFrame = playback.frameAudit.find(item => item.marker[2] > item.marker[0] * 1.5);
+    assert.ok(redFrame && blueFrame, 'the decoded film contains both scene markers in its frame stream');
+    assert.ok(redFrame.mediaTime < blueFrame.mediaTime, 'the second scene appears after the first in the exported film');
     assert.deepEqual(pageErrors, [], 'the browser pipeline has no uncaught JavaScript errors');
   } finally {
     await browser.close();
