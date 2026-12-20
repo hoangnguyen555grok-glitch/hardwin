@@ -25,11 +25,21 @@ test('grouped tools dispatch only through the existing validated editor action q
   assert.match(source, /current\.result\?\.verified === true/);
 });
 
-test('audio MCP description matches implemented GEED timeline capabilities', () => {
-  assert.match(source, /audioStartFrame/);
-  assert.match(source, /volume/);
-  assert.match(source, /waveform editing/);
-  assert.match(docs, /does not claim to edit waveforms/);
+test('audio MCP exposes local TTS, waveform analysis and validated multitrack mixing', () => {
+  assert.match(source, /generate_voice_track/);
+  assert.match(source, /get_audio_waveform/);
+  assert.match(source, /mix_tracks: a => action\("applyAudioMix", a\)/);
+  assert.match(source, /waveform display and analysis/);
+  assert.match(source, /local Phương Linh text-to-speech/);
+  assert.match(docs, /generate_voice_track/);
+  assert.match(docs, /get_audio_waveform/);
+  assert.match(docs, /mix_tracks/);
+  assert.match(docs, /not a full mastering suite/);
+  const editor = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(editor, /function bridgeGenerateVoiceTrack/);
+  assert.match(editor, /function bridgeAnalyzeAudioWaveform/);
+  assert.match(editor, /function bridgeApplyAudioMix/);
+  assert.match(editor, /className='audio-waveform'/);
 });
 
 test('GEED MCP workflows are durable, resumable and not capped at six actions', () => {
