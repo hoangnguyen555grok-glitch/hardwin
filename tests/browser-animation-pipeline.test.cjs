@@ -203,22 +203,6 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
     }));
     await page.locator('#audioInput').setInputFiles({ name: 'scene-two-voice.wav', mimeType: 'audio/wav', buffer: voiceWav });
     await page.waitForFunction(() => window.GeedHardwinBridge.getStatus().audioTracks.length === 1);
-    const sceneInventory = await page.evaluate(() => {
-      const select = document.getElementById('sceneSelect');
-      const read = index => {
-        select.value = String(index);
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-        const status = window.GeedHardwinBridge.getStatus();
-        return { index: status.sceneIndex, name: status.scene,
-          layers: status.layers.map(layer => ({ name: layer.name, type: layer.type, color: layer.color })) };
-      };
-      return [read(0), read(1)];
-    });
-    assert.ok(sceneInventory[0].layers.some(layer => layer.name === 'Scene one marker' && layer.color === '#ff2020'),
-      'the first scene retains its red marker: ' + JSON.stringify(sceneInventory));
-    assert.ok(sceneInventory[1].layers.some(layer => layer.name === 'Scene two marker' && layer.color === '#203cff'),
-      'the second scene retains its blue marker: ' + JSON.stringify(sceneInventory));
-
     const projectStatus = await page.evaluate(() => window.GeedHardwinBridge.getStatus());
     assert.equal(projectStatus.sceneCount, 2);
     const sceneDurations = projectStatus.sceneDurations.map(item => item.durationSeconds);
@@ -262,6 +246,8 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
     assert.match(preview.videoInfo, /WebM|MP4/);
     assert.deepEqual(preview.exportTrace.map(item => item.index), [0, 1],
       'the exporter renders every scene exactly once and in order: ' + JSON.stringify(preview.exportTrace));
+    assert.ok(preview.exportTrace[0].markers.some(item => item.name === 'Scene one marker' && item.color === '#ff2020'));
+    assert.ok(preview.exportTrace[1].markers.some(item => item.name === 'Scene two marker' && item.color === '#203cff'));
     assert.ok(preview.exportFps >= 1 && preview.exportFps <= 24, 'the preview reports a valid effective export frame rate');
 
     const playback = await page.evaluate(async sceneDurations => {
