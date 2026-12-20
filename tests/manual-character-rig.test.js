@@ -592,6 +592,39 @@ test('IK FABRIK solver preserves the root and every segment length for reachable
   });
 });
 
+test('SRT and VTT cues generate Vietnamese visemes at the voice track timeline offset', () => {
+  const start = html.indexOf('function parseSubtitleTimestamp(');
+  const end = html.indexOf('\\nfunction bindFaceRigInspector(', start);
+  assert.ok(start >= 0 && end > start, 'subtitle timing and viseme helpers exist');
+  const source = html.slice(start, end);
+  const audio = { id: 'voice-track', type: 'audio', audioStartFrame: 30, audioOffsetFrame: 0, outFrame: 330 };
+  const face = { type: 'face', keys: [] };
+  const context = {
+    FPS: 60,
+    MAX: 600,
+    objects: () => [audio],
+    writeFaceKey(target, frame, state) {
+      const existing = target.keys.find(key => key.frame === frame);
+      if (existing) existing.state = { ...existing.state, ...state };
+      else target.keys.push({ frame, state: { ...state } });
+    },
+    renderAll() {},
+    recordHistory() {},
+    toast() {}
+  };
+  vm.createContext(context);
+  vm.runInContext(source + '\\nglobalThis.create = createSubtitleVisemeKeys;', context);
+  const subtitles = '1\\n00:00:00,500 --> 00:00:01,500\\nMình đang thử nghiệm.\\n\\nWEBVTT\\n\\n00:00:01.500 --> 00:00:02.000\\nXin chào.';
+  const result = context.create(face, audio.id, subtitles);
+  assert.equal(result.cues, 2, 'both timestamped subtitle cues are used');
+  assert.equal(result.startFrame, 60, 'subtitle timing begins at the voice track start plus cue offset');
+  assert.equal(result.endFrame, 150, 'the final viseme ends at the second cue boundary');
+  assert.ok(face.keys.some(key => key.frame === 60), 'the first viseme is placed on the timeline');
+  assert.ok(face.keys.some(key => key.frame === 150), 'the final closed-mouth keyframe is placed on the timeline');
+  assert.ok(face.keys.every(key => key.frame >= 60 && key.frame <= 150), 'no viseme is written outside the timed cues');
+  assert.ok(face.keys.every((key, index, keys) => index === 0 || keys[index - 1].frame <= key.frame), 'viseme keyframes remain sorted');
+});
+
 test('video export frame counts match each scene duration without an extra terminal frame', () => {
   const source = sourceFunction('exportSceneFrameCount', 'activateSceneTimeline');
   const context = {};
