@@ -786,8 +786,8 @@ test('audio export mixes multiple voice and music players into one synchronized 
   assert.equal(mix.sourceCount, 2, 'duplicate player references are included only once');
   assert.equal(mix.stream.getAudioTracks().length, 1, 'the recorder receives one mixed audio track');
   assert.equal(context.audioMixContext.sources.length, 2, 'voice and music both feed the mixer');
-  assert.deepEqual(context.audioMixContext.gains.slice(0, 2).map(node => node.gain.value), [0.7, 0.35]);
-  assert.equal(context.audioMixContext.gains[2].gain.value, 1.1, 'master output gain is applied after per-track gains');
+  assert.deepEqual(context.audioMixContext.gains.slice(1).map(node => node.gain.value), [0.7, 0.35]);
+  assert.equal(context.audioMixContext.gains[0].gain.value, 1.1, 'master output gain is applied after per-track gains');
   assert.equal(context.audioMixContext.compressor.threshold.value, -6);
   assert.equal(context.audioMixContext.compressor.ratio.value, 3);
   assert.equal(mix.masterSettings.enabled, true);
@@ -795,9 +795,9 @@ test('audio export mixes multiple voice and music players into one synchronized 
   assert.equal(context.audioMixContext.gains[0].gain.value, 0.2, 'timeline volume automation reaches the voice mixer gain');
   mix.disconnect();
   assert.equal(mix.stream.getAudioTracks()[0].stopped, true, 'the mixed stream is released after export');
-  assert.equal(context.audioMixContext.gains.slice(0, 2).every(node => node.connected.length === 1), true,
+  assert.equal(context.audioMixContext.gains.slice(1).every(node => node.connected.length === 1), true,
     'per-track gains remain connected to live speaker output after export cleanup');
-  assert.equal(context.audioMixContext.gains[2].connected.length, 0, 'the temporary master bus is disconnected after export');
+  assert.equal(context.audioMixContext.gains[0].connected.length, 0, 'the temporary master bus is disconnected after export');
 });
 
 test('audio playback honors clip offsets, fades, and scene end boundaries', () => {
