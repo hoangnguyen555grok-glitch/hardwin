@@ -118,6 +118,28 @@ test('each durable workflow MCP tool is registered with its own name and callbac
 });
 
 
+test('all character motion presets and duration-aware speech are exposed through MCP', () => {
+  const editor = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(editor, /'stand','walk','run','jump','wave','dance','crouch','breathe','nod','lookaround','speak'/);
+  assert.match(editor, /Number\.isInteger\(durationFrames\).*agentSnapshot\(\)\.maxFrame/);
+  assert.match(editor, /breathe:\{frames:\[0,8,16,24,32\]/);
+  assert.match(editor, /lookAround:\{frames:\[0,8,16,24,32,40\]/);
+  assert.match(editor, /speak:\{frames:\[0,6,12,18,24,30,36,42,48,54,60\]/);
+  assert.match(editor, /const requestedDuration=Number\(options\.durationFrames\),schedule=Number\.isFinite\(requestedDuration\)&&requestedDuration>0\?buildMotionFrameSchedule\(spec\.frames,requestedDuration\)/);
+  assert.match(editor, /const schedule=durationFrames\?buildMotionFrameSchedule\(offsets,durationFrames\)/);
+  assert.match(editor, /applyCharacterMotionPreset\(preset,\{durationFrames\}\)/);
+  assert.match(editor, /requestedPreset==='lookaround'\?'lookAround':requestedPreset/);
+  assert.match(source, /motion_preset \(preset stand\/walk\/run\/jump\/wave\/dance\/crouch\/breathe\/nod\/lookAround\/speak, optional durationFrames\)/);
+});
+
+test('manual rig is available through the authenticated GEED MCP character tool', () => {
+  assert.match(source, /"manualCharacterRig", "autoSkeleton"/);
+  assert.match(source, /manual_rig: a => action\("manualCharacterRig", a\)/);
+  const editor = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(editor, /function bridgeManualCharacterRig\(args=\{\}\)/);
+  assert.match(editor, /case 'manualCharacterRig':result=window\.GeedHardwinBridge\.manualCharacterRig\(action\.args\)/);
+});
+
 test('Auto Skeleton accepts a short stylized neck without weakening other joint validation', () => {
   const editor = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.match(editor, /function characterCutoutCreateBone\(name,start,end,parent,characterId,rigId,minLength=8\)/);

@@ -39,8 +39,8 @@ test('private image URLs remain alive while live layers or undo snapshots refere
 
 test('private image URL pruning is wired to undo-history truncation and redo-branch removal', () => {
   assert.match(editor, /const droppedFuture=historyIndex<history\.length-1/);
-  assert.match(editor, /trimmed=false;while\(history\.length>1[\s\S]*?trimmed=true/);
-  assert.match(editor, /if\(droppedFuture\|\|trimmed\)prunePrivateMaterialObjectUrls\(\)/);
+  assert.match(editor, /let historyChars=history\.reduce[\s\S]*?trimmed=true/);
+  assert.match(editor, /if\(droppedFuture\|\|trimmed\)\{pruneHistoryAssetStore\(\);prunePrivateMaterialObjectUrls\(\)\}/);
 });
 
 test('failed private-material insertion releases URLs that are no longer referenced', () => {

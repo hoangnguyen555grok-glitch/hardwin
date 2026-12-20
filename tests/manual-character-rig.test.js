@@ -1,0 +1,193 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+
+function sourceFunction(name, nextName) {
+  const start = html.indexOf('function ' + name + '(');
+  const end = html.indexOf('\nfunction ' + nextName + '(', start);
+  assert.ok(start >= 0 && end > start, name + ' source block exists');
+  return html.slice(start, end);
+}
+
+test('project load repairs duplicate and missing layer IDs without deleting objects', () => {
+  const source = sourceFunction('normalizeSceneObjectIds', 'applyProject');
+  let next = 900;
+  const context = { uid: () => 'obj-' + next++ };
+  vm.createContext(context);
+  vm.runInContext(source + '\nglobalThis.normalize = normalizeSceneObjectIds;', context);
+
+  const hiddenBackup = { id: 'obj-177', name: 'source backup', visible: false };
+  const visibleTorso = { id: 'obj-177', name: 'torso', visible: true };
+  const missingId = { name: 'unnamed image', visible: true };
+  const secondSceneDuplicate = { id: 'obj-177', name: 'another scene object', visible: true };
+  const scenes = [{ objects: [hiddenBackup, visibleTorso, missingId] }, { objects: [secondSceneDuplicate] }];
+  const selected = context.normalize(scenes);
+
+  assert.equal(scenes[0].objects.length, 3, 'all original layers remain');
+  assert.equal(hiddenBackup.id, 'obj-177', 'first ID keeps legacy reference behavior');
+  assert.notEqual(visibleTorso.id, hiddenBackup.id, 'duplicate receives a unique ID');
+  assert.equal(missingId.id, 'obj-901', 'missing ID is generated after duplicate repair');
+  assert.equal(secondSceneDuplicate.id, 'obj-177', 'ID scope is per scene');
+  assert.equal(selected.get('obj-177'), visibleTorso.id, 'ambiguous selection prefers visible duplicate');
+  assert.equal(new Set(scenes[0].objects.map(item => item.id)).size, 3);
+});
+
+test('project restore applies repaired selection IDs to the active scene', () => {
+  const source = sourceFunction('applyProject', 'travelHistory');
+  assert.match(source, /const repairedSelectionIds=normalizeSceneObjectIds\(scenes\)/);
+  assert.match(source, /repairedSelectionIds\.get\(data\.selectedId\)\|\|data\.selectedId/);
+  assert.match(source, /repairedSelectionIds\.get\(id\)\|\|id/);
+});
+
+test('manual rig picker excludes hidden, mask and source-backup images and prefers semantic part metadata', () => {
+  const source = sourceFunction('openManualCharacterRig', 'createManualCharacterRig');
+  assert.match(source, /item\.type==='image'&&item\.visible!==false&&!item\.isMask&&!item\.cutoutSourceBackup/);
+  assert.match(source, /images\.find\(item=>item\.characterPart===partKey\)\|\|images\.find\(item=>pattern\.test/);
+});
+
+test('manual rig validates six distinct visible unlocked image parts and builds an 11-bone hierarchy', () => {
+  const source = sourceFunction('createManualCharacterRig', 'createCharacterAutoSkeleton');
+  assert.match(source, /new Set\(ids\)\.size!==6/);
+  assert.match(source, /images\.find\(item=>item\.id===id\)/);
+  assert.match(source, /item\.locked\|\|item\.isMask\|\|item\.cutoutSourceBackup/);
+  assert.equal([...source.matchAll(/\bmake\('/g)].length, 3, 'spine, neck and head are created directly');
+  for (const chain of ["make(side+'UpperArm'", "make(side+'Forearm'", "make(side+'Thigh'", "make(side+'Shin'"]) assert.ok(source.includes(chain));
+  for (const call of ["arm('left'", "arm('right'", "leg('left'", "leg('right'"]) assert.ok(source.includes(call));
+  for (const part of ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg']) {
+    assert.ok(source.includes(part + ':['), 'rig binds ' + part);
+  }
+  assert.match(source, /part\.characterRig=rig;part\.characterRigId=rigId/);
+  assert.match(source, /Manual Cartoon Rig hoàn tất · 11 xương · 6 layer đã gắn/);
+});
+
+test('manual rig edits preserve original source assets and retain undo history', () => {
+  const source = sourceFunction('createManualCharacterRig', 'createCharacterAutoSkeleton');
+  assert.match(source, /recordHistory\(\)/);
+  assert.doesNotMatch(source, /removeObjectsByIds|\.filter\([^\n]*cutoutSourceBackup[^\n]*\)\.forEach/);
+});
+
+test('MediaPipe face detector uses the published BlazeFace short-range model asset', () => {
+  assert.ok(html.includes('https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite'));
+  assert.ok(!html.includes('https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/face_detector.tflite'));
+});
+
+test('resource library can preview and insert URL-only image links without embedding binary data', () => {
+  const previewSource = html.slice(html.indexOf('function renderResourceLibrary()'), html.indexOf('function addImageResourceToStage('));
+  const insertSource = sourceFunction('addImageResourceToStage', 'applyFontToSelectedText');
+  assert.match(previewSource, /preview\.src=asset\.externalUrl\|\|asset\.dataUrl\|\|''/);
+  assert.match(insertSource, /const resourceUrl=asset\.externalUrl\|\|asset\.dataUrl/);
+  assert.match(insertSource, /if\(!resourceUrl\)/);
+  assert.match(insertSource, /img\.src=resourceUrl/);
+  assert.match(insertSource, /dataUrl:resourceUrl/);
+  assert.match(insertSource, /externalUrl:asset\.externalUrl\|\|undefined/);
+});
+
+test('project snapshots store image bytes once in the resource library, not again in every layer/history snapshot', () => {
+  const source = sourceFunction('snapshotProjectObject', 'hydrateProjectImageSources');
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext(source + '\nglobalThis.snapshot = snapshotProjectObject;', context);
+  const sharedData = 'data:image/png;base64,AAAB';
+  const assetIndex = new Map([['img-1', { id: 'img-1', dataUrl: sharedData }]]);
+  const layer = { id: 'obj-1', type: 'image', assetId: 'img-1', dataUrl: sharedData, name: 'Character head', img: { runtime: true } };
+  const saved = context.snapshot(layer, assetIndex);
+  assert.equal(Object.hasOwn(saved, 'dataUrl'), false, 'layer does not repeat the resource payload');
+  assert.equal(Object.hasOwn(saved, 'img'), true);
+  assert.equal(saved.img, undefined, 'runtime Image object is never serialized');
+  assert.equal(layer.dataUrl, sharedData, 'live editor layer remains unchanged');
+  const unrelated = context.snapshot({ ...layer, assetId: 'missing' }, assetIndex);
+  assert.equal(unrelated.dataUrl, sharedData, 'unknown resource references retain their source for backward compatibility');
+  const changed = context.snapshot({ ...layer, dataUrl: 'data:image/png;base64,DIFFERENT' }, assetIndex);
+  assert.equal(changed.dataUrl, 'data:image/png;base64,DIFFERENT', 'edited image payloads are not replaced by stale library data');
+});
+
+test('project restore rehydrates image layer sources from their resource IDs', () => {
+  const source = sourceFunction('hydrateProjectImageSources', 'normalizeSceneObjectIds');
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext(source + '\nglobalThis.hydrate = hydrateProjectImageSources;', context);
+  const linked = { id: 'obj-1', type: 'image', assetId: 'img-1' };
+  const legacy = { id: 'obj-2', type: 'image', dataUrl: 'data:image/png;base64,OLD' };
+  const assets = new Map([['img-1', { id: 'img-1', dataUrl: 'https://cdn.example.test/character.png' }]]);
+  context.hydrate([linked, legacy], assets);
+  assert.equal(linked.dataUrl, 'https://cdn.example.test/character.png');
+  assert.equal(legacy.dataUrl, 'data:image/png;base64,OLD', 'legacy project layers remain readable');
+});
+
+test('undo snapshots share image payloads instead of copying them into every history entry', () => {
+  const key = sourceFunction('historyAssetKey', 'compactHistorySnapshot');
+  const compact = sourceFunction('compactHistorySnapshot', 'hydrateHistorySnapshot');
+  const hydrate = sourceFunction('hydrateHistorySnapshot', 'pruneHistoryAssetStore');
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext('const historyAssetStore = new Map(), historyAssetFingerprints = new Map();\n' + key + '\n' + compact + '\n' + hydrate + '\nglobalThis.compact = compactHistorySnapshot; globalThis.hydrate = hydrateHistorySnapshot;', context);
+  const payload = 'data:image/png;base64,VERY_LARGE_IMAGE_PAYLOAD';
+  const project = { resourceLibrary: { images: [{ id: 'img-1', name: 'head', dataUrl: payload, width: 800, height: 800 }], fonts: [] }, scenes: [] };
+  const first = context.compact(project);
+  const second = context.compact(project);
+  assert.equal(Object.hasOwn(first.resourceLibrary.images[0], 'dataUrl'), false, 'history metadata excludes binary image text');
+  assert.equal(Object.hasOwn(second.resourceLibrary.images[0], 'dataUrl'), false, 'later history entries also exclude binary image text');
+  assert.equal(context.hydrate(JSON.stringify(first)).resourceLibrary.images[0].dataUrl, payload, 'undo restores the shared image payload');
+  assert.equal(project.resourceLibrary.images[0].dataUrl, payload, 'live project data is not mutated');
+  const older = context.compact({ resourceLibrary: { images: [{ id: 'img-1', dataUrl: payload }] }, scenes: [] });
+  const changedPayload = 'data:image/png;base64,NEW_EDITED_IMAGE';
+  const newer = context.compact({ resourceLibrary: { images: [{ id: 'img-1', dataUrl: changedPayload }] }, scenes: [] });
+  assert.equal(context.hydrate(JSON.stringify(older)).resourceLibrary.images[0].dataUrl, payload, 'older undo state keeps the original bytes after the same asset ID is edited');
+  assert.equal(context.hydrate(JSON.stringify(newer)).resourceLibrary.images[0].dataUrl, changedPayload, 'newer undo state restores the edited bytes');
+});
+
+test('history snapshots preserve external URLs and current autosave keeps a full project snapshot', () => {
+  const compact = sourceFunction('compactHistorySnapshot', 'hydrateHistorySnapshot');
+  const record = sourceFunction('recordHistory', 'prunePrivateMaterialObjectUrls');
+  assert.match(compact, /const copy=\{\.\.\.asset\}/);
+  assert.match(compact, /delete copy\.dataUrl/);
+  assert.match(record, /autosaveSnapshot=JSON\.stringify\(project\)/);
+  assert.match(record, /scheduleAutosave\(autosaveSnapshot\)/);
+});
+
+test('resource library refuses to remove image assets still referenced by layers', () => {
+  assert.match(html, /const used=\[\.\.\.scenes\.flatMap\(sc=>sc\.objects\|\|\[\]\),\.\.\.symbolLibrary\.flatMap\(def=>def\.objects\|\|\[\]\)\]\.some\(object=>object\.type==='image'&&String\(object\.assetId\|\|'\'\)===String\(asset\.id\)\)/);
+  assert.match(html, /Không thể xóa tài nguyên đang được layer sử dụng/);
+});
+
+test('Auto Skeleton recovers collapsed forearm landmarks with hand points or a measured fallback', () => {
+  const source = sourceFunction('characterCutoutResolveArmEndpoint', 'createCharacterAutoSkeleton');
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext('function characterCutoutDistance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}\n' + source + '\nglobalThis.resolve = characterCutoutResolveArmEndpoint;', context);
+  const shoulder = { x: 0, y: 0 };
+  const elbow = { x: 20, y: 0 };
+  const validWrist = { x: 32, y: 0 };
+  const regular = context.resolve(elbow, validWrist, shoulder, { x: 36, y: 0 }, 8, 'right');
+  assert.deepEqual({ point: { ...regular.point }, estimated: regular.estimated }, { point: validWrist, estimated: false }, 'valid wrist remains unchanged');
+  const collapsedWrist = { x: 22, y: 1 };
+  const hand = { x: 35, y: 4 };
+  const recovered = context.resolve(elbow, collapsedWrist, shoulder, hand, 8, 'right');
+  assert.deepEqual({ point: { ...recovered.point }, estimated: recovered.estimated }, { point: hand, estimated: true }, 'hand landmarks recover an overlapping wrist');
+  const inferred = context.resolve(elbow, collapsedWrist, shoulder, null, 8, 'right');
+  assert.equal(Math.hypot(inferred.point.x - elbow.x, inferred.point.y - elbow.y), 8);
+  assert.equal(inferred.estimated, true, 'fallback stays finite and preserves a usable forearm bone');
+});
+test('Auto Skeleton uses recovered forearm endpoints and reports when it estimates a collapsed joint', () => {
+  const source = sourceFunction('createCharacterAutoSkeleton', 'characterCutoutDistanceToSegment');
+  assert.match(source, /leftForearmEnd=characterCutoutResolveArmEndpoint/);
+  assert.match(source, /rightForearmEnd=characterCutoutResolveArmEndpoint/);
+  assert.match(source, /leftForearmEnd\.point/);
+  assert.match(source, /rightForearmEnd\.point/);
+  assert.match(source, /một cẳng tay được ước lượng vì khớp chồng lấn/);
+});
+
+test('splitting an image selection registers both generated parts as private resource assets', () => {
+  const source = sourceFunction('imageEditorExtractSelection', 'imageEditorUpdateHistoryButtons');
+  assert.match(source, /const makeLayer=\(name,key,dataUrl,image\)=>/);
+  assert.match(source, /kind:'character-part',characterId,characterPart:key/);
+  assert.match(source, /resourceLibrary\.images\.push\(asset\)/);
+  assert.match(source, /dataUrl,assetId,width:state\.width,height:state\.height/);
+  assert.match(source, /ảnh gốc được giữ ẩn để khôi phục/);
+  assert.doesNotMatch(source, /communityAssetId|privateMaterialId/);
+});

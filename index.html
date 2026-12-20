@@ -1150,7 +1150,7 @@ async function autoAlignFaceRig(face){
    faceDetectorPromise=(async()=>{
     const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
     const fileset=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-    return vision.FaceDetector.createFromOptions(fileset,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/face_detector.tflite',delegate:'CPU'},runningMode:'IMAGE',minDetectionConfidence:.45});
+    return vision.FaceDetector.createFromOptions(fileset,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',delegate:'CPU'},runningMode:'IMAGE',minDetectionConfidence:.45});
    })().catch(error=>{faceDetectorPromise=null;throw error});
   }
   const detector=await faceDetectorPromise;
@@ -2387,17 +2387,19 @@ function characterCutoutCreateBone(name,start,end,parent,characterId,rigId,minLe
 }
 function openManualCharacterRig(){
  const selects=['manualRigHead','manualRigTorso','manualRigLeftArm','manualRigRightArm','manualRigLeftLeg','manualRigRightLeg'];
- const images=objects().filter(item=>item.type==='image'&&!item.isMask&&!item.cutoutSourceBackup);
+ const images=objects().filter(item=>item.type==='image'&&item.visible!==false&&!item.isMask&&!item.cutoutSourceBackup);
  if(images.length<6){toast('Cần ít nhất 6 layer ảnh đã tách: đầu, thân, hai tay và hai chân.');return false}
+ const partKeys={manualRigHead:'head',manualRigTorso:'torso',manualRigLeftArm:'leftArm',manualRigRightArm:'rightArm',manualRigLeftLeg:'leftLeg',manualRigRightLeg:'rightLeg'};
  const guesses={manualRigHead:/head|đầu/i,manualRigTorso:/torso|body|thân/i,manualRigLeftArm:/left.*arm|tay trái/i,manualRigRightArm:/right.*arm|tay phải/i,manualRigLeftLeg:/left.*leg|chân trái/i,manualRigRightLeg:/right.*leg|chân phải/i};
- selects.forEach(id=>{const el=$(id),pattern=guesses[id];el.innerHTML='<option value="">— Chọn layer —</option>'+images.map(item=>'<option value="'+String(item.id).replace(/"/g,'&quot;')+'">'+String(item.name||'Image layer').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</option>').join('');const match=images.find(item=>pattern.test(item.name||''));el.value=match?.id||''});
+ selects.forEach(id=>{const el=$(id),pattern=guesses[id],partKey=partKeys[id];el.innerHTML='<option value="">— Chọn layer —</option>'+images.map(item=>'<option value="'+String(item.id).replace(/"/g,'&quot;')+'">'+String(item.name||'Image layer').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</option>').join('');const match=images.find(item=>item.characterPart===partKey)||images.find(item=>pattern.test(item.name||''));el.value=match?.id||''});
  $('manualRigDialog').showModal();return true;
 }
 function createManualCharacterRig(){
  const ids=['manualRigHead','manualRigTorso','manualRigLeftArm','manualRigRightArm','manualRigLeftLeg','manualRigRightLeg'].map(id=>$(id).value);
  if(ids.some(id=>!id)||new Set(ids).size!==6){toast('Hãy chọn 6 layer ảnh khác nhau cho đủ đầu, thân, hai tay và hai chân.');return false}
- const parts=ids.map(id=>objects().find(item=>item.id===id));
- if(parts.some(item=>!item||item.type!=='image'||item.locked||item.isMask||item.cutoutSourceBackup)){toast('Mỗi bộ phận phải là layer ảnh đang mở khóa.');return false}
+ const images=objects().filter(item=>item.type==='image'&&item.visible!==false&&!item.isMask&&!item.cutoutSourceBackup);
+ const parts=ids.map(id=>images.find(item=>item.id===id));
+ if(parts.some(item=>!item||item.type!=='image'||item.locked||item.isMask||item.cutoutSourceBackup)){toast('Mỗi bộ phận phải là layer ảnh đang hiển thị và mở khóa.');return false}
  const [head,torso,leftArm,rightArm,leftLeg,rightLeg]=parts,groupId='char-'+uid(),characterId='char-'+uid(),rigId='rig-'+uid();
  const bounds=parts.map(item=>bridgeObjectBounds(item,frame)),center=b=>({x:(b.left+b.right)/2,y:(b.top+b.bottom)/2});
  const [hb,tb,lab,rab,llb,rlb]=bounds,headC=center(hb),torsoC=center(tb),laC=center(lab),raC=center(rab),llC=center(llb),rlC=center(rlb);
@@ -2415,6 +2417,13 @@ function createManualCharacterRig(){
  bridgeSortFilmObjects();selectedIds=parts.map(item=>item.id);selectedId=torso.id;renderAll();recordHistory();$('manualRigDialog').close();toast('Manual Cartoon Rig hoàn tất · 11 xương · 6 layer đã gắn. Tiếp theo dùng Mesh & Skinning rồi IK Control.');return true;
 }
 
+function characterCutoutResolveArmEndpoint(elbow,wrist,shoulder,hand,minLength=8,side='right'){
+ if(characterCutoutDistance(elbow,wrist)>=minLength)return {point:wrist,estimated:false};
+ if(hand&&characterCutoutDistance(elbow,hand)>=minLength)return {point:hand,estimated:true};
+ let dx=elbow.x-shoulder.x,dy=elbow.y-shoulder.y,length=Math.hypot(dx,dy);
+ if(!Number.isFinite(length)||length<1){dx=side==='left'?-1:1;dy=0;length=1}
+ return {point:{x:elbow.x+dx/length*minLength,y:elbow.y+dy/length*minLength},estimated:true};
+}
 function createCharacterAutoSkeleton(){
  let context;
  try{context=characterCutoutFindContext(false)}catch(error){toast(error.message);return false}
@@ -2429,15 +2438,17 @@ function createCharacterAutoSkeleton(){
  const headHeight=Math.max(24,characterCutoutDistance(headBase,points[0])*1.55,characterCutoutDistance(eyeMid,points[0])*1.6);
  const headTop={x:headBase.x,y:headBase.y-headHeight*.85};
  const ankleL=points[27],ankleR=points[28],footL=p(31,.04)||p(29,.04)||{x:ankleL.x+20,y:ankleL.y+4},footR=p(32,.04)||p(30,.04)||{x:ankleR.x+20,y:ankleR.y+4};
+ const leftHand=characterCutoutAverage([17,19,21].map(index=>p(index,.04))),rightHand=characterCutoutAverage([18,20,22].map(index=>p(index,.04)));
+ const leftForearmEnd=characterCutoutResolveArmEndpoint(points[13],points[15],points[11],leftHand,8,'left'),rightForearmEnd=characterCutoutResolveArmEndpoint(points[14],points[16],points[12],rightHand,8,'right');
  const rigId='rig-'+uid(),bones={};
  try{
   bones.spine=characterCutoutCreateBone('Spine',hips,shoulder,null,context.characterId,rigId);
   bones.neck=characterCutoutCreateBone('Neck',shoulder,headBase,bones.spine,context.characterId,rigId,2);
   bones.head=characterCutoutCreateBone('Head',headBase,headTop,bones.neck,context.characterId,rigId);
   bones.leftUpperArm=characterCutoutCreateBone('Left Upper Arm',points[11],points[13],bones.spine,context.characterId,rigId);
-  bones.leftForearm=characterCutoutCreateBone('Left Forearm',points[13],points[15],bones.leftUpperArm,context.characterId,rigId);
+  bones.leftForearm=characterCutoutCreateBone('Left Forearm',points[13],leftForearmEnd.point,bones.leftUpperArm,context.characterId,rigId);
   bones.rightUpperArm=characterCutoutCreateBone('Right Upper Arm',points[12],points[14],bones.spine,context.characterId,rigId);
-  bones.rightForearm=characterCutoutCreateBone('Right Forearm',points[14],points[16],bones.rightUpperArm,context.characterId,rigId);
+  bones.rightForearm=characterCutoutCreateBone('Right Forearm',points[14],rightForearmEnd.point,bones.rightUpperArm,context.characterId,rigId);
   bones.leftThigh=characterCutoutCreateBone('Left Thigh',points[23],points[25],bones.spine,context.characterId,rigId);
   bones.leftShin=characterCutoutCreateBone('Left Shin',points[25],ankleL,bones.leftThigh,context.characterId,rigId);
   bones.rightThigh=characterCutoutCreateBone('Right Thigh',points[24],points[26],bones.spine,context.characterId,rigId);
@@ -2449,7 +2460,7 @@ function createCharacterAutoSkeleton(){
  const rig={id:rigId,characterId:context.characterId,characterGroupId:context.groupId,createdAt:new Date().toISOString(),bones:Object.fromEntries(Object.entries(bones).map(([name,bone])=>[name,bone.id])),partBindings:{head:['head','neck'],torso:['spine','neck'],leftArm:['leftUpperArm','leftForearm'],rightArm:['rightUpperArm','rightForearm'],leftLeg:['leftThigh','leftShin'],rightLeg:['rightThigh','rightShin']}};
  context.parts.forEach(part=>{part.characterRig=rig;part.characterRigId=rigId;part.meshSkinning=null});
  context.source.characterRig=rig;context.source.characterRigId=rigId;
- selectedIds=Object.values(bones).map(bone=>bone.id);selectedId=bones.spine.id;renderAll();recordHistory();toast('Auto Skeleton hoàn tất · 11 xương, 5 chuỗi IK đã sẵn sàng');return true;
+ selectedIds=Object.values(bones).map(bone=>bone.id);selectedId=bones.spine.id;renderAll();recordHistory();toast('Auto Skeleton hoàn tất · 11 xương, 5 chuỗi IK đã sẵn sàng'+(leftForearmEnd.estimated||rightForearmEnd.estimated?' · một cẳng tay được ước lượng vì khớp chồng lấn':''));return true;
 }
 function characterCutoutDistanceToSegment(point,start,end){
  const dx=end.x-start.x,dy=end.y-start.y,length=dx*dx+dy*dy||1,t=characterCutoutClamp(((point.x-start.x)*dx+(point.y-start.y)*dy)/length),x=start.x+t*dx,y=start.y+t*dy;return Math.hypot(point.x-x,point.y-y);
@@ -2559,7 +2570,7 @@ function applyCharacterMotionPreset(preset,options={}){
   speak:{frames:[0,6,12,18,24,30,36,42,48,54,60],values:{spine:[0,1,-1,2,0,-1,1,0,2,0,0],neck:[0,2,-1,3,0,-2,1,0,2,0,0],head:[0,4,-2,5,0,-3,2,0,3,0,0],rightUpperArm:[-12,-24,-38,-20,-8,-28,-42,-18,-10,-20,-12],rightForearm:[18,32,12,38,22,42,16,34,20,30,18],leftUpperArm:[8,12,20,10,6,14,22,10,6,12,8],leftForearm:[12,18,10,22,14,20,12,18,10,16,12]}}
  };
  const spec=presets[preset];if(!spec){toast('Không nhận diện preset chuyển động');return false}
- const requestedDuration=Number(options.durationFrames),schedule=preset==='speak'&&Number.isFinite(requestedDuration)&&requestedDuration>0?buildMotionFrameSchedule(spec.frames,requestedDuration):spec.frames.map((offset,index)=>({offset,index}));
+ const requestedDuration=Number(options.durationFrames),schedule=Number.isFinite(requestedDuration)&&requestedDuration>0?buildMotionFrameSchedule(spec.frames,requestedDuration):spec.frames.map((offset,index)=>({offset,index}));
  const duration=schedule[schedule.length-1]?.offset??spec.frames[spec.frames.length-1],start=frame+duration>MAX?0:frame;
  for(const [name,bone] of Object.entries(bones)){
   if(!bone)continue;const rotations=spec.values[name]||[];
@@ -2571,7 +2582,7 @@ function applyCharacterMotionPreset(preset,options={}){
   });
   bone.keys.sort((a,b)=>a.frame-b.frame);
  }
- frame=start;renderAll();recordHistory();$('motionPresetDialog').close();toast('Đã tạo preset '+preset+' · '+spec.frames.length+' keyframes trên timeline');return true;
+ frame=start;renderAll();recordHistory();$('motionPresetDialog').close();toast('Đã tạo preset '+preset+' · '+schedule.length+' keyframes trên timeline');return true;
 }
 
 async function generateDialoguePerformance(){
@@ -2696,8 +2707,9 @@ async function imageEditorExtractSelection(){
   const characterId=source.characterId||'char-'+uid(),groupId='char-'+uid(),template=JSON.parse(JSON.stringify({...source,img:undefined}));
   source.visible=false;source.locked=true;source.cutoutSourceBackup=true;source.name=(source.name||'Character')+' · source backup';source.characterId=characterId;source.characterGroupId=groupId;source.isCharacter=true;source.filmRole='character';
   const makeLayer=(name,key,dataUrl,image)=>{
-   const layer={...JSON.parse(JSON.stringify(template)),id:uid(),name,type:'image',src:name,img:image,dataUrl,width:state.width,height:state.height,visible:true,locked:false,isCharacter:true,filmRole:'character',characterId,characterPart:key,characterGroupId:groupId,groupId,cutoutSourceBackup:false};
-   delete layer.assetId;
+   const assetId='img-'+uid(),asset={id:assetId,name,dataUrl,width:state.width,height:state.height,size:Math.round(dataUrl.length*.75),kind:'character-part',characterId,characterPart:key};
+   resourceLibrary.images.push(asset);
+   const layer={...JSON.parse(JSON.stringify(template)),id:uid(),name,type:'image',src:name,img:image,dataUrl,assetId,width:state.width,height:state.height,visible:true,locked:false,isCharacter:true,filmRole:'character',characterId,characterPart:key,characterGroupId:groupId,groupId,cutoutSourceBackup:false};
    layer.keys=(template.keys||[]).map(item=>({...item,state:{...(item.state||{})}}));
    return layer;
   };
@@ -2705,7 +2717,7 @@ async function imageEditorExtractSelection(){
   const partLayer=makeLayer((template.name||'Character')+' · vùng đã tách','selected-region',partUrl,partImage);
   objects().push(bodyLayer,partLayer);selectedId=partLayer.id;selectedIds=[partLayer.id];
   bridgeSortFilmObjects();renderAll();recordHistory();closeImageEditor();
-  toast('Đã tách vùng chọn thành 2 layer độc lập · ảnh gốc được giữ ẩn để khôi phục · không tạo asset rời trong thư viện.');
+  toast('Đã tách vùng chọn thành 2 layer độc lập · ảnh gốc được giữ ẩn để khôi phục · hai phần mới được đăng ký trong thư viện tài nguyên riêng.');
  }catch(error){state.processing=false;imageEditorUpdateHistoryButtons();toast('Không thể tách vùng chọn · '+(error?.message||'Lỗi xử lý ảnh'))}
 }
 function imageEditorUpdateHistoryButtons(){
@@ -3179,10 +3191,14 @@ function renderResourceLibrary(){
  const images=resourceLibrary.images||[],fonts=resourceLibrary.fonts||[];count.textContent=images.length+fonts.length;list.innerHTML='';
  if(!images.length&&!fonts.length){list.innerHTML='<div class="empty">No reusable resources yet.</div>';return}
  images.forEach(asset=>{
-  const row=document.createElement('div');row.className='resource-row';const preview=document.createElement('img');preview.loading='lazy';preview.decoding='async';preview.src=asset.dataUrl;preview.alt='';
+  const row=document.createElement('div');row.className='resource-row';const preview=document.createElement('img');preview.loading='lazy';preview.decoding='async';preview.src=asset.externalUrl||asset.dataUrl||'';preview.alt='';
   const name=document.createElement('span');name.className='resource-name';name.textContent=asset.name;name.title=asset.name;
   const add=document.createElement('button');add.textContent='Add';add.onclick=()=>addImageResourceToStage(asset);
-  const remove=document.createElement('button');remove.textContent='×';remove.onclick=()=>{resourceLibrary.images=resourceLibrary.images.filter(item=>item.id!==asset.id);renderResourceLibrary();recordHistory()};
+  const remove=document.createElement('button');remove.textContent='×';remove.onclick=()=>{
+  const used=[...scenes.flatMap(sc=>sc.objects||[]),...symbolLibrary.flatMap(def=>def.objects||[])].some(object=>object.type==='image'&&String(object.assetId||'')===String(asset.id));
+  if(used){toast('Không thể xóa tài nguyên đang được layer sử dụng. Hãy thay hoặc xóa layer trước.');return}
+  resourceLibrary.images=resourceLibrary.images.filter(item=>item.id!==asset.id);renderResourceLibrary();recordHistory()
+ };
   row.append(preview,name,add,remove);list.appendChild(row);
  });
  fonts.forEach(font=>{
@@ -3199,8 +3215,10 @@ function renderResourceLibrary(){
  });
 }
 function addImageResourceToStage(asset){
- const img=new Image();img.decoding='async';img.onload=()=>{const character=asset.kind==='character'||asset.kind==='character-part',scale=character?Math.min(360/img.width,560/img.height,1):Math.min(520/img.width,420/img.height,1),width=img.width*scale,height=img.height*scale,placement=nextStageImagePlacement(width,height),extra=character?{name:asset.name,isCharacter:true,filmRole:'character',characterId:asset.characterId||asset.id,characterPart:asset.characterPart||undefined,characterImport:asset.characterImport||null}:{};makeObject('image',{name:asset.name,width,height,x:placement.x,y:placement.y,src:asset.name,img,dataUrl:asset.dataUrl,assetId:asset.id,externalUrl:asset.externalUrl||undefined,communityAssetId:asset.communityAssetId||undefined,privateMaterialId:asset.privateMaterialId||undefined,...extra});if(placement.index>0)toast('Ảnh mới đã được đặt lệch để không che kín ảnh trước. Kéo layer để sắp xếp lại.');if(character){bridgeSortFilmObjects();renderAll();recordHistory()}}; 
- img.onerror=()=>toast('Image resource could not be loaded');if(/^https:\/\//i.test(asset.dataUrl||''))img.crossOrigin='anonymous';img.src=asset.dataUrl;
+ const resourceUrl=asset.externalUrl||asset.dataUrl;
+ if(!resourceUrl){toast('Image resource has no linked source');return}
+ const img=new Image();img.decoding='async';img.onload=()=>{const character=asset.kind==='character'||asset.kind==='character-part',scale=character?Math.min(360/img.width,560/img.height,1):Math.min(520/img.width,420/img.height,1),width=img.width*scale,height=img.height*scale,placement=nextStageImagePlacement(width,height),extra=character?{name:asset.name,isCharacter:true,filmRole:'character',characterId:asset.characterId||asset.id,characterPart:asset.characterPart||undefined,characterImport:asset.characterImport||null}:{};makeObject('image',{name:asset.name,width,height,x:placement.x,y:placement.y,src:asset.name,img,dataUrl:resourceUrl,assetId:asset.id,externalUrl:asset.externalUrl||undefined,communityAssetId:asset.communityAssetId||undefined,privateMaterialId:asset.privateMaterialId||undefined,...extra});if(placement.index>0)toast('Ảnh mới đã được đặt lệch để không che kín ảnh trước. Kéo layer để sắp xếp lại.');if(character){bridgeSortFilmObjects();renderAll();recordHistory()}};
+ img.onerror=()=>toast('Image resource could not be loaded');if(/^https:\/\//i.test(resourceUrl))img.crossOrigin='anonymous';img.src=resourceUrl;
 }
 function applyFontToSelectedText(family){
  const o=selected();if(!o||o.type!=='text'){toast('Select a text layer first');return}
@@ -3233,9 +3251,73 @@ $('libraryFontInput').onchange=e=>{
 function renderSymbolLibrary(){const el=$('symbolSelect');if(!el)return;const previous=el.value;el.innerHTML='';symbolLibrary.forEach(def=>{const op=document.createElement('option');op.value=def.id;op.textContent=def.name+' · '+Math.max(1,Number(def.duration)||FPS)+'f';el.appendChild(op)});if(!symbolLibrary.length){const op=document.createElement('option');op.value='';op.textContent='No symbols';el.appendChild(op)}else if(symbolLibrary.some(x=>x.id===previous))el.value=previous;$('symbolCount').textContent=symbolLibrary.length;$('insertSymbol').disabled=!symbolLibrary.length}
 $('insertSymbol').onclick=()=>{const def=symbolLibrary.find(x=>x.id===$('symbolSelect').value);if(!def){toast('Choose a symbol first');return}makeObject('symbol',{name:def.name,symbolId:def.id,x:W/2,y:H/2,width:def.width,height:def.height})};
 function renderAll(full=true){if(full){renderExposureSheet();const cb=$('cameraModeBtn');if(cb){cb.classList.toggle('active',cameraMode);cb.disabled=!!symbolEditId}renderLayers();renderInspector();renderTimeline();renderScenePicker();renderSymbolLibrary();renderResourceLibrary();$('selectionLabel').textContent=selectedIds.length>1?selectedIds.length+' layers selected':selected()?selected().name+' selected':'No selection';$('sceneSelect').disabled=!!symbolEditId;['addScene','renameScene','duplicateScene','deleteScene','fpsSelect','durationInput','exportVideo','exportPngSequence','exportStill','exportGif'].forEach(id=>{const el=$(id);if(el)el.disabled=!!symbolEditId});renderSymbolEditBanner()}draw();updatePlayhead();if(!restoringHistory)recordHistory()}
-function projectSnapshot(){return {format:'geed-hardwin-project',version:26,canvas:{width:W,height:H,preset:stagePreset},studioMode,resourceLibrary,fps:FPS,duration:DURATION,sceneIndex,nextId,nextGroupId,selectedId,selectedIds,frame,frameByFrame,nextSymbolId,symbolLibrary:symbolLibrary.map(def=>({...def,objects:(def.objects||[]).map(o=>({...o,img:undefined}))})),symbolEditId,symbolEditStack:symbolEditStack.map(x=>({...x,selectedIds:[...(x.selectedIds||[])]})),scenes:scenes.map(sc=>{const durationSeconds=sceneDurationSeconds(sc),sceneMax=FPS*durationSeconds;return {...sc,durationSeconds,workArea:normalizeWorkArea(sc.workArea,sceneMax),objects:sc.objects.map(o=>({...o,img:undefined}))}})}}
-const MAX_HISTORY_ENTRIES=20,MAX_HISTORY_CHARS=12000000; // Keep undo memory near 24 MB of UTF-16 text, while retaining the latest state.
-function recordHistory(){if(restoringHistory)return;const snap=JSON.stringify(projectSnapshot());if(history[historyIndex]===snap)return;const droppedFuture=historyIndex<history.length-1;history=history.slice(0,historyIndex+1);history.push(snap);let historyChars=history.reduce((total,item)=>total+item.length,0),trimmed=false;while(history.length>1&&(history.length>MAX_HISTORY_ENTRIES||historyChars>MAX_HISTORY_CHARS)){historyChars-=history.shift().length;trimmed=true}historyIndex=history.length-1;updateHistoryButtons();if(appReady)scheduleAutosave(snap);if(droppedFuture||trimmed)prunePrivateMaterialObjectUrls()}
+function snapshotProjectObject(o,assetIndex){
+ const copy={...o,img:undefined};
+ const asset=o?.type==='image'&&o.assetId?assetIndex.get(String(o.assetId)):null;
+ if(asset&&typeof o.dataUrl==='string'&&o.dataUrl===asset.dataUrl)delete copy.dataUrl;
+ return copy;
+}
+function hydrateProjectImageSources(objectList,assetIndex){
+ for(const object of objectList||[]){
+  if(object?.type!=='image'||object.dataUrl||!object.assetId)continue;
+  const asset=assetIndex.get(String(object.assetId));
+  const source=asset?.externalUrl||asset?.dataUrl||object.externalUrl;
+  if(typeof source==='string'&&source)object.dataUrl=source;
+ }
+ return objectList;
+}
+function projectSnapshot(){
+ const assetIndex=new Map((resourceLibrary.images||[]).filter(asset=>asset?.id).map(asset=>[String(asset.id),asset]));
+ return {format:'geed-hardwin-project',version:26,canvas:{width:W,height:H,preset:stagePreset},studioMode,resourceLibrary,fps:FPS,duration:DURATION,sceneIndex,nextId,nextGroupId,selectedId,selectedIds,frame,frameByFrame,nextSymbolId,symbolLibrary:symbolLibrary.map(def=>({...def,objects:(def.objects||[]).map(o=>snapshotProjectObject(o,assetIndex))})),symbolEditId,symbolEditStack:symbolEditStack.map(x=>({...x,selectedIds:[...(x.selectedIds||[])]})),scenes:scenes.map(sc=>{const durationSeconds=sceneDurationSeconds(sc),sceneMax=FPS*durationSeconds;return {...sc,durationSeconds,workArea:normalizeWorkArea(sc.workArea,sceneMax),objects:sc.objects.map(o=>snapshotProjectObject(o,assetIndex))}})}
+}
+const MAX_HISTORY_ENTRIES=20,MAX_HISTORY_CHARS=12000000;
+const historyAssetStore=new Map(),historyAssetFingerprints=new Map();
+function historyAssetKey(asset){
+ const id=String(asset.id),dataUrl=asset.dataUrl;
+ let cached=historyAssetFingerprints.get(id);
+ if(cached&&cached.dataUrl===dataUrl)return cached.key;
+ let hashA=2166136261,hashB=0x9e3779b9;
+ for(let i=0;i<dataUrl.length;i++){const code=dataUrl.charCodeAt(i);hashA=Math.imul(hashA^code,16777619);hashB=Math.imul(hashB^code,2246822519)}
+ const key=id+':'+dataUrl.length+':'+(hashA>>>0).toString(36)+':'+(hashB>>>0).toString(36);
+ historyAssetFingerprints.set(id,{dataUrl,key});return key;
+}
+function compactHistorySnapshot(project){
+ const images=(project.resourceLibrary?.images||[]).map(asset=>{
+  const copy={...asset};
+  if(asset?.id&&typeof asset.dataUrl==='string'&&asset.dataUrl){const key=historyAssetKey(asset);historyAssetStore.set(key,asset.dataUrl);copy.historyDataKey=key;delete copy.dataUrl}
+  return copy;
+ });
+ return {...project,resourceLibrary:{...project.resourceLibrary,images}};
+}
+function hydrateHistorySnapshot(snapshot){
+ const data=JSON.parse(snapshot);
+ data.resourceLibrary=data.resourceLibrary||{images:[],fonts:[]};
+ data.resourceLibrary.images=(data.resourceLibrary.images||[]).map(asset=>{
+  const source=asset.historyDataKey?historyAssetStore.get(asset.historyDataKey):null;
+  const restored=source&&!asset.dataUrl?{...asset,dataUrl:source}:asset;
+  if(restored.historyDataKey)delete restored.historyDataKey;
+  return restored;
+ });
+ return data;
+}
+function pruneHistoryAssetStore(){
+ const retained=new Set();
+ for(const snapshot of history){try{for(const asset of JSON.parse(snapshot).resourceLibrary?.images||[])if(asset.historyDataKey)retained.add(asset.historyDataKey)}catch(error){}}
+ for(const key of historyAssetStore.keys())if(!retained.has(key))historyAssetStore.delete(key);
+ for(const [id,cached] of historyAssetFingerprints)if(![...historyAssetStore.keys()].some(key=>key.startsWith(id+':')))historyAssetFingerprints.delete(id);
+}
+function recordHistory(){
+ if(restoringHistory)return;
+ const project=projectSnapshot(),autosaveSnapshot=JSON.stringify(project),snap=JSON.stringify(compactHistorySnapshot(project));
+ if(history[historyIndex]===snap)return;
+ const droppedFuture=historyIndex<history.length-1;
+ history=history.slice(0,historyIndex+1);history.push(snap);
+ let historyChars=history.reduce((total,item)=>total+item.length,0),trimmed=false;
+ while(history.length>1&&(history.length>MAX_HISTORY_ENTRIES||historyChars>MAX_HISTORY_CHARS)){historyChars-=history.shift().length;trimmed=true}
+ historyIndex=history.length-1;updateHistoryButtons();
+ if(appReady)scheduleAutosave(autosaveSnapshot);
+ if(droppedFuture||trimmed){pruneHistoryAssetStore();prunePrivateMaterialObjectUrls()}
+}
 function prunePrivateMaterialObjectUrls(){
  if(!privateMaterialObjectUrls.size)return;
  const referenced=new Set(),retainedByHistory=new Set(),add=item=>{if(item?.privateMaterialId)referenced.add(String(item.privateMaterialId))};
@@ -3490,9 +3572,29 @@ function createAudioPlayer(o){if(!o||o.type!=='audio'||!o.dataUrl||o.youtubeVide
 function splitAudioClip(o){const start=Number(o.audioStartFrame??o.inFrame??0),end=Number(o.outFrame??MAX);if(frame<=start||frame>=end){toast('Đặt playhead bên trong đoạn âm thanh để cắt');return}const right={...o,id:uid(),name:o.name+' · phần 2',audioStartFrame:frame,inFrame:frame,outFrame:end,audioOffsetFrame:(Number(o.audioOffsetFrame)||0)+(frame-start),fadeInFrames:0,fadeOutFrames:Number(o.fadeOutFrames)||0,keys:(o.keys||[]).map(k=>({...k,state:{...(k.state||{})}})),img:null};o.outFrame=frame;o.fadeOutFrames=0;objects().push(right);createAudioPlayer(right);selectedId=right.id;selectedIds=[right.id];renderAll();recordHistory();toast('Đã tách âm thanh thành hai đoạn')}
 function hydrateImages(){
  audioPlayers.forEach(a=>{a.pause();a.src=''});audioPlayers.clear();
- const hydrate=o=>{o.img=null;if(o.type==='image')stageImageLoadState.delete(o);else if(o.type==='audio')createAudioPlayer(o)};
+ const assetIndex=new Map((resourceLibrary.images||[]).filter(asset=>asset?.id).map(asset=>[String(asset.id),asset]));
+ const hydrate=o=>{if(o.type==='image')hydrateProjectImageSources([o],assetIndex);o.img=null;if(o.type==='image')stageImageLoadState.delete(o);else if(o.type==='audio')createAudioPlayer(o)};
  for(const sc of scenes)for(const o of sc.objects)hydrate(o);
  for(const def of symbolLibrary)for(const o of def.objects||[])hydrate(o);
+}
+function normalizeSceneObjectIds(sceneList){
+ const preferredSelectionIds=new Map();
+ for(const sc of sceneList){
+  const seen=new Map(),duplicates=new Map();
+  for(const object of sc.objects||[]){
+   const originalId=String(object.id||'');
+   if(!originalId){object.id=uid();continue}
+   if(!seen.has(originalId)){seen.set(originalId,object);continue}
+   if(!duplicates.has(originalId))duplicates.set(originalId,[seen.get(originalId)]);
+   duplicates.get(originalId).push(object);
+   object.id=uid();
+  }
+  for(const [originalId,items] of duplicates){
+   const visible=items.filter(item=>item.visible!==false);
+   preferredSelectionIds.set(originalId,(visible[0]||items[0]).id);
+  }
+ }
+ return preferredSelectionIds;
 }
 function applyProject(data){
  if(!Array.isArray(data.scenes)||!data.scenes.length)throw new Error('Invalid project file');
@@ -3518,14 +3620,16 @@ function applyProject(data){
  if(symbolEditId){const def=activeSymbol();MAX=Math.max(1,Number(def.duration)||FPS)-1}
  $('fpsSelect').value=String(FPS);$('durationInput').value=String(DURATION);$('frameRange').max=MAX;
  nextId=Math.max(Number(data.nextId)||1,...scenes.flatMap(sc=>sc.objects.map(o=>Number((o.id||'').replace('obj-',''))+1||1)));
- selectedId=data.selectedId&&objects().some(o=>o.id===data.selectedId)?data.selectedId:null;
- selectedIds=Array.isArray(data.selectedIds)?data.selectedIds.filter(id=>objects().some(o=>o.id===id)):(selectedId?[selectedId]:[]);
+ const repairedSelectionIds=normalizeSceneObjectIds(scenes);
+ const preferredSelectedId=repairedSelectionIds.get(data.selectedId)||data.selectedId;
+ selectedId=preferredSelectedId&&objects().some(o=>o.id===preferredSelectedId)?preferredSelectedId:null;
+ selectedIds=Array.isArray(data.selectedIds)?[...new Set(data.selectedIds.map(id=>repairedSelectionIds.get(id)||id).filter(id=>objects().some(o=>o.id===id))) ]:(selectedId?[selectedId]:[]);
  if(selectedId&&!selectedIds.includes(selectedId))selectedIds.push(selectedId);
  nextGroupId=Math.max(1,Number(data.nextGroupId)||1);frameByFrame=!!data.frameByFrame;
  $('frameModeBtn').textContent='Frame-by-frame: '+(frameByFrame?'ON':'OFF');$('frameModeBtn').classList.toggle('active',frameByFrame);
  frame=Math.max(0,Math.min(MAX,Number(data.frame)||0));syncStudioUI();hydrateImages();loadProjectFonts();renderResourceLibrary();
 }
-function travelHistory(direction){const next=historyIndex+direction;if(next<0||next>=history.length)return;pause();historyIndex=next;restoringHistory=true;try{applyProject(JSON.parse(history[historyIndex]));renderAll()}catch(err){console.error(err);toast('History could not be restored')}restoringHistory=false;updateHistoryButtons()}
+function travelHistory(direction){const next=historyIndex+direction;if(next<0||next>=history.length)return;pause();historyIndex=next;restoringHistory=true;try{applyProject(hydrateHistorySnapshot(history[historyIndex]));renderAll()}catch(err){console.error(err);toast('History could not be restored')}restoringHistory=false;updateHistoryButtons()}
 $('undoBtn').onclick=()=>travelHistory(-1);$('redoBtn').onclick=()=>travelHistory(1);
 $('youtubeAudioDockClose')?.addEventListener('click',()=>{pause();const dock=$('youtubeAudioDock');if(dock)dock.hidden=true});
 document.addEventListener('keydown',e=>{const tag=(e.target&&e.target.tagName||'').toLowerCase(),typing=tag==='input'||tag==='textarea'||tag==='select';if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();travelHistory(e.shiftKey?1:-1)}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();travelHistory(1)}else if(!typing&&(e.key==='Delete'||e.key==='Backspace')&&toolMode==='editPoints'&&selectedPathPoint?.id===selected()?.id&&selected()?.type==='path'){e.preventDefault();deleteSelectedPathPoint(selected())}else if(!typing&&(e.key==='Delete'||e.key==='Backspace')&&selected()){e.preventDefault();const o=selected();const ids=new Set(selectedIds.length>1?selectedIds:[o.id]);removeObjectsByIds(ids);selectOne(null);selectedPathPoint=null;renderAll()}else if(!typing&&e.key===' '){e.preventDefault();$('playBtn').click()}});
@@ -5019,6 +5123,21 @@ async function bridgeAutoCutoutCharacter(){
  if(parts.length<6)throw new Error('Auto Cutout created incomplete character parts; inspect the stage before continuing.');
  return {ok:true,created:{characterId:source.characterId,groupId:source.characterGroupId,count:parts.length},status:bridgeStatus()};
 }
+function bridgeManualCharacterRig(args={}){
+ const fields={head:'manualRigHead',torso:'manualRigTorso',leftArm:'manualRigLeftArm',rightArm:'manualRigRightArm',leftLeg:'manualRigLeftLeg',rightLeg:'manualRigRightLeg'};
+ const ids=Object.keys(fields).map(part=>String(args[part+'Id']||''));
+ if(ids.some(id=>!id)||new Set(ids).size!==6)throw new Error('Cần truyền đủ sáu layer ID khác nhau: headId, torsoId, leftArmId, rightArmId, leftLegId, rightLegId.');
+ const visible=objects().filter(item=>item.type==='image'&&item.visible!==false&&!item.isMask&&!item.cutoutSourceBackup);
+ for(const part of Object.keys(fields)){
+  const id=String(args[part+'Id']),layer=visible.find(item=>item.id===id);
+  if(!layer||layer.locked)throw new Error('Layer '+part+' không tồn tại, đang ẩn hoặc bị khóa.');
+  $(fields[part]).value=id;
+ }
+ if(!createManualCharacterRig())throw new Error('Manual Cartoon Rig không thể tạo bộ xương từ sáu layer đã chọn.');
+ const rig=bridgeCurrentCharacterRig();
+ if(!rig||rig.boneCount!==11||rig.partCount!==6)throw new Error('Manual Cartoon Rig chưa gắn đủ 11 xương và 6 bộ phận.');
+ return {ok:true,created:{boneCount:rig.boneCount,partCount:rig.partCount,rigId:rig.id},status:bridgeStatus()};
+}
 function bridgeAutoSkeleton(){
  if(!createCharacterAutoSkeleton())throw new Error('Auto Skeleton could not be created from the available pose landmarks.');
  const rig=bridgeCurrentCharacterRig();
@@ -5040,12 +5159,14 @@ function bridgeAddCharacterRigKeyframe(){
  return {ok:true,status:bridgeStatus()};
 }
 function bridgeApplyCharacterMotionPreset(args={}){
- const preset=String(args.preset||'').toLowerCase();
- const offsets={stand:[0,12,24],walk:[0,6,12,18,24],run:[0,4,8,12,16],jump:[0,6,12,18,24,30],wave:[0,8,16,24,32,40],dance:[0,6,12,18,24,30,36,42,48],crouch:[0,6,12,18,24]}[preset];
+ const requestedPreset=String(args.preset||'').toLowerCase(),preset=requestedPreset==='lookaround'?'lookAround':requestedPreset,durationFrames=args.durationFrames===undefined?undefined:Number(args.durationFrames);
+ const offsets={stand:[0,12,24],walk:[0,6,12,18,24],run:[0,4,8,12,16],jump:[0,6,12,18,24,30],wave:[0,8,16,24,32,40],dance:[0,6,12,18,24,30,36,42,48],crouch:[0,6,12,18,24],breathe:[0,8,16,24,32],nod:[0,6,12,18,24],lookAround:[0,8,16,24,32,40],speak:[0,6,12,18,24,30,36,42,48,54,60]}[preset];
  if(!offsets)throw new Error('Unsupported character motion preset.');
- const startFrame=frame+offsets[offsets.length-1]>MAX?0:frame;
- if(!applyCharacterMotionPreset(preset))throw new Error('Character motion preset was not applied.');
- return {ok:true,preset,startFrame,keyframes:offsets.map(offset=>startFrame+offset),status:bridgeStatus()};
+ if(durationFrames!==undefined&&(!Number.isInteger(durationFrames)||durationFrames<2||durationFrames>MAX))throw new Error('durationFrames must be an integer from 2 to the scene maximum.');
+ const schedule=durationFrames?buildMotionFrameSchedule(offsets,durationFrames):offsets.map((offset,index)=>({offset,index}));
+ const duration=schedule[schedule.length-1]?.offset??offsets[offsets.length-1],startFrame=frame+duration>MAX?0:frame;
+ if(!applyCharacterMotionPreset(preset,{durationFrames}))throw new Error('Character motion preset was not applied.');
+ return {ok:true,preset,startFrame,keyframes:schedule.map(item=>startFrame+item.offset),status:bridgeStatus()};
 }
 
 
@@ -5176,7 +5297,7 @@ window["GeedHardwinBridge"] = Object.freeze({
  getStatus:bridgeStatus,listLayers:()=>bridgeStatus().layers,
  createCircle:bridgeCreateCircle,animateCircle:bridgeAnimateCircle,buildScene:bridgeBuildScene,
  createBone:bridgeCreateBone,rotateBone:bridgeRotateBone,solveBoneIK:bridgeSolveBoneIK,
- autoCutoutCharacter:bridgeAutoCutoutCharacter,autoSkeleton:bridgeAutoSkeleton,meshSkinning:bridgeMeshSkinning,activateCharacterIK:bridgeActivateCharacterIK,addCharacterRigKeyframe:bridgeAddCharacterRigKeyframe,applyCharacterMotionPreset:bridgeApplyCharacterMotionPreset,
+ manualCharacterRig:bridgeManualCharacterRig,autoCutoutCharacter:bridgeAutoCutoutCharacter,autoSkeleton:bridgeAutoSkeleton,meshSkinning:bridgeMeshSkinning,activateCharacterIK:bridgeActivateCharacterIK,addCharacterRigKeyframe:bridgeAddCharacterRigKeyframe,applyCharacterMotionPreset:bridgeApplyCharacterMotionPreset,
  setFilmRole:bridgeSetFilmRole,sortFilmStack:bridgeSortFilmStack,assembleCharacter:bridgeAssembleCharacter,controlCharacter:bridgeControlCharacter,flipSelected:bridgeFlipSelected,alignSelected:bridgeAlignSelected,addPoseKey:bridgeAddPoseKey,holdFrames:bridgeHoldFrames,applyClassicTween:bridgeApplyClassicTween,setLayerLock:bridgeSetLayerLock,setLayerOrder:bridgeSetLayerOrder,fillSelectedColor:bridgeFillSelectedColor,
  addCommunityAsset:bridgeAddCommunityAsset,animateCommunityImage:bridgeAnimateCommunityImage,
  selectLayer:bridgeSelectLayer,selectLayers:bridgeSelectLayers,addImageResource:bridgeAddImageResource,setLayerMask:bridgeSetLayerMask,removeLayerMask:bridgeRemoveLayerMask,renameLayer:bridgeRenameLayer,setLayerVisibility:bridgeSetLayerVisibility,
@@ -5380,6 +5501,16 @@ function validateBrowserAgentAction(action){
    case 'autoCutoutCharacter':
    if(agentSnapshot().selected?.type!=='image')throw new Error('Chọn một layer ảnh nhân vật trước khi tách.');
    return {tool:action.tool,args:{}};
+  case 'manualCharacterRig':{
+   const clean={};
+   for(const part of ['head','torso','leftArm','rightArm','leftLeg','rightLeg']){
+    const id=layerId(args[part+'Id']),layer=agentSnapshot().layers.find(item=>item.id===id&&item.type==='image'&&item.visible!==false&&!item.locked);
+    if(!layer)throw new Error('Layer '+part+' phải là ảnh đang hiển thị và mở khóa.');
+    clean[part+'Id']=id;
+   }
+   if(new Set(Object.values(clean)).size!==6)throw new Error('Sáu layer của Manual Rig phải khác nhau.');
+   return {tool:action.tool,args:clean};
+  }
   case 'autoSkeleton':
    if(agentSnapshot().characterParts.filter(part=>part.landmarkCount>=29).length<6)throw new Error('Cần hoàn tất Auto Cutout cho một nhân vật trước.');
    return {tool:action.tool,args:{}};
@@ -5391,9 +5522,11 @@ function validateBrowserAgentAction(action){
    return {tool:action.tool,args:{}};
   case 'applyCharacterMotionPreset':{
    const preset=text('preset',16)?.toLowerCase();
-   if(!['stand','walk','run','jump','wave'].includes(preset))throw new Error('Motion preset không hợp lệ.');
+   if(!['stand','walk','run','jump','wave','dance','crouch','breathe','nod','lookaround','speak'].includes(preset))throw new Error('Motion preset không hợp lệ.');
    if(!agentSnapshot().characterRigs.some(rig=>rig.boneCount>=11))throw new Error('Cần tạo Auto Skeleton trước.');
-   return {tool:action.tool,args:{preset}};
+   const durationFrames=args.durationFrames===undefined?undefined:Number(args.durationFrames);
+   if(durationFrames!==undefined&&(!Number.isInteger(durationFrames)||durationFrames<2||durationFrames>agentSnapshot().maxFrame))throw new Error('durationFrames nằm ngoài giới hạn timeline.');
+   return {tool:action.tool,args:{preset,...(durationFrames===undefined?{}:{durationFrames})}};
   }
   case 'setFilmRole':if(!['background','character','prop','none'].includes(args.role))throw new Error('Vai trò phim không hợp lệ.');return {tool:action.tool,args:{role:args.role}};
   case 'sortFilmStack':case 'assembleCharacter':case 'addPoseKey':return {tool:action.tool,args:{}};
@@ -5692,6 +5825,7 @@ async function runAgentEditorAction(rawAction){
   case 'rotateBone':result=window.GeedHardwinBridge.rotateBone(action.args);break;
   case 'solveBoneIK':result=window.GeedHardwinBridge.solveBoneIK(action.args);break;
   case 'autoCutoutCharacter':result=await window.GeedHardwinBridge.autoCutoutCharacter();break;
+  case 'manualCharacterRig':result=window.GeedHardwinBridge.manualCharacterRig(action.args);break;
   case 'autoSkeleton':result=window.GeedHardwinBridge.autoSkeleton();break;
   case 'meshSkinning':result=window.GeedHardwinBridge.meshSkinning();break;
   case 'activateCharacterIK':result=window.GeedHardwinBridge.activateCharacterIK();break;
@@ -5762,6 +5896,7 @@ async function runAgentEditorAction(rawAction){
  else if(action.tool==='rotateBone')verified=after.bones.some(bone=>bone.id===action.args.boneId&&Math.abs(bone.rotation-action.args.rotation)<0.01&&bone.keyframes.includes(before.currentFrame));
  else if(action.tool==='solveBoneIK')verified=Array.isArray(result?.solvedBoneIds)&&result.solvedBoneIds.length>0&&after.bones.filter(bone=>result.solvedBoneIds.includes(bone.id)).every(bone=>bone.keyframes.includes(before.currentFrame));
  else if(action.tool==='autoCutoutCharacter')verified=result?.ok===true&&after.characterParts.filter(part=>part.groupId===result?.created?.groupId).length>=6&&after.characterParts.filter(part=>part.groupId===result?.created?.groupId).every(part=>part.landmarkCount>=29);
+ else if(action.tool==='manualCharacterRig')verified=after.characterRigs.some(rig=>rig.boneCount===11&&rig.partCount===6);
  else if(action.tool==='autoSkeleton')verified=after.characterRigs.some(rig=>rig.boneCount===11&&rig.partCount>=6);
  else if(action.tool==='meshSkinning')verified=after.characterRigs.some(rig=>rig.boneCount===11&&rig.meshCount===6);
  else if(action.tool==='activateCharacterIK')verified=result?.ok===true;
