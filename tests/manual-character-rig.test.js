@@ -798,7 +798,7 @@ test('SRT and VTT cues generate Vietnamese visemes at the voice track timeline o
 
 test('YouTube audio timeline position applies source offset, fades, and exact clip bounds', () => {
   const start = html.indexOf('function youtubeAudioPlaybackPosition(');
-  const end = html.indexOf('\\nasync function captureYouTubeTabAudio(', start);
+  const end = html.indexOf('\nasync function captureYouTubeTabAudio(', start);
   assert.ok(start >= 0 && end > start, 'YouTube audio timeline helper exists');
   const source = html.slice(start, end);
   const track = {
@@ -811,7 +811,7 @@ test('YouTube audio timeline position applies source offset, fades, and exact cl
     stateAt: (_item, _frame) => ({ volume: track.volume })
   };
   vm.createContext(context);
-  vm.runInContext(source + '\\nglobalThis.position = youtubeAudioPlaybackPosition;', context);
+  vm.runInContext(source + '\nglobalThis.position = youtubeAudioPlaybackPosition;', context);
   const fadeIn = context.position(track, 135);
   assert.equal(fadeIn.active, true);
   assert.equal(fadeIn.sourceSeconds, 1.25, 'YouTube source playback includes its trim offset');
