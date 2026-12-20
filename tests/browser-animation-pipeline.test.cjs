@@ -169,6 +169,39 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
     await page.locator('#audioInput').setInputFiles({ name: 'music.wav', mimeType: 'audio/wav', buffer: musicWav });
     await page.waitForFunction(() => window.GeedHardwinBridge.getStatus().audioTracks.length >= 2);
 
+    const musicId = await page.evaluate(() => window.GeedHardwinBridge.getStatus().audioTracks[1].id);
+    const waveformAction = await page.evaluate(id => window.GeedHardwinBridge.executeAgentAction({
+      tool: 'analyzeAudioWaveform', args: { layerId: id, buckets: 64 }
+    }), voiceId);
+    assert.equal(waveformAction.verified, true, 'MCP waveform analysis is verified by the browser bridge');
+    assert.equal(waveformAction.result.samples.length, 64);
+    assert.ok(waveformAction.result.durationSeconds >= .99);
+    await page.waitForFunction(() => [...document.querySelectorAll('.audio-waveform')].some(canvas => canvas.width > 0));
+    const mixAction = await page.evaluate(({ voiceId, musicId }) => window.GeedHardwinBridge.executeAgentAction({
+      tool: 'applyAudioMix',
+      args: { tracks: [
+        { layerId: voiceId, volume: .72, fadeInSeconds: .2, fadeOutSeconds: .3 },
+        { layerId: musicId, volume: .24, fadeInSeconds: .5, fadeOutSeconds: .5 }
+      ] }
+    }), { voiceId, musicId });
+    assert.equal(mixAction.verified, true, 'batch multi-track mix is verified as one action');
+    assert.equal(mixAction.result.updatedTracks.length, 2);
+    assert.equal(mixAction.result.updatedTracks.find(track => track.layerId === voiceId).volume, .72);
+    assert.equal(mixAction.result.updatedTracks.find(track => track.layerId === musicId).volume, .24);
+
+    await page.route('**/lib/korvatts-browser.mjs', route => route.fulfill({
+      status: 200,
+      contentType: 'text/javascript',
+      body: `export async function loadKorvaTts(){return {backend:"TEST-WASM",sampleRate:22050,async synthesize(){const rate=22050,count=rate,buffer=new ArrayBuffer(44+count*2),view=new DataView(buffer);const str=(offset,value)=>{for(let i=0;i<value.length;i++)view.setUint8(offset+i,value.charCodeAt(i))};str(0,"RIFF");view.setUint32(4,36+count*2,true);str(8,"WAVE");str(12,"fmt ");view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,rate,true);view.setUint32(28,rate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);str(36,"data");view.setUint32(40,count*2,true);for(let i=0;i<count;i++)view.setInt16(44+i*2,Math.round(Math.sin(2*Math.PI*220*i/rate)*9000),true);return new Blob([buffer],{type:"audio/wav"})}}}`
+    }));
+    const ttsAction = await page.evaluate(() => window.GeedHardwinBridge.executeAgentAction({
+      tool: 'generateVoiceTrack', args: { text: 'Xin chào, đây là giọng đọc thử nghiệm.', speed: 1.05, steps: 8 }
+    }));
+    assert.equal(ttsAction.verified, true, 'local TTS creates and verifies a normal timeline audio layer');
+    assert.ok(ttsAction.result.trackId);
+    assert.equal(ttsAction.result.backend, 'TEST-WASM');
+    assert.ok(ttsAction.result.durationSeconds >= .99);
+
     await page.evaluate(id => window.GeedHardwinBridge.selectLayer({ layerId: id }), faceId);
     await page.waitForSelector('#faceAudioSource', { state: 'visible', timeout: 10000 });
     await page.waitForFunction(id => {
