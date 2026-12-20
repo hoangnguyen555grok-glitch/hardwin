@@ -4870,6 +4870,28 @@ function bridgeSplitAudioClip(){
  return {ok:true,splitTrackId:track.id,frame,status:bridgeStatus()};
 }
 
+function bridgeCreateVectorPath(args={}){
+ if(symbolEditId)throw new Error('Exit MovieClip edit mode before creating a stage path.');
+ if(!Array.isArray(args.points)||args.points.length<2||args.points.length>500)throw new Error('A vector path needs 2–500 points.');
+ const points=args.points.map((point,index)=>{
+  if(!point||typeof point!=='object')throw new Error('Invalid vector point '+index+'.');
+  const x=Number(point.x),y=Number(point.y);if(!Number.isFinite(x)||!Number.isFinite(y)||x< -160||x>1440||y< -160||y>880)throw new Error('Vector point is outside the supported pasteboard.');
+  const clean={x,y};for(const key of ['inX','inY','outX','outY'])if(point[key]!==undefined){const value=Number(point[key]);if(!Number.isFinite(value)||value< -600||value>600)throw new Error('Invalid Bézier handle '+key+'.');clean[key]=value;}return clean;
+ });
+ const xs=points.map(point=>point.x),ys=points.map(point=>point.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),cx=(minX+maxX)/2,cy=(minY+maxY)/2;
+ const closed=args.closed===true,strokeWidth=Math.max(1,Math.min(80,Number(args.strokeWidth)||5)),color=String(args.color||'#24354a'),fillColor=String(args.fillColor||'#f2a65a');
+ const safeColor=value=>/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value);
+ if(!safeColor(color)||!safeColor(fillColor))throw new Error('Vector path colors must be hex colors.');
+ const object=makeObject('path',{name:String(args.name||'Vector path').slice(0,80),x:cx,y:cy,width:Math.max(16,maxX-minX),height:Math.max(16,maxY-minY),points:points.map(point=>({...point,x:point.x-cx,y:point.y-cy})),closed,strokeWidth,color,fillColor,inFrame:frame,outFrame:MAX});
+ selectOne(object.id);renderAll();recordHistory();return {ok:true,created:{id:object.id,name:object.name,type:'path',pointCount:points.length,closed},status:bridgeStatus()};
+}
+function bridgeCreateFaceRig(){
+ const parent=selected();if(!parent||!['image','bone'].includes(parent.type))throw new Error('Select an image head or head bone before creating Face Rig.');
+ const before=objects().length;if(!createFaceRigFromSelection())throw new Error('Face Rig could not be created.');
+ const face=selected();if(objects().length!==before+1||face?.type!=='face')throw new Error('Face Rig creation could not be verified.');
+ return {ok:true,created:{id:face.id,name:face.name,type:'face',parentId:face.parentId},status:bridgeStatus()};
+}
+
 function bridgeImageEditorAction(args={}){
  const operation=String(args.operation||'');const state=imageEditorState;
  if(operation==='open'){const object=selected();if(!object||object.type!=='image')throw new Error('Select one image layer before opening Image Editor.');if(state)throw new Error('Image Editor is already open.');openImageEditor(object);return {ok:true,operation,status:bridgeStatus()};}
@@ -4898,7 +4920,7 @@ window["GeedHardwinBridge"] = Object.freeze({
  selectLayer:bridgeSelectLayer,selectLayers:bridgeSelectLayers,addImageResource:bridgeAddImageResource,setLayerMask:bridgeSetLayerMask,removeLayerMask:bridgeRemoveLayerMask,renameLayer:bridgeRenameLayer,setLayerVisibility:bridgeSetLayerVisibility,
  duplicateSelected:bridgeDuplicateSelected,moveLayer:bridgeMoveLayer,transformSelected:bridgeTransformSelected,
  groupSelected:bridgeGroupSelected,ungroupSelected:bridgeUngroupSelected,addKeyframe:bridgeAddKeyframe,
- imageEditorAction:bridgeImageEditorAction,setTimeline:bridgeSetTimeline,setTimelineZoom:bridgeSetTimelineZoom,setPlaybackOptions:bridgeSetPlaybackOptions,manageSymbol:bridgeManageSymbol,cropSelectedImage:bridgeCropSelectedImage,addPrivateMaterial:bridgeAddPrivateMaterial,setSelectedProperties:bridgeSetSelectedProperties,setCamera:bridgeSetCamera,manageScene:bridgeManageScene,setWorkArea:bridgeSetWorkArea,setExposure:bridgeSetExposure,exportVideoPreview:bridgeExportVideoPreview,exportStill:bridgeExportStill,exportGif:bridgeExportGif,exportPngSequence:bridgeExportPngSequence,undo:bridgeUndo,redo:bridgeRedo,
+ imageEditorAction:bridgeImageEditorAction,createVectorPath:bridgeCreateVectorPath,createFaceRig:bridgeCreateFaceRig,setTimeline:bridgeSetTimeline,setTimelineZoom:bridgeSetTimelineZoom,setPlaybackOptions:bridgeSetPlaybackOptions,manageSymbol:bridgeManageSymbol,cropSelectedImage:bridgeCropSelectedImage,addPrivateMaterial:bridgeAddPrivateMaterial,setSelectedProperties:bridgeSetSelectedProperties,setCamera:bridgeSetCamera,manageScene:bridgeManageScene,setWorkArea:bridgeSetWorkArea,setExposure:bridgeSetExposure,exportVideoPreview:bridgeExportVideoPreview,exportStill:bridgeExportStill,exportGif:bridgeExportGif,exportPngSequence:bridgeExportPngSequence,undo:bridgeUndo,redo:bridgeRedo,
  play:bridgePlay,stop:bridgeStop,setFrame:bridgeSetFrame,deleteSelected:bridgeDeleteSelected,exportVideo:bridgeExport,
  executeAgentAction:runAgentEditorAction,getAgentSnapshot:agentSnapshot
 });
@@ -5236,6 +5258,12 @@ function validateBrowserAgentAction(action){
    if(!Object.keys(clean).length)throw new Error('Cần ít nhất một tùy chọn phát hoặc onion skin.');
    return {tool:action.tool,args:clean};
   }
+  case 'createVectorPath':{
+   if(!Array.isArray(args.points)||args.points.length<2||args.points.length>500)throw new Error('Vector path cần từ 2 đến 500 điểm.');
+   const points=args.points.map((point,index)=>{if(!point||typeof point!=='object'||Array.isArray(point))throw new Error('Điểm vector không hợp lệ: '+index);const clean={};for(const key of ['x','y']){const value=point[key];const min=key==='x'?-160:-160,max=key==='x'?1440:880;if(typeof value!=='number'||!Number.isFinite(value)||value<min||value>max)throw new Error('Tọa độ vector không hợp lệ: '+key);clean[key]=value;}for(const key of ['inX','inY','outX','outY'])if(point[key]!==undefined){if(typeof point[key]!=='number'||!Number.isFinite(point[key])||point[key]<-600||point[key]>600)throw new Error('Tay nắm Bézier không hợp lệ: '+key);clean[key]=point[key];}return clean;});
+   const clean={points,closed:args.closed===true};if(args.name!==undefined)clean.name=text('name',80);if(args.strokeWidth!==undefined)clean.strokeWidth=number('strokeWidth',1,80);for(const key of ['color','fillColor']){const value=color(args,key);if(value!==undefined)clean[key]=value;}return {tool:action.tool,args:clean};
+  }
+  case 'createFaceRig':if(!['image','bone'].includes(agentSnapshot().selected?.type))throw new Error('Chọn layer ảnh đầu hoặc xương đầu trước khi tạo Face Rig.');return {tool:action.tool,args:{}};
   case 'imageEditorAction':{
    const operation=text('operation',32,true);const allowed=['open','mode','reset_crop','invert_selection','cut_selection','clear_selection','extract_selection','clean_edges','undo','redo','apply','cancel'];
    if(!allowed.includes(operation))throw new Error('Image Editor operation không hợp lệ.');const clean={operation};
@@ -5363,6 +5391,8 @@ async function runAgentEditorAction(rawAction){
   case 'addKeyframe':result=window.GeedHardwinBridge.addKeyframe();break;
   case 'setTimeline':result=window.GeedHardwinBridge.setTimeline(action.args);break;
   case 'setTimelineZoom':result=window.GeedHardwinBridge.setTimelineZoom(action.args);break;
+  case 'createVectorPath':result=window.GeedHardwinBridge.createVectorPath(action.args);break;
+  case 'createFaceRig':result=window.GeedHardwinBridge.createFaceRig();break;
   case 'imageEditorAction':result=await window.GeedHardwinBridge.imageEditorAction(action.args);break;
   case 'setPlaybackOptions':result=window.GeedHardwinBridge.setPlaybackOptions(action.args);break;
   case 'manageSymbol':result=window.GeedHardwinBridge.manageSymbol(action.args);break;
@@ -5398,6 +5428,8 @@ async function runAgentEditorAction(rawAction){
  else if(action.tool==='activateCharacterIK')verified=result?.ok===true;
  else if(action.tool==='addCharacterRigKeyframe')verified=result?.ok===true&&after.characterRigs.some(rig=>rig.boneIds.length===11&&rig.boneIds.every(id=>after.bones.some(bone=>bone.id===id&&bone.keyframes.includes(before.currentFrame))));
  else if(action.tool==='applyCharacterMotionPreset')verified=result?.ok===true&&after.characterRigs.some(rig=>rig.boneIds.length===11&&rig.boneIds.every(id=>after.bones.some(bone=>bone.id===id&&result.keyframes.every(keyframe=>bone.keyframes.includes(keyframe)))));
+ else if(action.tool==='createVectorPath')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='path'&&result?.created?.pointCount===action.args.points.length;
+ else if(action.tool==='createFaceRig')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='face'&&result?.created?.parentId===before.selected?.id;
  else if(action.tool==='imageEditorAction')verified=result?.ok===true;
  else if(action.tool==='addCommunityAsset')verified=after.layerCount>before.layerCount;
  else if(action.tool==='animateCommunityImage')verified=after.selectedCommunityAssetId===action.args.assetId&&after.selectedLayerKeyCount>=2&&after.selected?.type==='image';
