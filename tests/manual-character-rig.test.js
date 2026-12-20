@@ -635,7 +635,7 @@ test('Mesh Skinning converts posed bone world coordinates directly into layer-lo
   triangles.length = 0;
   assert.equal(context.drawMesh(layer, { width: 20, height: 20 }, 20, 20, 0, [layer, bone], false), true);
   const rotated = triangles.flat();
-  assert.ok(rotated.some(point => Math.abs(point.x) < 1e-6 && Math.abs(point.y - 10) < 1e-6 && Math.abs(point.x - 5) < 1e-6),
+  assert.ok(rotated.some(point => Math.abs(point.y - 10) < 1e-6 && Math.abs(point.x - 5) < 1e-6),
     'rotating a bound bone must rotate its mesh vertices in the layer-local canvas');
 });
 
@@ -726,7 +726,7 @@ test('audio playback honors clip offsets, fades, and scene end boundaries', () =
     syncYouTubeAudioPlayback() {}
   };
   vm.createContext(context);
-  vm.runInContext(source + '\\nglobalThis.sync = syncAudioPlayback;', context);
+  vm.runInContext(source + '\nglobalThis.sync = syncAudioPlayback;', context);
   context.sync(true);
   assert.equal(player.currentTime, 0.5, 'clip starts at its source offset');
   assert.equal(player.plays, 1, 'audio starts when the timeline reaches its clip start');
