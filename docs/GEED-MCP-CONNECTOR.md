@@ -34,7 +34,7 @@ Observed checks on 19 Dec 2026:
 - OAuth authorization-server discovery returns HTTP 200 and advertises the dynamic client registration endpoint.
 - Protected-resource metadata returns HTTP 200 and points to the Supabase Auth server above.
 - An unauthenticated MCP initialize request returns HTTP 401 with a `WWW-Authenticate` challenge pointing to protected-resource metadata. This is expected for the protected endpoint; it does not prove that an authenticated MCP session has completed.
-- The full OAuth callback and authenticated `tools/list` flow still need to be exercised by a real ChatGPT MCP client.
+- The authenticated ChatGPT connector is connected to the protected MCP endpoint; the server reports version 1.1.0 and the active editor session has been read successfully.
 
 ## ChatGPT setup
 
@@ -51,6 +51,8 @@ No desktop application, local runtime, CLI, VPS, or project download is required
 - `search_community_assets`: search approved public community materials.
 - `get_private_materials`: read the signed-in user's Notion materials.
 - `add_material_link`: create a Notion material record from public HTTPS links; it does not upload or duplicate the source file.
+- `generate_voice_track`: generate Vietnamese Phương Linh narration locally in the signed-in browser and insert it as a timeline audio layer.
+- `get_audio_waveform`: return RMS/peak waveform samples and duration metadata for CORS-accessible audio tracks.
 
 
 ### Expanded Studio controls
@@ -61,17 +63,20 @@ The connector also exposes grouped, intent-oriented tools so ChatGPT can choose 
 - `manage_layers`: rename, show/hide, lock, reorder, move, mask, crop and edit selected properties.
 - `manage_character_rig`: character cutout, auto skeleton, mesh skinning, IK, rig keyframes, motion presets, assembly and manual bone operations.
 - `manage_animation_timeline`: keyframes, pose keys, holds, classic tween, frame position, FPS/duration, exposure-sheet operations, playback, undo and redo.
-- `manage_audio_tracks`: select an audio layer, add a YouTube music track by video ID, split a selected clip at the playhead, change volume, start frame and in/out trim frames, and control synchronized playback.
+- `manage_audio_tracks`: add YouTube or HTTPS audio, select/split clips, change per-track volume, timing and fades, and apply batch multi-track mix settings across scenes.
 - `manage_scenes_camera`: create/select/rename/duplicate/delete scenes, set camera, work area and MovieClip symbols.
 - `insert_materials_into_studio`: insert approved community assets, private Notion materials and project Resource Library images; animate community images.
 - `export_geed_media`: export still images, GIFs, PNG sequences and video previews.
-- `run_editor_workflow`: execute up to 6 supported actions sequentially, stopping at the first failed or unverified step.
+- `run_editor_workflow`: execute up to 500 supported actions sequentially, stopping at the first failed or unverified step.
 
 The original `execute_editor_action` remains available as a low-level compatibility tool, and `get_editor_action_result` remains available for pending commands.
 
 ### Audio scope and limitations
 
-GEED's current audio workspace supports text-to-speech generation (local/remote providers, voice and speed selection, preview and handoff to Studio), YouTube music-link preview and handoff, plus timeline audio layers with synchronized playback, volume, start-frame and in/out timing controls. The grouped audio MCP tool controls those existing capabilities on the Studio timeline. It does not claim to edit waveforms, mix/master tracks, or generate music from text; those capabilities need dedicated editor implementations before they can be exposed safely.
+- `generate_voice_track` uses the local KorvaTTS Phương Linh voice in the signed-in GEED browser and inserts the generated WAV directly on the timeline. Text is not sent to an external TTS provider. On first use, the browser loads ONNX model files into memory (the largest file is about 256 MB); the model is not saved to local disk. The tool supports up to 5,000 characters and speed 0.75–1.25.
+- The timeline displays a waveform for local or public HTTPS audio that permits CORS. `get_audio_waveform` returns bounded RMS/peak samples, duration, sample rate and channel count. YouTube is an embedded player reference and cannot be decoded as a local waveform.
+- `manage_audio_tracks.mix_tracks` applies per-track volume, fade-in/fade-out, start, trim and source-offset settings to up to 80 audio layers across scenes in one validated transaction. During export, local audio players are combined through a Web Audio destination; playback applies the per-track gain and fade envelope. YouTube export uses Chrome tab-audio capture and therefore requires the user to select the GEED tab and enable tab audio sharing.
+- The current mixer provides synchronized per-track gain and fades; it is not a full mastering suite with EQ, multiband compression or loudness normalization. Text-to-music generation is not implemented.
 
 ### Recommended operating pattern
 
@@ -110,7 +115,7 @@ Deleting selected layers still opens GEED's in-editor confirmation dialog. Expor
 
 ## Deployment
 
-The Edge Function name is `geed-mcp` in Supabase project `rdzitdoarrfjugzogkrf`. Its gateway `verify_jwt` is false only because the MCP OAuth protected-resource middleware must serve discovery; user authentication is enforced by the function middleware on every MCP request.
+The Edge Function name is `geed-mcp` in Supabase project `rdzitdoarrfjugzogkrf`. The currently deployed function is version 25 with gateway `verify_jwt` enabled; the function also enforces the authenticated Supabase user on each MCP request.
 
 
 ### Human-style workflow and media insertion
@@ -125,7 +130,7 @@ Audio input:
 - `insert_materials_into_studio` → `add_private_audio_or_voice` inserts supported private Notion audio, music, voiceover and sound-effect materials. `add_community_asset` inserts approved community images or audio.
 - Existing audio editing supports clip splitting at the playhead, volume, start frame, in/out frame and synchronized playback.
 
-Limitations are explicit: GEED does not currently expose waveform editing, multitrack mixing/mastering, or direct TTS generation through MCP. A TTS file already saved as a supported Notion audio material can be inserted with `add_private_audio_or_voice`. Local file upload from ChatGPT is not implemented by this MCP bridge.
+Limitations are explicit: YouTube tracks do not expose local waveform samples; CORS-restricted external audio cannot be decoded for waveform display; TTS currently exposes the local Phương Linh voice only; and the mixer does not include EQ, multiband compression or loudness normalization. Local file upload from ChatGPT is not implemented by this MCP bridge.
 
 The browser bridge now accepts only public HTTPS audio URLs and rejects YouTube domains from the generic audio URL operation; use the dedicated YouTube operation for those.
 
