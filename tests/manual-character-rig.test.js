@@ -918,7 +918,7 @@ test('video export adapts frame rate to measured rendering performance without e
   const source = sourceFunction('chooseExportFrameRate', 'advanceExportSceneCursor');
   const context = {};
   vm.createContext(context);
-  vm.runInContext(source + '\\nglobalThis.choose = chooseExportFrameRate;', context);
+  vm.runInContext(source + '\nglobalThis.choose = chooseExportFrameRate;', context);
   assert.equal(context.choose(24, 10), 24, 'fast rendering keeps the requested frame rate');
   assert.equal(context.choose(24, 50), 17, 'slower rendering selects a sustainable cadence');
   assert.equal(context.choose(24, 100), 8, 'heavy scenes reduce cadence to protect total film duration');
