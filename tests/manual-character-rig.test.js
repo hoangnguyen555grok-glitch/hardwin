@@ -63,6 +63,7 @@ test('manual rig validates six distinct visible unlocked image parts and builds 
   }
   assert.match(source, /part\.characterRig=rig;part\.characterRigId=rigId/);
   assert.match(source, /Manual Cartoon Rig hoàn tất · 11 xương · 6 layer đã gắn/);
+  assert.match(source, /if\(length<8\.5\)[\s\S]*end=\{x:start\.x\+dx\*scale,y:start\.y\+dy\*scale\}/, 'short cropped joints receive a finite minimum-length endpoint');
 });
 
 test('manual rig edits preserve original source assets and retain undo history', () => {
