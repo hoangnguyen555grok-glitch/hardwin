@@ -192,3 +192,36 @@ test('splitting an image selection registers both generated parts as private res
   assert.match(source, /ảnh gốc được giữ ẩn để khôi phục/);
   assert.doesNotMatch(source, /communityAssetId|privateMaterialId/);
 });
+
+
+test('manual rig short-bone recovery executes with finite 8.5px endpoints', () => {
+  const source = sourceFunction('createManualCharacterRig', 'createCharacterAutoSkeleton');
+  const makeStart = source.indexOf('const make=');
+  const makeEnd = source.indexOf(';\\n try{', makeStart) + 1;
+  assert.ok(makeStart >= 0 && makeEnd > makeStart, 'manual rig bone factory exists');
+  const factory = source.slice(makeStart, makeEnd);
+  const created = [];
+  const context = {
+    characterCutoutCreateBone(name, start, end, parent) {
+      const bone = { name, start: { ...start }, end: { ...end }, parent };
+      created.push(bone);
+      return bone;
+    }
+  };
+  vm.createContext(context);
+  vm.runInContext(factory + '\\nglobalThis.makeBone = make;', context);
+
+  const short = context.makeBone('leftForearm', { x: 10, y: 20 }, { x: 11, y: 20 }, null);
+  assert.ok(Math.abs(Math.hypot(short.end.x - short.start.x, short.end.y - short.start.y) - 8.5) < 1e-9);
+  assert.ok(Number.isFinite(short.end.x) && Number.isFinite(short.end.y));
+
+  const collapsedHead = context.makeBone('head', { x: 4, y: 9 }, { x: 4, y: 9 }, null);
+  assert.ok(Math.abs(Math.hypot(collapsedHead.end.x - collapsedHead.start.x, collapsedHead.end.y - collapsedHead.start.y) - 8.5) < 1e-9);
+  assert.ok(collapsedHead.end.y < collapsedHead.start.y, 'collapsed head joint extends upward');
+
+  const collapsedArm = context.makeBone('rightUpperArm', { x: -3, y: 7 }, { x: -3, y: 7 }, null);
+  assert.ok(Math.abs(Math.hypot(collapsedArm.end.x - collapsedArm.start.x, collapsedArm.end.y - collapsedArm.start.y) - 8.5) < 1e-9);
+  assert.ok(collapsedArm.end.x > collapsedArm.start.x, 'collapsed limb joint gets a finite horizontal direction');
+
+  assert.equal(created.length, 3);
+});
