@@ -2496,8 +2496,11 @@ function createCharacterMeshSkinning(){
    const st=stateAt(part,frame),width=Number(st.width??part.width),height=Number(st.height??part.height);
    if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)throw new Error('Kích thước layer không hợp lệ tại '+part.name);
    // Adapt mesh density to the actual part size while keeping draw cost bounded.
-   const columns=Math.max(9,Math.min(15,Math.ceil(width/56)+1));
-   const rows=Math.max(11,Math.min(17,Math.ceil(height/48)+1));
+   // Keep the deforming mesh light enough for real-time preview and full-film export.
+   // Each cell is still split into two textured triangles; a coarser adaptive grid
+   // avoids hundreds of Canvas2D state changes per body part on every frame.
+   const columns=Math.max(5,Math.min(9,Math.ceil(width/100)+1));
+   const rows=Math.max(6,Math.min(11,Math.ceil(height/90)+1));
    const vertices=[];
    for(let row=0;row<rows;row++)for(let column=0;column<columns;column++){
     const u=column/(columns-1),v=row/(rows-1),local={x:(u-.5)*width,y:(v-.5)*height},world=matrixPoint(objectMatrix,local.x,local.y);
