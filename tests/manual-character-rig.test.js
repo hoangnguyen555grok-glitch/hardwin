@@ -743,6 +743,26 @@ test('audio playback honors clip offsets, fades, and scene end boundaries', () =
   assert.ok(mixVolumes.includes(0.4), 'the Web Audio mixer receives timeline fade automation');
 });
 
+test('waveform lip sync preserves transcript viseme shapes on shared frames', () => {
+  const source = sourceFunction('writeFaceKey', 'applyFaceExpression');
+  const face = { keys: [
+    { frame: 60, state: { mouthShape: 'A', mouthOpen: 0.88 }, easing: 'linear' },
+    { frame: 120, state: { mouthShape: 'M', mouthOpen: 0 }, easing: 'linear' }
+  ] };
+  const context = {
+    MAX: 600,
+    stateAt: () => ({ mouthShape: 'auto', mouthOpen: 0 }),
+    easingAt: () => 'easeInOut'
+  };
+  vm.createContext(context);
+  vm.runInContext(source + '\\nglobalThis.write = writeFaceKey;', context);
+  context.write(face, 60, { mouthOpen: 0.42 });
+  assert.equal(face.keys[0].state.mouthShape, 'A', 'audio amplitude updates must retain the transcript vowel viseme');
+  assert.equal(face.keys[0].state.mouthOpen, 0.42, 'audio amplitude controls mouth opening');
+  context.write(face, 90, { mouthOpen: 0.2 });
+  assert.deepEqual(face.keys.map(key => key.frame), [60, 90, 120], 'combined lip-sync keyframes remain sorted');
+});
+
 test('SRT and VTT cues generate Vietnamese visemes at the voice track timeline offset', () => {
   const start = html.indexOf('function parseSubtitleTimestamp(');
   const end = html.indexOf('\nfunction bindFaceRigInspector(', start);
