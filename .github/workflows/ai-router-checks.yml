@@ -92,6 +92,7 @@ jobs:
           node --check lib/supabase-ai-gateway.js
           node --input-type=module --check < lib/supabase-auth.js
           node --check lib/community-library.js
+          node --check lib/mcp-editor-bridge.js
           node --check lib/audio-workspace.mjs
           node --check lib/tts-handoff.mjs
           node --check cloudflare/audio-tts-worker.js
