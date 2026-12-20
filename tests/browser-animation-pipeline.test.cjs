@@ -38,8 +38,8 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
     });
     await page.goto('http://127.0.0.1:4173/index.html', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#stage', { state: 'visible', timeout: 20000 });
-    await page.waitForFunction(() => !!window.Ge edHardwinBridge, null, { timeout: 20000 }).catch(() => {});
-    const bridgeReady = await page.evaluate(() => !!window.Ge edHardwinBridge);
+    await page.waitForFunction(() => !!window.GeedHardwinBridge, null, { timeout: 20000 }).catch(() => {});
+    const bridgeReady = await page.evaluate(() => !!window.GeedHardwinBridge);
     assert.equal(bridgeReady, true, 'the editor bridge initializes in the real browser');
 
     const svg = color => Buffer.from(
@@ -53,20 +53,20 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
       ['left-leg.svg', '#4c9b75', 610, 525, 65, 150],
       ['right-leg.svg', '#4c9b75', 670, 525, 65, 150]
     ];
-    await page.evaluate(() => window.Ge edHardwinBridge.setTimeline({ durationSeconds: 1, fps: 60 }));
+    await page.evaluate(() => window.GeedHardwinBridge.setTimeline({ durationSeconds: 1, fps: 60 }));
     for (let index = 0; index < imageParts.length; index++) {
       const [name, color] = imageParts[index];
       await page.locator('#imageInput').setInputFiles({
         name, mimeType: 'image/svg+xml', buffer: svg(color)
       });
       await page.waitForFunction(expected => {
-        const status = window.Ge edHardwinBridge.getStatus();
+        const status = window.GeedHardwinBridge.getStatus();
         return status.layers.filter(layer => layer.type === 'image').length >= expected;
       }, index + 1, { timeout: 10000 });
     }
 
     const imageIds = await page.evaluate(() => {
-      const status = window.Ge edHardwinBridge.getStatus();
+      const status = window.GeedHardwinBridge.getStatus();
       return {
         head: status.layers.find(layer => /head/i.test(layer.name))?.id,
         torso: status.layers.find(layer => /torso/i.test(layer.name))?.id,
@@ -88,32 +88,32 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
     ];
     for (const [part, x, y, width, height] of transforms) {
       await page.evaluate(({ id, x, y, width, height }) => {
-        window.Ge edHardwinBridge.selectLayer({ layerId: id });
-        window.Ge edHardwinBridge.transformSelected({ x, y, width, height });
+        window.GeedHardwinBridge.selectLayer({ layerId: id });
+        window.GeedHardwinBridge.transformSelected({ x, y, width, height });
       }, { id: imageIds[part], x, y, width, height });
     }
 
-    const rig = await page.evaluate(ids => window.Ge edHardwinBridge.manualCharacterRig({
+    const rig = await page.evaluate(ids => window.GeedHardwinBridge.manualCharacterRig({
       headId: ids.head, torsoId: ids.torso, leftArmId: ids.leftArm,
       rightArmId: ids.rightArm, leftLegId: ids.leftLeg, rightLegId: ids.rightLeg
     }), imageIds);
     assert.equal(rig.created.partCount, 6);
     assert.equal(rig.created.boneCount, 11);
 
-    const mesh = await page.evaluate(() => window.Ge edHardwinBridge.meshSkinning());
+    const mesh = await page.evaluate(() => window.GeedHardwinBridge.meshSkinning());
     assert.equal(mesh.created.meshCount, 6);
     const afterMesh = await page.evaluate(() => {
       const stage = document.getElementById('stage');
       return Array.from(stage.getContext('2d', { willReadFrequently: true })
         .getImageData(0, 0, stage.width, stage.height).data);
     });
-    const ikReady = await page.evaluate(() => window.Ge edHardwinBridge.activateCharacterIK());
+    const ikReady = await page.evaluate(() => window.GeedHardwinBridge.activateCharacterIK());
     assert.equal(ikReady.ok, true);
     const leafId = await page.evaluate(() =>
-      window.Ge edHardwinBridge.getStatus().bones.find(bone => bone.name === 'leftForearm')?.id
+      window.GeedHardwinBridge.getStatus().bones.find(bone => bone.name === 'leftForearm')?.id
     );
     assert.ok(leafId, 'left forearm IK endpoint exists');
-    const ik = await page.evaluate(id => window.Ge edHardwinBridge.solveBoneIK({
+    const ik = await page.evaluate(id => window.GeedHardwinBridge.solveBoneIK({
       boneId: id, targetX: 560, targetY: 360
     }), leafId);
     assert.equal(ik.ok, true);
@@ -132,24 +132,24 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
     }
     assert.ok(pixelDiff > 20, 'IK motion changes the rendered skinned character pixels');
 
-    await page.evaluate(id => window.Ge edHardwinBridge.selectLayer({ layerId: id }), imageIds.head);
+    await page.evaluate(id => window.GeedHardwinBridge.selectLayer({ layerId: id }), imageIds.head);
     await page.locator('#addFaceRig').click();
     await page.waitForFunction(() =>
-      window.Ge edHardwinBridge.getStatus().layers.some(layer => layer.type === 'face'),
+      window.GeedHardwinBridge.getStatus().layers.some(layer => layer.type === 'face'),
       null, { timeout: 10000 }
     );
     const faceId = await page.evaluate(() =>
-      window.Ge edHardwinBridge.getStatus().layers.find(layer => layer.type === 'face')?.id
+      window.GeedHardwinBridge.getStatus().layers.find(layer => layer.type === 'face')?.id
     );
     const voiceWav = makeWavBuffer(220, .38);
     const musicWav = makeWavBuffer(440, .2);
     await page.locator('#audioInput').setInputFiles({ name: 'voice.wav', mimeType: 'audio/wav', buffer: voiceWav });
-    await page.waitForFunction(() => window.Ge edHardwinBridge.getStatus().audioTracks.length >= 1);
-    const voiceId = await page.evaluate(() => window.Ge edHardwinBridge.getStatus().audioTracks[0].id);
+    await page.waitForFunction(() => window.GeedHardwinBridge.getStatus().audioTracks.length >= 1);
+    const voiceId = await page.evaluate(() => window.GeedHardwinBridge.getStatus().audioTracks[0].id);
     await page.locator('#audioInput').setInputFiles({ name: 'music.wav', mimeType: 'audio/wav', buffer: musicWav });
-    await page.waitForFunction(() => window.Ge edHardwinBridge.getStatus().audioTracks.length >= 2);
+    await page.waitForFunction(() => window.GeedHardwinBridge.getStatus().audioTracks.length >= 2);
 
-    await page.evaluate(id => window.Ge edHardwinBridge.selectLayer({ layerId: id }), faceId);
+    await page.evaluate(id => window.GeedHardwinBridge.selectLayer({ layerId: id }), faceId);
     await page.waitForSelector('#faceAudioSource', { state: 'visible', timeout: 10000 });
     await page.waitForFunction(id => {
       const select = document.getElementById('faceAudioSource');
@@ -168,22 +168,22 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
       return !!button && !button.disabled && button.textContent.includes('Lip Sync');
     }, null, { timeout: 15000 });
     const faceStatus = await page.evaluate(id => {
-      const layer = window.Ge edHardwinBridge.getStatus().layers.find(item => item.id === id);
+      const layer = window.GeedHardwinBridge.getStatus().layers.find(item => item.id === id);
       return { keyframes: layer?.keyframes?.length || 0 };
     }, faceId);
     assert.ok(faceStatus.keyframes > 5, 'the face rig receives subtitle visemes and audio waveform keyframes');
 
-    await page.evaluate(() => window.Ge edHardwinBridge.createCircle({
+    await page.evaluate(() => window.GeedHardwinBridge.createCircle({
       name: 'Scene one marker', x: 180, y: 180, radius: 55, color: '#ff2020'
     }));
     await page.locator('#addScene').click();
-    await page.evaluate(() => window.Ge edHardwinBridge.setTimeline({ durationSeconds: 1, fps: 60 }));
-    await page.evaluate(() => window.Ge edHardwinBridge.createCircle({
+    await page.evaluate(() => window.GeedHardwinBridge.setTimeline({ durationSeconds: 1, fps: 60 }));
+    await page.evaluate(() => window.GeedHardwinBridge.createCircle({
       name: 'Scene two marker', x: 180, y: 180, radius: 55, color: '#203cff'
     }));
     await page.locator('#audioInput').setInputFiles({ name: 'scene-two-voice.wav', mimeType: 'audio/wav', buffer: voiceWav });
-    await page.waitForFunction(() => window.Ge edHardwinBridge.getStatus().audioTracks.length === 1);
-    const projectStatus = await page.evaluate(() => window.Ge edHardwinBridge.getStatus());
+    await page.waitForFunction(() => window.GeedHardwinBridge.getStatus().audioTracks.length === 1);
+    const projectStatus = await page.evaluate(() => window.GeedHardwinBridge.getStatus());
     assert.equal(projectStatus.sceneCount, 2);
     assert.equal(projectStatus.totalDurationSeconds, 2);
     assert.equal(projectStatus.audioTracks.length, 1, 'the active scene has its own audio track');
