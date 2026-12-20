@@ -2478,11 +2478,12 @@ function createCharacterMeshSkinning(){
    const bones=boneIds.map(id=>all.find(item=>item.id===id&&item.type==='bone')).filter(Boolean);
    if(!bones.length||bones.length!==boneNames.length)throw new Error('Không tìm thấy đầy đủ xương gắn với '+part.name);
    const objectMatrix=objectWorldMatrix(part,frame,all);
+   if(!objectMatrix||![objectMatrix.a,objectMatrix.b,objectMatrix.c,objectMatrix.d,objectMatrix.e,objectMatrix.f].every(Number.isFinite))throw new Error('Ma trận layer không hợp lệ tại '+part.name);
    const boneBindings=bones.map(bone=>({id:bone.id,inverseBindMatrix:characterCutoutMatrixPlain(invertMatrix(objectWorldMatrix(bone,frame,all)))}));
    if(boneBindings.some(binding=>!binding.inverseBindMatrix||Object.values(binding.inverseBindMatrix).some(value=>!Number.isFinite(value))))throw new Error('Ma trận gắn xương không hợp lệ tại '+part.name);
    const segments=bones.map(bone=>({bone,start:objectWorldMatrix(bone,frame,all),end:boneTipWorld(bone,frame)}));
    if(segments.some(segment=>![segment.start.e,segment.start.f,segment.end.x,segment.end.y].every(Number.isFinite)))throw new Error('Tọa độ lưới xương không hợp lệ tại '+part.name);
-   const st=stateAt(part,frame),width=Number(st.width??part.width)||1,height=Number(st.height??part.height)||1;
+   const st=stateAt(part,frame),width=Number(st.width??part.width),height=Number(st.height??part.height);
    if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)throw new Error('Kích thước layer không hợp lệ tại '+part.name);
    // Adapt mesh density to the actual part size while keeping draw cost bounded.
    const columns=Math.max(9,Math.min(15,Math.ceil(width/56)+1));
