@@ -43,16 +43,15 @@ function extractYouTubeVideoId(input: string): string {
   let url: URL;
   try { url = new URL(value); } catch { throw new Error("Paste a valid YouTube URL or 11-character video ID."); }
   if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) throw new Error("YouTube links must use HTTP or HTTPS without embedded credentials.");
-  const host = url.hostname.toLowerCase().replace(/^www\\./, "");
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
   if (!["youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)) throw new Error("Only YouTube and youtu.be links are accepted here.");
   let id = "";
   if (host === "youtu.be") id = url.pathname.split("/").filter(Boolean)[0] || "";
   else if (url.pathname === "/watch") id = url.searchParams.get("v") || "";
-  else id = url.pathname.match(/^\\/(?:shorts|embed|live|v)\\/([A-Za-z0-9_-]{11})(?:\\/|$)/)?.[1] || "";
+  else id = url.pathname.match(/^\/(?:shorts|embed|live|v)\/([A-Za-z0-9_-]{11})(?:\/|$)/)?.[1] || "";
   if (!/^[A-Za-z0-9_-]{11}$/.test(id)) throw new Error("Could not find a valid YouTube video ID in that URL.");
   return id;
 }
-
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
