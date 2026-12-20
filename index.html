@@ -696,7 +696,7 @@ function syncStudioUI(){
  const presetSelect=$('stagePreset');if(presetSelect&&STAGE_PRESETS[stagePreset])presetSelect.value=stagePreset;
  const sizeLabel=$('stageSizeLabel');if(sizeLabel)sizeLabel.textContent=W+' × '+H+' · '+stageAspectLabel();
  const boardWidth=W+PASTEBOARD_MARGIN*2,boardHeight=H+PASTEBOARD_MARGIN*2,boardRatio=boardWidth/boardHeight;
- const frame=$('canvasFrame');if(frame){frame.style.aspectRatio=boardWidth+' / '+boardHeight;frame.style.width='min(100%, 1000px, max(1px, calc((100vh - 300px) * '+boardRatio+')))'}
+ const frame=$('canvasFrame');if(frame){frame.style.aspectRatio=boardWidth+' / '+boardHeight;frame.style.width='min(100%, 1200px, max(1px, calc((100vh - 300px) * '+boardRatio+')))'}
  if(canvas){canvas.width=boardWidth;canvas.height=boardHeight}
  const scaleSelect=$('exportScale');if(scaleSelect)Array.from(scaleSelect.options).forEach(option=>{const scale=Number(option.value)||1;option.textContent=Math.round(W*scale)+' × '+Math.round(H*scale)});
  const finished=$('finishedVideo');if(finished)finished.style.aspectRatio=W+' / '+H;
