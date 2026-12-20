@@ -1693,7 +1693,8 @@ function removeObjectsByIds(ids){
   let newParent=parent.parentId||null;while(newParent&&set.has(newParent)){const ancestor=siblings.find(x=>x.id===newParent);newParent=ancestor?.parentId||null}
   for(const child of siblings.filter(o=>o.parentId===parent.id&&!set.has(o.id)))setObjectParent(child,newParent,false);
  }
- const removedAssetIds=new Set(siblings.filter(o=>set.has(o.id)&&o.type==='image'&&o.assetId).map(o=>String(o.assetId)));\n setObjects(siblings.filter(o=>!set.has(o.id)));objects().forEach(o=>setObjectMaskStack(o,rawMaskEntries(o).filter(entry=>!set.has(entry.id))));reconcileMaskFlags(objects());\n if(removedAssetIds.size){const stillUsed=new Set([...scenes.flatMap(sc=>sc.objects||[]),...symbolLibrary.flatMap(def=>def.objects||[])].filter(o=>o.type==='image'&&o.assetId).map(o=>String(o.assetId)));resourceLibrary.images=(resourceLibrary.images||[]).filter(asset=>!removedAssetIds.has(String(asset.id))||stillUsed.has(String(asset.id)));renderResourceLibrary()}\n}
+ const removedAssetIds=new Set(siblings.filter(o=>set.has(o.id)&&o.type==='image'&&o.assetId).map(o=>String(o.assetId)));
+ setObjects(siblings.filter(o=>!set.has(o.id)));objects().forEach(o=>setObjectMaskStack(o,rawMaskEntries(o).filter(entry=>!set.has(entry.id))));reconcileMaskFlags(objects());\n if(removedAssetIds.size){const stillUsed=new Set([...scenes.flatMap(sc=>sc.objects||[]),...symbolLibrary.flatMap(def=>def.objects||[])].filter(o=>o.type==='image'&&o.assetId).map(o=>String(o.assetId)));resourceLibrary.images=(resourceLibrary.images||[]).filter(asset=>!removedAssetIds.has(String(asset.id))||stillUsed.has(String(asset.id)));renderResourceLibrary()}\n}
 
 function rawMaskEntries(o){
  const raw=Array.isArray(o?.maskStack)&&o.maskStack.length?o.maskStack:(o?.maskId?[{id:o.maskId,mode:o.maskMode||'clip'}]:[]);
