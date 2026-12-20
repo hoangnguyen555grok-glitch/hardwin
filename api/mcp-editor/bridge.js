@@ -101,8 +101,8 @@ module.exports = async function handler(req, res) {
     if (action === 'poll') {
       const now = new Date().toISOString();
       const rows = await db('mcp_editor_commands?select=id,tool,arguments,status,created_at,expires_at&session_id=eq.' +
-        sessionId + '&user_id=eq.' + session.userId + '&status=eq.queued&expires_at=gt.' +
-        encodeURIComponent(now) + '&order=created_at.asc&limit=1');
+        sessionId + '&user_id=eq.' + session.userId + '&status=eq.queued&or=(expires_at.is.null,expires_at.gt.' +
+        encodeURIComponent(now) + ')&order=created_at.asc&limit=1');
       const command = Array.isArray(rows) ? rows[0] : null;
       if (!command) return send(res, 200, { command: null });
       const claimed = await db('mcp_editor_commands?id=eq.' + command.id + '&session_id=eq.' +
