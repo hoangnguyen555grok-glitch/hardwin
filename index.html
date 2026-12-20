@@ -5522,9 +5522,11 @@ function validateBrowserAgentAction(action){
    return {tool:action.tool,args:{}};
   case 'applyCharacterMotionPreset':{
    const preset=text('preset',16)?.toLowerCase();
-   if(!['stand','walk','run','jump','wave'].includes(preset))throw new Error('Motion preset không hợp lệ.');
+   if(!['stand','walk','run','jump','wave','dance','crouch','breathe','nod','lookaround','speak'].includes(preset))throw new Error('Motion preset không hợp lệ.');
    if(!agentSnapshot().characterRigs.some(rig=>rig.boneCount>=11))throw new Error('Cần tạo Auto Skeleton trước.');
-   return {tool:action.tool,args:{preset}};
+   const durationFrames=args.durationFrames===undefined?undefined:Number(args.durationFrames);
+   if(durationFrames!==undefined&&(!Number.isInteger(durationFrames)||durationFrames<2||durationFrames>agentSnapshot().maxFrame))throw new Error('durationFrames nằm ngoài giới hạn timeline.');
+   return {tool:action.tool,args:{preset,...(durationFrames===undefined?{}:{durationFrames})}};
   }
   case 'setFilmRole':if(!['background','character','prop','none'].includes(args.role))throw new Error('Vai trò phim không hợp lệ.');return {tool:action.tool,args:{role:args.role}};
   case 'sortFilmStack':case 'assembleCharacter':case 'addPoseKey':return {tool:action.tool,args:{}};
