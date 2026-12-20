@@ -3270,12 +3270,20 @@ function projectSnapshot(){
  return {format:'geed-hardwin-project',version:26,canvas:{width:W,height:H,preset:stagePreset},studioMode,resourceLibrary,fps:FPS,duration:DURATION,sceneIndex,nextId,nextGroupId,selectedId,selectedIds,frame,frameByFrame,nextSymbolId,symbolLibrary:symbolLibrary.map(def=>({...def,objects:(def.objects||[]).map(o=>snapshotProjectObject(o,assetIndex))})),symbolEditId,symbolEditStack:symbolEditStack.map(x=>({...x,selectedIds:[...(x.selectedIds||[])]})),scenes:scenes.map(sc=>{const durationSeconds=sceneDurationSeconds(sc),sceneMax=FPS*durationSeconds;return {...sc,durationSeconds,workArea:normalizeWorkArea(sc.workArea,sceneMax),objects:sc.objects.map(o=>snapshotProjectObject(o,assetIndex))}})}
 }
 const MAX_HISTORY_ENTRIES=20,MAX_HISTORY_CHARS=12000000;
-const historyAssetStore=new Map();
+const historyAssetStore=new Map(),historyAssetFingerprints=new Map();
+function historyAssetKey(asset){
+ const id=String(asset.id),dataUrl=asset.dataUrl;
+ let cached=historyAssetFingerprints.get(id);
+ if(cached&&cached.dataUrl===dataUrl)return cached.key;
+ let hashA=2166136261,hashB=0x9e3779b9;
+ for(let i=0;i<dataUrl.length;i++){const code=dataUrl.charCodeAt(i);hashA=Math.imul(hashA^code,16777619);hashB=Math.imul(hashB^code,2246822519)}
+ const key=id+':'+dataUrl.length+':'+(hashA>>>0).toString(36)+':'+(hashB>>>0).toString(36);
+ historyAssetFingerprints.set(id,{dataUrl,key});return key;
+}
 function compactHistorySnapshot(project){
  const images=(project.resourceLibrary?.images||[]).map(asset=>{
-  if(typeof asset?.dataUrl==='string'&&asset.dataUrl)historyAssetStore.set(String(asset.id),asset.dataUrl);
   const copy={...asset};
-  if(typeof copy.dataUrl==='string'&&copy.dataUrl)delete copy.dataUrl;
+  if(asset?.id&&typeof asset.dataUrl==='string'&&asset.dataUrl){const key=historyAssetKey(asset);historyAssetStore.set(key,asset.dataUrl);copy.historyDataKey=key;delete copy.dataUrl}
   return copy;
  });
  return {...project,resourceLibrary:{...project.resourceLibrary,images}};
@@ -3284,15 +3292,18 @@ function hydrateHistorySnapshot(snapshot){
  const data=JSON.parse(snapshot);
  data.resourceLibrary=data.resourceLibrary||{images:[],fonts:[]};
  data.resourceLibrary.images=(data.resourceLibrary.images||[]).map(asset=>{
-  const source=historyAssetStore.get(String(asset.id));
-  return source&&!asset.dataUrl?{...asset,dataUrl:source}:asset;
+  const source=asset.historyDataKey?historyAssetStore.get(asset.historyDataKey):null;
+  const restored=source&&!asset.dataUrl?{...asset,dataUrl:source}:asset;
+  if(restored.historyDataKey)delete restored.historyDataKey;
+  return restored;
  });
  return data;
 }
 function pruneHistoryAssetStore(){
- const retained=new Set((resourceLibrary.images||[]).map(asset=>String(asset.id)));
- for(const snapshot of history){try{for(const asset of JSON.parse(snapshot).resourceLibrary?.images||[])retained.add(String(asset.id))}catch(error){}}
- for(const id of historyAssetStore.keys())if(!retained.has(id))historyAssetStore.delete(id);
+ const retained=new Set();
+ for(const snapshot of history){try{for(const asset of JSON.parse(snapshot).resourceLibrary?.images||[])if(asset.historyDataKey)retained.add(asset.historyDataKey)}catch(error){}}
+ for(const key of historyAssetStore.keys())if(!retained.has(key))historyAssetStore.delete(key);
+ for(const [id,cached] of historyAssetFingerprints)if(![...historyAssetStore.keys()].some(key=>key.startsWith(id+':')))historyAssetFingerprints.delete(id);
 }
 function recordHistory(){
  if(restoringHistory)return;
