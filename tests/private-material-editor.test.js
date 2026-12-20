@@ -111,3 +111,15 @@ test('community asset handoff is only cleared after successful stage insertion',
   assert.ok(handoff.indexOf('await bridgeAddCommunityAsset') < handoff.indexOf("sessionStorage.removeItem('geedCommunityAssetHandoff')"));
   assert.match(handoff, /Tài nguyên vẫn được giữ để bạn có thể thử lại/);
 });
+
+
+test('stage has an editable pasteboard while preview and export remain cropped to the stage', () => {
+  assert.match(editor, /const PASTEBOARD_MARGIN=160/);
+  assert.match(editor, /W\+PASTEBOARD_MARGIN\*2/);
+  assert.match(editor, /H\+PASTEBOARD_MARGIN\*2/);
+  assert.match(editor, /VÙNG NHÁP/);
+  assert.match(editor, /function rawCanvasPoint\(e\)[\s\S]*?-PASTEBOARD_MARGIN/);
+  assert.match(editor, /if\(exportMode\)\{ctx\.clearRect\(0,0,W,H\)\}/);
+  assert.match(editor, /if\(!exportMode\)ctx\.restore\(\)/);
+  assert.match(editor, /function exportCanvasSurface\(scale=1\)[\s\S]*target\.width=Math\.round\(W\*scale\)/);
+});
