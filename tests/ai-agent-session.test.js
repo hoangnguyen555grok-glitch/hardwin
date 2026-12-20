@@ -148,7 +148,7 @@ test('finished video preview records the complete project with its audio tracks'
   assert.match(html, /<video id="finishedVideo" controls playsinline/);
   assert.match(html, /async function exportVideo\(previewMode=false\)/);
   assert.match(html, /audioTracks\.length/);
-  assert.match(html, /previewMode\)showFinishedVideoPreview\(blob,filename,audioTracks\.length\)/);
+  assert.match(html, /previewMode\)showFinishedVideoPreview\(blob,filename,audioTracks\.length,fps\)/);
   assert.match(html, /\$\('openVideoPreview'\)\.onclick=\(\)=>exportVideo\(true\)/);
 });
 
