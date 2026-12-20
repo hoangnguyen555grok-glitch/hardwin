@@ -592,6 +592,73 @@ test('IK FABRIK solver preserves the root and every segment length for reachable
   });
 });
 
+test('audio export mixes multiple voice and music players into one synchronized output track', async () => {
+  const start = html.indexOf('async function createAudioExportMix(');
+  const end = html.indexOf('\\nfunction splitAudioClip(', start);
+  assert.ok(start >= 0 && end > start, 'Web Audio export mixer exists');
+  const source = html.slice(start, end);
+  const tracks = [];
+  const context = {
+    window: {},
+    audioMixContext: null,
+    audioMixSources: new WeakMap(),
+    AudioContext: null,
+    toast() {}
+  };
+  class FakeAudioContext {
+    constructor() {
+      this.state = 'suspended';
+      this.currentTime = 1;
+      this.destination = { kind: 'speakers' };
+      this.gains = [];
+      this.sources = [];
+      this.outputTrack = { kind: 'audio', stopped: false, stop() { this.stopped = true; } };
+    }
+    createMediaStreamDestination() {
+      const track = this.outputTrack;
+      return {
+        connections: 0,
+        stream: {
+          getAudioTracks: () => [track],
+          getTracks: () => [track]
+        }
+      };
+    }
+    createMediaElementSource(player) {
+      const node = { player, connected: [], connect(target) { this.connected.push(target); } };
+      this.sources.push(node);
+      return node;
+    }
+    createGain() {
+      const node = {
+        gain: { value: 1, setTargetAtTime(value) { this.gain.value = value; } },
+        connected: [],
+        connect(target) { this.connected.push(target); },
+        disconnect(target) { this.connected = this.connected.filter(item => item !== target); }
+      };
+      this.gains.push(node);
+      return node;
+    }
+    async resume() { this.state = 'running'; }
+  }
+  context.window.AudioContext = FakeAudioContext;
+  vm.createContext(context);
+  vm.runInContext(source + '\\nglobalThis.mix = createAudioExportMix; globalThis.setMixVolume = updateAudioExportMixVolume;', context);
+  const voice = { volume: 0.7 };
+  const music = { volume: 0.35 };
+  const mix = await context.mix([voice, music, voice]);
+  assert.equal(mix.sourceCount, 2, 'duplicate player references are included only once');
+  assert.equal(mix.stream.getAudioTracks().length, 1, 'the recorder receives one mixed audio track');
+  assert.equal(context.audioMixContext.sources.length, 2, 'voice and music both feed the mixer');
+  assert.deepEqual(context.audioMixContext.gains.map(node => node.gain.value), [0.7, 0.35]);
+  context.setMixVolume(voice, 0.2);
+  assert.equal(context.audioMixContext.gains[0].gain.value, 0.2, 'timeline volume automation reaches the mixer gain');
+  mix.disconnect();
+  assert.equal(mix.stream.getAudioTracks()[0].stopped, true, 'the mixed stream is released after export');
+  assert.equal(context.audioMixContext.gains.every(node => node.connected.length === 1), true,
+    'export-only destinations are disconnected while live speaker output remains connected');
+});
+
 test('SRT and VTT cues generate Vietnamese visemes at the voice track timeline offset', () => {
   const start = html.indexOf('function parseSubtitleTimestamp(');
   const end = html.indexOf('\nfunction bindFaceRigInspector(', start);
