@@ -5159,7 +5159,7 @@ function bridgeAddCharacterRigKeyframe(){
  return {ok:true,status:bridgeStatus()};
 }
 function bridgeApplyCharacterMotionPreset(args={}){
- const preset=String(args.preset||'').toLowerCase(),durationFrames=args.durationFrames===undefined?undefined:Number(args.durationFrames);
+ const requestedPreset=String(args.preset||'').toLowerCase(),preset=requestedPreset==='lookaround'?'lookAround':requestedPreset,durationFrames=args.durationFrames===undefined?undefined:Number(args.durationFrames);
  const offsets={stand:[0,12,24],walk:[0,6,12,18,24],run:[0,4,8,12,16],jump:[0,6,12,18,24,30],wave:[0,8,16,24,32,40],dance:[0,6,12,18,24,30,36,42,48],crouch:[0,6,12,18,24],breathe:[0,8,16,24,32],nod:[0,6,12,18,24],lookAround:[0,8,16,24,32,40],speak:[0,6,12,18,24,30,36,42,48,54,60]}[preset];
  if(!offsets)throw new Error('Unsupported character motion preset.');
  if(durationFrames!==undefined&&(!Number.isInteger(durationFrames)||durationFrames<2||durationFrames>MAX))throw new Error('durationFrames must be an integer from 2 to the scene maximum.');
