@@ -223,6 +223,7 @@ test('manual rig short-bone recovery executes with finite 8.5px endpoints', () =
   assert.deepEqual(normal.end, { x: 0, y: 20 }, 'bones already above the minimum retain their anatomical endpoint');
   assert.throws(() => context.makeBone('invalid', { x: 0, y: 0 }, { x: Number.NaN, y: 1 }, null), /Tọa độ khớp invalid không hợp lệ/);
   assert.throws(() => context.makeBone('invalid-start', { x: Number.POSITIVE_INFINITY, y: 0 }, { x: 10, y: 1 }, null), /Tọa độ khớp invalid-start không hợp lệ/);
+  assert.throws(() => context.makeBone('invalid-end', { x: 0, y: 0 }, { x: Number.NEGATIVE_INFINITY, y: 1 }, null), /Tọa độ khớp invalid-end không hợp lệ/);
 
   const collapsedHead = context.makeBone('head', { x: 4, y: 9 }, { x: 4, y: 9 }, null);
   assert.ok(Math.abs(Math.hypot(collapsedHead.end.x - collapsedHead.start.x, collapsedHead.end.y - collapsedHead.start.y) - 8.5) < 1e-9);
@@ -243,5 +244,8 @@ test('manual rig short-bone recovery executes with finite 8.5px endpoints', () =
   const collapsedSpine = context.makeBone('spine', { x: 3, y: 7 }, { x: 3, y: 7 }, null);
   assert.ok(collapsedSpine.end.y < collapsedSpine.start.y, 'collapsed spine joint extends upward');
 
-  assert.equal(created.length, 8, 'only valid bone inputs reach the bone creator');
+  const collapsedNeck = context.makeBone('neck', { x: 3, y: 7 }, { x: 3, y: 7 }, null);
+  assert.ok(collapsedNeck.end.y < collapsedNeck.start.y, 'collapsed neck joint extends upward');
+
+  assert.equal(created.length, 9, 'only valid bone inputs reach the bone creator');
 });
