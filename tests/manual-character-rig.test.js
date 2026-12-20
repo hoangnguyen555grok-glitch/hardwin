@@ -760,7 +760,7 @@ test('audio export mixes multiple voice and music players into one synchronized 
         gain: { value: 1, setTargetAtTime(value) { this.value = value; } },
         connected: [],
         connect(target) { this.connected.push(target); },
-        disconnect(target) { this.connected = this.connected.filter(item => item !== target); }
+        disconnect(target) { this.connected = target === undefined ? [] : this.connected.filter(item => item !== target); }
       };
       this.gains.push(node);
       return node;
