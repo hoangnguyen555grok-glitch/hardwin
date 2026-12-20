@@ -37,3 +37,14 @@ test('multi-step workflows stop when an action is pending, cancelled, failed or 
   assert.match(source, /\.min\(1\)\.max\(6\)/);
   assert.match(source, /expires_at: new Date\(Date\.now\(\) \+ 10 \* 60_000\)/);
 });
+
+test('audio MCP can add a YouTube track and split a selected clip', () => {
+  assert.match(source, /"addYouTubeAudioTrack", "splitAudioClip"/);
+  assert.match(source, /add_youtube_track: a => action\("addYouTubeAudioTrack", a\)/);
+  assert.match(source, /split_at_playhead: \(\) => action\("splitAudioClip"\)/);
+  const editor = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(editor, /function bridgeAddYouTubeAudioTrack/);
+  assert.match(editor, /function bridgeSplitAudioClip/);
+  assert.match(editor, /case 'addYouTubeAudioTrack'/);
+  assert.match(editor, /case 'splitAudioClip'/);
+});
