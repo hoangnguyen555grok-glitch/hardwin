@@ -75,3 +75,14 @@ test('MediaPipe face detector uses the published BlazeFace short-range model ass
   assert.ok(html.includes('https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite'));
   assert.ok(!html.includes('https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/face_detector.tflite'));
 });
+
+test('resource library can preview and insert URL-only image links without embedding binary data', () => {
+  const previewSource = html.slice(html.indexOf('function renderResourceLibrary()'), html.indexOf('function addImageResourceToStage('));
+  const insertSource = sourceFunction('addImageResourceToStage', 'applyFontToSelectedText');
+  assert.match(previewSource, /preview\.src=asset\.externalUrl\|\|asset\.dataUrl\|\|''/);
+  assert.match(insertSource, /const resourceUrl=asset\.externalUrl\|\|asset\.dataUrl/);
+  assert.match(insertSource, /if\(!resourceUrl\)/);
+  assert.match(insertSource, /img\.src=resourceUrl/);
+  assert.match(insertSource, /dataUrl:resourceUrl/);
+  assert.match(insertSource, /externalUrl:asset\.externalUrl\|\|undefined/);
+});
