@@ -155,3 +155,13 @@ test('stage viewport zoom is independent from camera and export dimensions', () 
   assert.match(editor, /setViewportZoom:bridgeSetViewportZoom/);
   assert.match(editor, /target\.width=Math\.round\(W\*scale\)/);
 });
+
+
+test('MCP can create an editable text layer with bounded position and typography', () => {
+  assert.match(editor, /function bridgeCreateText\(args=\{\}\)/);
+  assert.match(editor, /case 'createText':\{[\s\S]*?text\('text',500,true\)/);
+  assert.match(editor, /case 'createText':result=window\.GeedHardwinBridge\.createText\(action\.args\)/);
+  assert.match(editor, /createText:bridgeCreateText/);
+  assert.match(editor, /fontSize<8\|\|fontSize>200/);
+  assert.match(editor, /content\.length>500/);
+});
