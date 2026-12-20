@@ -578,7 +578,7 @@ test('IK FABRIK solver preserves the root and every segment length for reachable
   const source = sourceFunction('solveFABRIKPoints', 'solveBoneChainIK');
   const context = {};
   vm.createContext(context);
-  vm.runInContext(source + '\\nglobalThis.solve = solveFABRIKPoints;', context);
+  vm.runInContext(source + '\nglobalThis.solve = solveFABRIKPoints;', context);
   const pose = [{ x: 10, y: 20 }, { x: 30, y: 20 }, { x: 45, y: 35 }];
   const lengths = [20, Math.hypot(15, 15)];
   const target = { x: 38, y: 52 };
@@ -596,7 +596,7 @@ test('IK FABRIK solver safely extends toward unreachable targets and handles a t
   const source = sourceFunction('solveFABRIKPoints', 'solveBoneChainIK');
   const context = {};
   vm.createContext(context);
-  vm.runInContext(source + '\\nglobalThis.solve = solveFABRIKPoints;', context);
+  vm.runInContext(source + '\nglobalThis.solve = solveFABRIKPoints;', context);
   const pose = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }];
   const lengths = [10, 10];
   const far = context.solve(pose, lengths, { x: 100, y: 0 });
