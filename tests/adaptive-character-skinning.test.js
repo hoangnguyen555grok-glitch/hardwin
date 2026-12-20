@@ -12,8 +12,8 @@ test('character skinning adapts grid density to the dimensions of each body part
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start, end);
 
-  assert.match(source, /Math\.max\(9,Math\.min\(15,Math\.ceil\(width\/56\)\+1\)\)/);
-  assert.match(source, /Math\.max\(11,Math\.min\(17,Math\.ceil\(height\/48\)\+1\)\)/);
+  assert.match(source, /Math\.max\(5,Math\.min\(9,Math\.ceil\(width\/100\)\+1\)\)/);
+  assert.match(source, /Math\.max\(6,Math\.min\(11,Math\.ceil\(height\/90\)\+1\)\)/);
   assert.match(source, /columns,rows,createdAt/);
   assert.doesNotMatch(source, /columns=7,rows=9/);
 });
