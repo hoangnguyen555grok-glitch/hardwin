@@ -40,6 +40,11 @@ test('audio MCP exposes local TTS, waveform analysis and validated multitrack mi
   assert.match(editor, /function bridgeAnalyzeAudioWaveform/);
   assert.match(editor, /function bridgeApplyAudioMix/);
   assert.match(editor, /className='audio-waveform'/);
+  assert.match(editor, /action\.tool==='generateVoiceTrack'.*after\.audioTracks/);
+  assert.match(editor, /action\.tool==='analyzeAudioWaveform'.*result\.samples/);
+  assert.match(editor, /action\.tool==='applyAudioMix'.*updatedTracks/);
+  assert.match(editor, /samples:result\.samples/);
+  assert.match(editor, /updatedTracks:result\.updatedTracks/);
 });
 
 test('GEED MCP workflows are durable, resumable and not capped at six actions', () => {
