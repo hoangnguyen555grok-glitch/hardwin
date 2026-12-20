@@ -97,7 +97,7 @@ async function runEditorCommand(supabase: any, userId: string, tool: EditorActio
   if (!session) throw new Error("No active GEED editor tab. Open GEED, sign in, and keep the editor tab open.");
   const { data: queued, error: queueError } = await supabase
     .from("mcp_editor_commands")
-    .insert({ user_id: userId, session_id: session.session_id, tool, arguments: args, status: "queued", expires_at: new Date(Date.now() + 10 * 60_000).toISOString() })
+    .insert({ user_id: userId, session_id: session.session_id, tool, arguments: args, status: "queued", expires_at: new Date(Date.now() + 24 * 60 * 60_000).toISOString() })
     .select("id")
     .single();
   if (queueError || !queued?.id) throw new Error("Could not queue the GEED action. Refresh the editor tab and try again.");
@@ -416,7 +416,7 @@ function createServer(req: Request, supabase: any, user: any) {
     materials: ["private Notion materials", "approved community images and audio", "project Resource Library images", "search_my_materials", "search_community_assets"],
     audio: ["YouTube URL or video ID as embedded timeline track", "direct public HTTPS audio URL as linked timeline track", "private Notion voice/music/sound-effect material", "approved community audio", "split selected audio clip at playhead", "volume, start frame, in/out frames", "synchronized playback"],
     export: ["still image", "animated GIF", "PNG sequence", "video preview"],
-    limitations: ["YouTube tracks are embedded references, not downloaded audio files", "external audio URLs must be publicly reachable HTTPS media URLs", "waveform editing, multitrack mixing/mastering, and MCP-generated TTS are not currently implemented", "browser must remain open and signed in"],
+    limitations: ["YouTube tracks are embedded references, not downloaded audio files", "external audio URLs must be publicly reachable HTTPS media URLs", "waveform editing and multitrack mixing/mastering are not currently implemented; long-running workflows are resumable, while the browser must reconnect to continue editor actions", "browser must remain open and signed in"],
     recommendedFlow: ["get_editor_status", "get_editor_visual_preview when visual context matters", "search_my_materials or search_community_assets", "insert_materials_into_studio", "edit with focused tools", "verify with get_editor_status and get_editor_visual_preview"]
   }));
   server.registerTool(
@@ -614,27 +614,131 @@ function createServer(req: Request, supabase: any, user: any) {
       video_preview: a => action("exportVideoPreview", a)
     });
 
-  server.registerTool("run_editor_workflow", {
-    title: "Run a multi-step GEED workflow",
-    description: "Run up to 6 validated GEED editor actions in order, like a user completing a sequence of tasks. Stops at the first failed or unverified step and returns every completed step. Each step has tool (one of the supported editor action names) and arguments. Use get_editor_status before complex workflows; destructive actions still use the editor's confirmation dialog.",
-    inputSchema: z.object({
-      steps: z.array(z.object({
-        tool: z.enum(EDITOR_ACTIONS),
-        arguments: z.record(z.string(), z.unknown()).optional().default({})
-      })).min(1).max(6)
-    }),
+  const workflowStepSchema = z.object({
+    tool: z.enum(EDITOR_ACTIONS),
+    arguments: z.record(z.string(), z.unknown()).optional().default({})
+  });
+
+  async function queueWorkflowStep(workflow: any) {
+    const active = await activeEditorSession(supabase, user.id);
+    if (!active) {
+      await supabase.from("mcp_editor_workflows").update({ status: "paused", error: "GEED editor is offline; reopen the signed-in tab and resume this workflow." }).eq("id", workflow.id).eq("user_id", user.id);
+      return { workflowId: workflow.id, status: "paused", currentStep: workflow.current_step, totalSteps: workflow.steps.length, message: "Open GEED and call continue_editor_workflow to resume." };
+    }
+    const stepIndex = Number(workflow.current_step || 0);
+    const step = workflow.steps[stepIndex];
+    if (!step) {
+      await supabase.from("mcp_editor_workflows").update({ status: "succeeded", current_command_id: null, error: null }).eq("id", workflow.id).eq("user_id", user.id);
+      return { workflowId: workflow.id, status: "succeeded", currentStep: stepIndex, totalSteps: workflow.steps.length, verified: true };
+    }
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60_000).toISOString();
+    const { data: inserted, error: insertError } = await supabase.from("mcp_editor_commands").upsert({
+      user_id: user.id, session_id: active.session_id, workflow_id: workflow.id,
+      step_index: stepIndex, tool: step.tool, arguments: step.arguments || {},
+      status: "queued", expires_at: expiresAt
+    }, { onConflict: "workflow_id,step_index", ignoreDuplicates: true }).select("id").maybeSingle();
+    if (insertError) throw new Error("Could not queue workflow step: " + insertError.message);
+    let command = inserted;
+    if (!command?.id) {
+      const { data, error } = await supabase.from("mcp_editor_commands").select("id,status").eq("workflow_id", workflow.id).eq("step_index", stepIndex).eq("user_id", user.id).maybeSingle();
+      if (error || !data?.id) throw new Error("Could not recover the queued workflow step.");
+      command = data;
+    }
+    const { error: updateError } = await supabase.from("mcp_editor_workflows").update({
+      session_id: active.session_id, current_command_id: command.id, status: "running", error: null
+    }).eq("id", workflow.id).eq("user_id", user.id).eq("current_step", stepIndex);
+    if (updateError) throw new Error("Could not save workflow progress.");
+    return { workflowId: workflow.id, status: "running", currentStep: stepIndex + 1, totalSteps: workflow.steps.length, commandId: command.id, message: "Step queued. Call continue_editor_workflow again after it completes; progress is saved in the cloud." };
+  }
+
+  async function continueWorkflow(workflowId: string) {
+    const { data: workflow, error } = await supabase.from("mcp_editor_workflows").select("*").eq("id", workflowId).eq("user_id", user.id).maybeSingle();
+    if (error || !workflow) throw new Error("Workflow not found for this signed-in account.");
+    if (new Date(workflow.expires_at).getTime() <= Date.now()) {
+      await supabase.from("mcp_editor_workflows").update({ status: "expired", error: "Workflow retention period expired." }).eq("id", workflowId).eq("user_id", user.id);
+      return { workflowId, status: "expired", currentStep: workflow.current_step, totalSteps: workflow.steps.length };
+    }
+    if (["succeeded", "failed", "cancelled", "expired"].includes(workflow.status)) {
+      return { workflowId, status: workflow.status, currentStep: workflow.current_step, totalSteps: workflow.steps.length, results: workflow.results || [], error: workflow.error || null };
+    }
+    if (workflow.current_command_id) {
+      const { data: command, error: commandError } = await supabase.from("mcp_editor_commands").select("id,tool,status,result,error").eq("id", workflow.current_command_id).eq("user_id", user.id).maybeSingle();
+      if (commandError || !command) throw new Error("Could not read the current workflow step.");
+      if (command.status === "queued" || command.status === "running") {
+        return { workflowId, status: "waiting", currentStep: workflow.current_step + 1, totalSteps: workflow.steps.length, commandId: command.id, message: "GEED is still processing this step. Continue later; no progress is lost." };
+      }
+      if (command.status !== "succeeded" || command.result?.verified !== true) {
+        const failedStatus = command.status === "cancelled" ? "cancelled" : "failed";
+        const reason = command.error || "The editor step did not return verified success.";
+        await supabase.from("mcp_editor_workflows").update({ status: failedStatus, error: reason }).eq("id", workflowId).eq("user_id", user.id);
+        return { workflowId, status: failedStatus, currentStep: workflow.current_step + 1, totalSteps: workflow.steps.length, commandId: command.id, error: reason };
+      }
+      const results = Array.isArray(workflow.results) ? workflow.results : [];
+      results.push({ step: workflow.current_step + 1, tool: command.tool, commandId: command.id, verified: true, result: command.result });
+      const nextStep = workflow.current_step + 1;
+      const nextStatus = nextStep >= workflow.steps.length ? "succeeded" : "running";
+      const { data: updated, error: updateError } = await supabase.from("mcp_editor_workflows").update({
+        current_step: nextStep, current_command_id: null, results, status: nextStatus, error: null
+      }).eq("id", workflowId).eq("user_id", user.id).eq("current_step", workflow.current_step).eq("current_command_id", command.id).select("id").maybeSingle();
+      if (updateError) throw new Error("Could not checkpoint workflow progress.");
+      if (!updated) {
+        const { data: latest } = await supabase.from("mcp_editor_workflows").select("*").eq("id", workflowId).eq("user_id", user.id).maybeSingle();
+        return latest ? { workflowId, status: latest.status, currentStep: latest.current_step, totalSteps: latest.steps.length, message: "Workflow progress was updated by another continuation request." } : { workflowId, status: "unknown" };
+      }
+      if (nextStatus === "succeeded") return { workflowId, status: "succeeded", currentStep: nextStep, totalSteps: workflow.steps.length, verified: true, results };
+      const nextWorkflow = { ...workflow, current_step: nextStep, current_command_id: null, results, status: "running" };
+      return await queueWorkflowStep(nextWorkflow);
+    }
+    return await queueWorkflowStep(workflow);
+  }
+
+  server.registerTool("run_editor_workflow", "continue_editor_workflow", "get_editor_workflow", "cancel_editor_workflow", {
+    title: "Start a durable GEED workflow",
+    description: "Start a resumable cloud-checkpointed workflow of 1–500 validated editor actions. It does not impose a total wall-clock duration: long jobs can be continued across multiple tool calls or browser reconnects. Returns a workflowId; use continue_editor_workflow and get_editor_workflow until complete. Each step is verified before the next is queued. Destructive editor actions still require the editor's confirmation dialog.",
+    inputSchema: z.object({ steps: z.array(workflowStepSchema).min(1).max(500) }),
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
   }, async ({ steps }) => {
-    const results: unknown[] = [];
-    for (let index = 0; index < steps.length; index++) {
-      const step = steps[index];
-      const result = await runEditorCommand(supabase, user.id, step.tool, step.arguments || {});
-      results.push({ step: index + 1, tool: step.tool, ...(result as Record<string, unknown>) });
-      if ((result as any).status !== "succeeded" || (result as any).verified !== true) {
-        return textResult({ completedSteps: index, totalSteps: steps.length, stoppedAt: index + 1, results, message: "Workflow stopped because the step did not complete with verified success." });
-      }
-    }
-    return textResult({ completedSteps: steps.length, totalSteps: steps.length, verified: true, results });
+    const session = await activeEditorSession(supabase, user.id);
+    if (!session) throw new Error("Open GEED and sign in before starting a workflow.");
+    const { data, error } = await supabase.from("mcp_editor_workflows").insert({
+      user_id: user.id, session_id: session.session_id, steps, current_step: 0,
+      current_command_id: null, status: "running", results: [],
+      expires_at: new Date(Date.now() + 30 * 24 * 60 * 60_000).toISOString()
+    }).select("*").single();
+    if (error || !data) throw new Error("Could not create a durable GEED workflow.");
+    return textResult(await queueWorkflowStep(data));
+  });
+
+  server.registerTool("continue_editor_workflow", {
+    title: "Continue a GEED workflow",
+    description: "Resume or advance a saved GEED workflow. If the current editor action is still running, returns its status. When complete, records a checkpoint and queues the next step. Can be called repeatedly with no fixed total workflow duration.",
+    inputSchema: z.object({ workflowId: z.string().uuid() }),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+  }, async ({ workflowId }) => textResult(await continueWorkflow(workflowId)));
+
+  server.registerTool("get_editor_workflow", {
+    title: "Get GEED workflow progress",
+    description: "Read the signed-in user's saved workflow status, current step, verified results and errors.",
+    inputSchema: z.object({ workflowId: z.string().uuid() }),
+    annotations: { readOnlyHint: true, openWorldHint: false }
+  }, async ({ workflowId }) => {
+    const { data, error } = await supabase.from("mcp_editor_workflows").select("id,status,current_step,steps,results,error,created_at,updated_at,expires_at,current_command_id").eq("id", workflowId).eq("user_id", user.id).maybeSingle();
+    if (error || !data) throw new Error("Workflow not found for this signed-in account.");
+    return textResult({ workflowId: data.id, status: data.status, currentStep: data.current_step, totalSteps: data.steps.length, results: data.results || [], error: data.error || null, currentCommandId: data.current_command_id, createdAt: data.created_at, updatedAt: data.updated_at, expiresAt: data.expires_at });
+  });
+
+  server.registerTool("cancel_editor_workflow", {
+    title: "Cancel a GEED workflow",
+    description: "Cancel a saved GEED workflow belonging to the signed-in user. A command already executing in the browser may finish, but its result will not advance the cancelled workflow.",
+    inputSchema: z.object({ workflowId: z.string().uuid() }),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+  }, async ({ workflowId }) => {
+    const { data: workflow, error } = await supabase.from("mcp_editor_workflows").select("current_command_id,status").eq("id", workflowId).eq("user_id", user.id).maybeSingle();
+    if (error || !workflow) throw new Error("Workflow not found for this signed-in account.");
+    if (workflow.current_command_id) await supabase.from("mcp_editor_commands").update({ status: "cancelled", error: "Workflow cancelled by its owner." }).eq("id", workflow.current_command_id).eq("user_id", user.id).eq("status", "queued");
+    const { error: updateError } = await supabase.from("mcp_editor_workflows").update({ status: "cancelled", error: "Cancelled by the signed-in owner." }).eq("id", workflowId).eq("user_id", user.id);
+    if (updateError) throw new Error("Could not cancel the workflow.");
+    return textResult({ workflowId, status: "cancelled" });
   });
 
   return server;
