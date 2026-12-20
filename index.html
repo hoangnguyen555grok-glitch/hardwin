@@ -3867,6 +3867,7 @@ function bridgeStatus(){
   activeSymbolId:symbolEditId||null,symbols:symbolLibrary.slice(0,100).map(def=>({id:def.id,name:String(def.name||'MovieClip').slice(0,100),duration:Math.max(1,Number(def.duration)||FPS),objectCount:Array.isArray(def.objects)?def.objects.length:0})),
   layerCount:all.length,selectedCount:(selectedIds.length?selectedIds:(selectedId?[selectedId]:[])).length,
   selectedLayers:(selectedIds.length?selectedIds:(selectedId?[selectedId]:[])).map(id=>all.find(o=>o.id===id)).filter(Boolean).map(o=>({id:o.id,name:o.name,type:o.type,groupId:o.groupId||null,filmRole:o.filmRole||null,charRoot:!!o.charRoot,locked:!!o.locked,flipX:!!currentState(o).flipX,flipY:!!currentState(o).flipY,keyframes:(o.keys||[]).map(key=>({frame:key.frame,easing:key.easing||'linear'})).slice(0,120),x:Number(currentState(o).x)||0,y:Number(currentState(o).y)||0})),
+  audioTracks:all.filter(o=>o.type==='audio').map(o=>({id:o.id,name:String(o.name||'Audio').slice(0,100),volume:Number(currentState(o).volume??o.volume??.8),audioStartFrame:Number(o.audioStartFrame??o.inFrame??0),inFrame:Number(o.inFrame??0),outFrame:Number(o.outFrame??MAX),sourceType:o.youtubeVideoId?'youtube':o.communityAssetId?'community':o.privateMaterialId?'private':o.externalUrl?'external':'local',youtubeVideoId:o.youtubeVideoId||null,communityAssetId:o.communityAssetId||null,privateMaterialId:o.privateMaterialId||null,fadeInFrames:Number(o.fadeInFrames)||0,fadeOutFrames:Number(o.fadeOutFrames)||0})).slice(0,80),
   selected:sel?{id:sel.id,name:sel.name,type:sel.type,symbolId:sel.symbolId||null,groupId:sel.groupId||null,filmRole:sel.filmRole||null}:null,
   selectedTransform:state?{x:state.x,y:state.y,width:state.width??sel.width,height:state.height??sel.height,rotation:state.rotation,scale:state.scale,opacity:state.opacity}:null,
   selectedImageDimensions:sel&&sel.type==='image'?{width:sel.img?.naturalWidth||sel.img?.width||0,height:sel.img?.naturalHeight||sel.img?.height||0}:null,
@@ -4830,6 +4831,19 @@ function bridgeAddYouTubeAudioTrack(args={}){
  selectOne(track.id);renderAll();recordHistory();
  return {ok:true,created:{id:track.id,name:track.name,type:'audio',videoId},status:bridgeStatus()};
 }
+
+function bridgeAddAudioUrlTrack(args={}){
+ const raw=String(args.url||'').trim();
+ if(!raw||raw.length>2000)throw new Error('Cần liên kết tệp âm thanh HTTPS hợp lệ.');
+ const url=safeCommunityAssetUrl(raw);
+ const host=new URL(url).hostname.toLowerCase();
+ if(['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtu.be','www.youtu.be'].includes(host)||host.endsWith('.youtube.com'))throw new Error('Dùng thao tác add_youtube_track riêng cho liên kết YouTube.');
+ const title=String(args.title||'Âm thanh từ liên kết').trim().slice(0,120);
+ const created=makeObject('audio',{name:title,dataUrl:url,externalUrl:url,audioSourceType:'url',audioStartFrame:frame,inFrame:frame,outFrame:MAX,volume:.8,fadeInFrames:0,fadeOutFrames:0});
+ createAudioPlayer(created);selectOne(created.id);renderAll();recordHistory();
+ return {ok:true,created:{id:created.id,name:created.name,type:'audio',source:'https'},message:'Đã thêm track âm thanh từ liên kết HTTPS; tệp vẫn ở máy chủ nguồn, không tải bản sao lên GEED.',status:bridgeStatus()};
+}
+
 function bridgeSplitAudioClip(){
  const track=selected();
  if(!track||track.type!=='audio')throw new Error('Select one audio track before splitting it.');
@@ -4998,7 +5012,8 @@ function agentSnapshot(){
   durationSeconds:Number(status.durationSeconds)||0,maxFrame:Number(status.maxFrame)||0,
   currentFrame:Number(status.currentFrame)||0,playing:Boolean(status.playing),
   layerCount:Number(status.layerCount)||0,selectedCount:Number(status.selectedCount)||0,
-  selectedLayers:(Array.isArray(status.selectedLayers)?status.selectedLayers:[]).slice(0,24).map(layer=>({id:String(layer.id||'').slice(0,100),name:String(layer.name||'').slice(0,80),type:String(layer.type||'').slice(0,40),groupId:layer.groupId||null,filmRole:layer.filmRole||null,charRoot:!!layer.charRoot,locked:!!layer.locked,flipX:!!layer.flipX,flipY:!!layer.flipY,keyframes:Array.isArray(layer.keyframes)?layer.keyframes.slice(0,120):[],x:Number(layer.x)||0,y:Number(layer.y)||0})),
+  audioTracks:(Array.isArray(status.audioTracks)?status.audioTracks:[]).slice(0,80),
+   selectedLayers:(Array.isArray(status.selectedLayers)?status.selectedLayers:[]).slice(0,24).map(layer=>({id:String(layer.id||'').slice(0,100),name:String(layer.name||'').slice(0,80),type:String(layer.type||'').slice(0,40),groupId:layer.groupId||null,filmRole:layer.filmRole||null,charRoot:!!layer.charRoot,locked:!!layer.locked,flipX:!!layer.flipX,flipY:!!layer.flipY,keyframes:Array.isArray(layer.keyframes)?layer.keyframes.slice(0,120):[],x:Number(layer.x)||0,y:Number(layer.y)||0})),
   characterGroups:(Array.isArray(status.characterGroups)?status.characterGroups:[]).slice(0,24),
   characterParts:(Array.isArray(status.characterParts)?status.characterParts:[]).slice(0,36),
   characterRigs:(Array.isArray(status.characterRigs)?status.characterRigs:[]).slice(0,12),
@@ -5030,7 +5045,12 @@ function validateBrowserAgentAction(action){
  const color=(source,key)=>{const value=source[key];if(value===undefined)return undefined;if(typeof value!=='string'||!/^#[0-9a-f]{6}$/i.test(value))throw new Error('Mã màu không hợp lệ: '+key);return value};
  const layerId=value=>{if(typeof value!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(value))throw new Error('Mã layer không hợp lệ.');return value};
  switch(action.tool){
-  case 'addYouTubeAudioTrack':{
+  case 'addAudioUrlTrack':{
+    const url=text('url',2000,true);let parsed;try{parsed=new URL(url)}catch{throw new Error('Liên kết âm thanh không hợp lệ.')}
+    if(parsed.protocol!=='https:'||parsed.username||parsed.password)throw new Error('Chỉ chấp nhận liên kết âm thanh HTTPS công khai.');
+    const title=text('title',120);return {tool:action.tool,args:{url:parsed.href,...(title?{title}:{})}};
+   }
+   case 'addYouTubeAudioTrack':{
     const videoId=text('videoId',11,true);if(!/^[A-Za-z0-9_-]{11}$/.test(videoId))throw new Error('YouTube video ID không hợp lệ.');
     const title=text('title',120);return {tool:action.tool,args:{videoId,...(title?{title}:{})}};
    }
@@ -5240,6 +5260,7 @@ async function runAgentEditorAction(rawAction){
  let result=null;
  switch(action.tool){
   case 'addYouTubeAudioTrack':result=window.GeedHardwinBridge.addYouTubeAudioTrack(action.args);break;
+   case 'addAudioUrlTrack':result=window.GeedHardwinBridge.addAudioUrlTrack(action.args);break;
    case 'splitAudioClip':result=window.GeedHardwinBridge.splitAudioClip();break;
    case 'setFilmRole':result=window.GeedHardwinBridge.setFilmRole(action.args);break;
   case 'sortFilmStack':result=window.GeedHardwinBridge.sortFilmStack();break;
@@ -5311,7 +5332,8 @@ async function runAgentEditorAction(rawAction){
   default:throw new Error('Công cụ editor không được hỗ trợ.');
  }
  const after=agentSnapshot();let verified=false;
- if(action.tool==='addYouTubeAudioTrack')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='audio'&&result?.created?.videoId===action.args.videoId;
+ if(action.tool==='addAudioUrlTrack')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='audio'&&result?.created?.type==='audio';
+  else if(action.tool==='addYouTubeAudioTrack')verified=after.selected?.id===result?.created?.id&&after.selected?.type==='audio'&&result?.created?.videoId===action.args.videoId&&(after.layerCount===before.layerCount||after.layerCount===before.layerCount+1);
   else if(action.tool==='splitAudioClip')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='audio';
   else if(action.tool==='createCircle'||action.tool==='animateCircle')verified=after.layerCount>before.layerCount;
  else if(action.tool==='buildScene')verified=after.layerCount===before.layerCount+action.args.elements.length;

@@ -11,7 +11,7 @@ const ACTION_WAIT_MS = 18_000;
 const ACTION_POLL_MS = 600;
 
 const EDITOR_ACTIONS = [
-  "inspect", "createCircle", "animateCircle", "buildScene", "addYouTubeAudioTrack", "splitAudioClip",
+  "inspect", "createCircle", "animateCircle", "buildScene", "addYouTubeAudioTrack", "addAudioUrlTrack", "splitAudioClip",
   "createBone", "rotateBone", "solveBoneIK", "autoCutoutCharacter",
   "autoSkeleton", "meshSkinning", "activateCharacterIK",
   "addCharacterRigKeyframe", "applyCharacterMotionPreset",
@@ -36,6 +36,22 @@ function textResult(value: unknown) {
   return { content: [{ type: "text" as const, text }] };
 }
 
+
+function extractYouTubeVideoId(input: string): string {
+  const value = input.trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(value)) return value;
+  let url: URL;
+  try { url = new URL(value); } catch { throw new Error("Paste a valid YouTube URL or 11-character video ID."); }
+  if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) throw new Error("YouTube links must use HTTP or HTTPS without embedded credentials.");
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  if (!["youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)) throw new Error("Only YouTube and youtu.be links are accepted here.");
+  let id = "";
+  if (host === "youtu.be") id = url.pathname.split("/").filter(Boolean)[0] || "";
+  else if (url.pathname === "/watch") id = url.searchParams.get("v") || "";
+  else id = url.pathname.match(/^\/(?:shorts|embed|live|v)\/([A-Za-z0-9_-]{11})(?:\/|$)/)?.[1] || "";
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) throw new Error("Could not find a valid YouTube video ID in that URL.");
+  return id;
+}
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -339,6 +355,55 @@ function createServer(req: Request, supabase: any, user: any) {
     }
   );
 
+
+  server.registerTool("search_my_materials", {
+    title: "Search my Notion materials",
+    description: "Search the signed-in user's private GEED/Notion material library by name, type, role or tags. Returns material IDs and editing eligibility so you can choose an image, audio, voiceover, music or sound effect and insert it with insert_materials_into_studio. This never exposes another user's private records.",
+    inputSchema: z.object({
+      query: z.string().max(120).optional().default(""),
+      type: z.enum(["Video", "Hình ảnh", "Âm thanh", "Giọng đọc", "Nhạc", "Hiệu ứng âm thanh", "Font", "Texture", "Mô hình 3D", "Preset", "Khác"]).optional(),
+      limit: z.number().int().min(1).max(50).optional().default(20)
+    }),
+    annotations: { readOnlyHint: true, openWorldHint: false }
+  }, async ({ query, type, limit }) => {
+    const authorization = req.headers.get("authorization") || "";
+    const response = await fetch(GEED_URL + "/api/materials", {
+      headers: { authorization, accept: "application/json" },
+      signal: AbortSignal.timeout(18_000)
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Could not load your GEED materials.");
+    const items = Array.isArray(payload.items) ? payload.items : [];
+    const needle = query.trim().toLocaleLowerCase("vi");
+    const matches = items.filter((item: any) => {
+      const typeMatch = !type || item.type === type;
+      const searchable = [item.name, item.type, item.format, item.note, ...(item.roles || []), ...(item.tags || [])].join(" ").toLocaleLowerCase("vi");
+      return typeMatch && (!needle || searchable.includes(needle));
+    }).slice(0, limit).map((item: any) => ({
+      id: item.id, name: item.name, type: item.type, roles: item.roles || [],
+      format: item.format || null, tags: item.tags || [], license: item.license || null,
+      hasPreview: Boolean(item.previewUrl), hasSourceFile: Boolean(item.fileUrl),
+      canInsertIntoStudio: ["Hình ảnh", "Texture", "Âm thanh", "Nhạc", "Giọng đọc", "Hiệu ứng âm thanh"].includes(item.type) && Boolean(item.previewUrl || item.fileUrl),
+      note: item.note || null
+    }));
+    return textResult({ notionAvailable: payload.notionAvailable !== false, count: matches.length, items: matches, nextCursor: payload.nextCursor || null });
+  });
+
+  server.registerTool("get_editor_capabilities", {
+    title: "Get GEED Studio capabilities",
+    description: "Read supported operations and workflow guidance before planning a complex edit or choosing tools.",
+    inputSchema: z.object({}),
+    annotations: { readOnlyHint: true, openWorldHint: false }
+  }, async () => textResult({
+    stage: ["create objects and text", "select one/many layers", "transform, duplicate, group, align, flip, fill, delete with confirmation"],
+    imageEditing: ["crop", "brightness/contrast/saturation/blur/glow", "opacity/blend modes", "layer masks", "character cutout", "undo/redo"],
+    animation: ["bones and IK", "character motion presets", "keyframes and pose keys", "classic tween", "exposure sheet", "FPS and duration", "onion skin", "MovieClip symbols", "camera and scenes"],
+    materials: ["private Notion materials", "approved community images and audio", "project Resource Library images", "search_my_materials", "search_community_assets"],
+    audio: ["YouTube URL or video ID as embedded timeline track", "direct public HTTPS audio URL as linked timeline track", "private Notion voice/music/sound-effect material", "approved community audio", "split selected audio clip at playhead", "volume, start frame, in/out frames", "synchronized playback"],
+    export: ["still image", "animated GIF", "PNG sequence", "video preview"],
+    limitations: ["YouTube tracks are embedded references, not downloaded audio files", "external audio URLs must be publicly reachable HTTPS media URLs", "waveform editing, multitrack mixing/mastering, and MCP-generated TTS are not currently implemented", "browser must remain open and signed in"],
+    recommendedFlow: ["get_editor_status", "get_editor_visual_preview when visual context matters", "search_my_materials or search_community_assets", "insert_materials_into_studio", "edit with focused tools", "verify with get_editor_status and get_editor_visual_preview"]
+  }));
   server.registerTool(
     "get_private_materials",
     {
@@ -462,9 +527,10 @@ function createServer(req: Request, supabase: any, user: any) {
     });
 
   registerGroupedActionTool(server, supabase, user.id, "manage_audio_tracks", "Manage audio and music tracks",
-    "Manage an existing audio/music layer on the GEED timeline. First select the audio layer using select_audio, then set_track_properties to change volume (0-1), audioStartFrame, inFrame or outFrame; this supports moving the clip's start point and trimming its visible range. Use play/stop/set_frame for synchronized preview. You can also add a YouTube music track by its videoId and split a selected audio clip at the playhead. YouTube playback remains embedded; no audio file is downloaded. waveform editing and mixing/mastering are not implemented.",
+    "Add and edit audio/music tracks. add_youtube_track accepts a full YouTube URL (youtube.com/watch, youtu.be, Shorts, embed, live) or videoId. add_audio_url inserts a public HTTPS audio-file URL without uploading a copy. You can also insert private Notion voice/music/sound-effect materials or approved community audio, split at playhead, set volume/start/in/out frames, and play/stop. YouTube is embedded, not downloaded. Waveform editing, mixing/mastering, and direct MCP TTS generation are not implemented.",
     {
-      add_youtube_track: a => action("addYouTubeAudioTrack", a),
+      add_youtube_track: a => action("addYouTubeAudioTrack", { videoId: extractYouTubeVideoId(String(a.url || a.videoId || "")), ...(typeof a.title === "string" ? { title: a.title } : {}) }),
+      add_audio_url: a => action("addAudioUrlTrack", a),
       split_at_playhead: () => action("splitAudioClip"),
       select_audio: async a => {
         const status = await activeEditorSession(supabase, user.id);
@@ -500,10 +566,11 @@ function createServer(req: Request, supabase: any, user: any) {
     });
 
   registerGroupedActionTool(server, supabase, user.id, "insert_materials_into_studio", "Use GEED materials in Studio",
-    "Add an approved community asset, a private Notion material, or an image already present in the project's Resource Library to the stage. Community operation expects assetId and optional usePreview; private material expects materialId; resource image expects assetId.",
+    "Add an approved community image/audio asset, a private Notion image/audio/voice/music/sound-effect material, or a project Resource Library image to Studio. Community operation expects assetId; private material expects materialId; resource image expects assetId.",
     {
       add_community_asset: a => action("addCommunityAsset", a),
       add_private_material: a => action("addPrivateMaterial", a),
+      add_private_audio_or_voice: a => action("addPrivateMaterial", a),
       insert_resource_image: a => action("addImageResource", a),
       animate_community_image: a => action("animateCommunityImage", a)
     });
