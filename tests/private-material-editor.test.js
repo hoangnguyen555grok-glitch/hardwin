@@ -177,3 +177,14 @@ test('MCP exposes safe layer parenting, pivot editing, bone reconnection and ima
   }
   assert.match(editor, /originalLayers:selectedBefore/);
 });
+
+test('MCP can insert, update and delete bounded Bézier vector path anchors', () => {
+  assert.match(editor, /function bridgeEditVectorPoints\(args=\{\}\)/);
+  assert.match(editor, /insertPathAnchor\(points,segmentIndex,t,closed\)/);
+  assert.match(editor, /points\.splice\(pointIndex,1\)/);
+  assert.match(editor, /case 'editVectorPoints':\{/);
+  assert.match(editor, /case 'editVectorPoints':result=window\.GeedHardwinBridge\.editVectorPoints\(action\.args\)/);
+  assert.match(editor, /editVectorPoints:bridgeEditVectorPoints/);
+  assert.match(editor, /Thao tác điểm vector phải là insert, update hoặc delete/);
+  assert.match(editor, /Tay nắm Bézier phải nằm trong khoảng -600 đến 600/);
+});
