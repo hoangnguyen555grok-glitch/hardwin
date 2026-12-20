@@ -5546,11 +5546,11 @@ window.addEventListener('load',async()=>{
    const back=document.createElement('button');back.type='button';back.textContent='← Trở về trình dựng';back.style.cssText='border:1px solid #526174;background:#263241;color:#edf2f8;border-radius:7px;padding:7px 10px;cursor:pointer';back.addEventListener('click',closeResources);
    bar.append(label,spacer,back);
    frame=document.createElement('iframe');frame.id='geed-resource-frame';frame.title='GEED resource page';frame.allow='clipboard-read; clipboard-write';frame.style.cssText='display:block;flex:1;width:100%;height:calc(100% - 44px);border:0;background:#111318';
-   frame.addEventListener('load',()=>{try{const doc=frame.contentDocument;if(!doc||doc.__geedBackHandlerInstalled)return;doc.__geedBackHandlerInstalled=true;doc.addEventListener('click',event=>{const link=event.target instanceof Element?event.target.closest('a[href]'):null;if(!link)return;const url=new URL(link.href,location.href);if(url.origin===location.origin&&(url.pathname==='/'||url.pathname==='/index.html')){event.preventDefault();closeResources();}},true);}catch(error){console.warn('GEED resource frame navigation hook unavailable:',error);}});
+   frame.addEventListener('load',()=>{try{const loadedPath=frame.contentWindow.location.pathname;if(allowed.has(loadedPath)&&location.pathname!==loadedPath)history.replaceState({geedResource:true},'',loadedPath);const doc=frame.contentDocument;if(!doc||doc.__geedBackHandlerInstalled)return;doc.__geedBackHandlerInstalled=true;doc.addEventListener('click',event=>{const link=event.target instanceof Element?event.target.closest('a[href]'):null;if(!link)return;const url=new URL(link.href,location.href);if(url.origin===location.origin&&(url.pathname==='/'||url.pathname==='/index.html')){event.preventDefault();closeResources();}},true);}catch(error){console.warn('GEED resource frame navigation hook unavailable:',error);}});
    shell.append(bar,frame);document.body.appendChild(shell);document.body.style.overflow='hidden';
   }
   if(frame.src!==new URL(path,location.origin).href)frame.src=path;
-  history.replaceState(history.state,'',path);
+  history.pushState({geedResource:true},'',path);
   window.dispatchEvent(new CustomEvent('geed-resource-page-change',{detail:{open:true,path}}));return true;
  }
  document.addEventListener('click',event=>{const link=event.target instanceof Element?event.target.closest('a[href]'):null;if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||link.target==='_blank'||link.hasAttribute('download'))return;const url=new URL(link.href,location.href);if(url.origin!==location.origin||!allowed.has(url.pathname))return;event.preventDefault();openResources(url.pathname);},true);
