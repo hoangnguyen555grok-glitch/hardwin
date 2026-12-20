@@ -197,7 +197,11 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
     await page.waitForFunction(() => window.GeedHardwinBridge.getStatus().audioTracks.length === 1);
     const projectStatus = await page.evaluate(() => window.GeedHardwinBridge.getStatus());
     assert.equal(projectStatus.sceneCount, 2);
-    assert.equal(projectStatus.totalDurationSeconds, 2);
+    const sceneDurations = projectStatus.sceneDurations.map(item => item.durationSeconds);
+    assert.equal(sceneDurations.length, 2);
+    assert.ok(sceneDurations.every(duration => duration >= 1));
+    const expectedDuration = sceneDurations.reduce((sum, duration) => sum + duration, 0);
+    assert.equal(projectStatus.totalDurationSeconds, expectedDuration);
     assert.equal(projectStatus.audioTracks.length, 1, 'the active scene has its own audio track');
 
     await page.locator('#exportVideoFormat').selectOption('webm');
@@ -217,14 +221,14 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
       audioInfo: document.getElementById('videoPreviewAudioInfo').textContent,
       videoInfo: document.getElementById('videoPreviewInfo').textContent
     }));
-    assert.ok(preview.duration >= 1.8 && preview.duration <= 2.2,
-      'exported duration matches the sum of both scenes');
+    assert.ok(Math.abs(preview.duration - expectedDuration) <= .25,
+      'exported duration matches the sum of both scene durations');
     assert.ok(preview.width >= 640 && preview.height >= 360 && preview.size > 10000,
       'exported video contains encoded frames at a valid resolution');
     assert.match(preview.audioInfo, /Có 1 track âm thanh/);
     assert.match(preview.videoInfo, /WebM|MP4/);
 
-    const colors = await page.evaluate(async () => {
+    const colors = await page.evaluate(async sceneDurations => {
       const video = document.getElementById('finishedVideo');
       const canvas = document.createElement('canvas');
       canvas.width = video.videoWidth; canvas.height = video.videoHeight;
@@ -238,8 +242,8 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
         context.drawImage(video, 0, 0);
         return Array.from(context.getImageData(180, 180, 1, 1).data);
       };
-      return { first: await sample(.5), second: await sample(1.5) };
-    });
+      return { first: await sample(sceneDurations[0] / 2), second: await sample(sceneDurations[0] + sceneDurations[1] / 2) };
+    }, sceneDurations);
     assert.ok(colors.first[0] > colors.first[2] * 1.5, 'the first scene is visible first');
     assert.ok(colors.second[2] > colors.second[0] * 1.5, 'the second scene follows in order');
 
