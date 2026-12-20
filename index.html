@@ -2469,31 +2469,43 @@ function characterCutoutMatrixPlain(matrix){return {a:matrix.a,b:matrix.b,c:matr
 function createCharacterMeshSkinning(){
  let context;
  try{context=characterCutoutFindContext(true)}catch(error){toast(error.message);return false}
- const {all,parts,rig}=context,created=[];
- for(const part of parts){
-  const boneNames=rig.partBindings?.[part.characterPart]||[],boneIds=boneNames.map(name=>rig.bones[name]).filter(Boolean),bones=boneIds.map(id=>all.find(item=>item.id===id&&item.type==='bone')).filter(Boolean);
-  if(!bones.length){toast('Không tìm thấy xương gắn với '+part.name);return false}
-  const objectMatrix=objectWorldMatrix(part,frame,all),boneBindings=bones.map(bone=>({id:bone.id,inverseBindMatrix:characterCutoutMatrixPlain(invertMatrix(objectWorldMatrix(bone,frame,all)))}));
-  const segments=bones.map(bone=>({bone,start:objectWorldMatrix(bone,frame,all),end:boneTipWorld(bone,frame)}));
-  const st=stateAt(part,frame),width=Number(st.width??part.width)||1,height=Number(st.height??part.height)||1;
-  // Adapt mesh density to the actual part size while keeping draw cost bounded.
-  // Small parts start at 9×11; large parts grow gradually up to 15×17.
-  const columns=Math.max(9,Math.min(15,Math.ceil(width/56)+1));
-  const rows=Math.max(11,Math.min(17,Math.ceil(height/48)+1));
-  const vertices=[];
-  for(let row=0;row<rows;row++)for(let column=0;column<columns;column++){
-   const u=column/(columns-1),v=row/(rows-1),local={x:(u-.5)*width,y:(v-.5)*height},world=matrixPoint(objectMatrix,local.x,local.y);
-   const ranked=segments.map((segment,index)=>({index,distance:characterCutoutDistanceToSegment(world,{x:segment.start.e,y:segment.start.f},segment.end)})).sort((a,b)=>a.distance-b.distance).slice(0,Math.min(3,segments.length));
-   let total=0;const raw=ranked.map(entry=>1/Math.max(1,entry.distance*entry.distance+18));raw.forEach(value=>total+=value);
-   const weights=ranked.map((entry,index)=>({boneIndex:entry.index,weight:raw[index]/total}));
-   vertices.push({u,v,bindWorld:world,weights});
+ const {all,parts,rig}=context,prepared=[];
+ try{
+  // Preflight every part before changing any live layer. A broken binding must
+  // never leave a half-skinned character behind.
+  for(const part of parts){
+   const boneNames=rig.partBindings?.[part.characterPart]||[],boneIds=boneNames.map(name=>rig.bones?.[name]).filter(Boolean);
+   const bones=boneIds.map(id=>all.find(item=>item.id===id&&item.type==='bone')).filter(Boolean);
+   if(!bones.length||bones.length!==boneNames.length)throw new Error('Không tìm thấy đầy đủ xương gắn với '+part.name);
+   const objectMatrix=objectWorldMatrix(part,frame,all);
+   const boneBindings=bones.map(bone=>({id:bone.id,inverseBindMatrix:characterCutoutMatrixPlain(invertMatrix(objectWorldMatrix(bone,frame,all)))}));
+   if(boneBindings.some(binding=>!binding.inverseBindMatrix||Object.values(binding.inverseBindMatrix).some(value=>!Number.isFinite(value))))throw new Error('Ma trận gắn xương không hợp lệ tại '+part.name);
+   const segments=bones.map(bone=>({bone,start:objectWorldMatrix(bone,frame,all),end:boneTipWorld(bone,frame)}));
+   if(segments.some(segment=>![segment.start.e,segment.start.f,segment.end.x,segment.end.y].every(Number.isFinite)))throw new Error('Tọa độ lưới xương không hợp lệ tại '+part.name);
+   const st=stateAt(part,frame),width=Number(st.width??part.width)||1,height=Number(st.height??part.height)||1;
+   if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)throw new Error('Kích thước layer không hợp lệ tại '+part.name);
+   // Adapt mesh density to the actual part size while keeping draw cost bounded.
+   const columns=Math.max(9,Math.min(15,Math.ceil(width/56)+1));
+   const rows=Math.max(11,Math.min(17,Math.ceil(height/48)+1));
+   const vertices=[];
+   for(let row=0;row<rows;row++)for(let column=0;column<columns;column++){
+    const u=column/(columns-1),v=row/(rows-1),local={x:(u-.5)*width,y:(v-.5)*height},world=matrixPoint(objectMatrix,local.x,local.y);
+    const ranked=segments.map((segment,index)=>({index,distance:characterCutoutDistanceToSegment(world,{x:segment.start.e,y:segment.start.f},segment.end)})).sort((a,b)=>a.distance-b.distance).slice(0,Math.min(3,segments.length));
+    let total=0;const raw=ranked.map(entry=>1/Math.max(1,entry.distance*entry.distance+18));raw.forEach(value=>total+=value);
+    if(!Number.isFinite(total)||total<=0)throw new Error('Không thể tính trọng số skinning tại '+part.name);
+    const weights=ranked.map((entry,index)=>({boneIndex:entry.index,weight:raw[index]/total}));
+    if(weights.some(weight=>!Number.isFinite(weight.weight)||weight.weight<0)||Math.abs(weights.reduce((sum,weight)=>sum+weight.weight,0)-1)>1e-8)throw new Error('Trọng số skinning không hợp lệ tại '+part.name);
+    vertices.push({u,v,bindWorld:world,weights});
+   }
+   prepared.push({part,mesh:{version:1,columns,rows,createdAt:new Date().toISOString(),bindFrame:frame,bindObjectMatrix:characterCutoutMatrixPlain(objectMatrix),boneBindings,vertices,enabled:true}});
   }
-  part.meshSkinning={version:1,columns,rows,createdAt:new Date().toISOString(),bindFrame:frame,bindObjectMatrix:characterCutoutMatrixPlain(objectMatrix),boneBindings,vertices,enabled:true};
-  created.push(part);
- }
+ }catch(error){toast('Mesh & Skinning chưa thay đổi · '+error.message);return false}
+ // Commit only after all six meshes have been prepared and validated.
+ prepared.forEach(({part,mesh})=>{part.meshSkinning=mesh});
  selectedIds=parts.map(part=>part.id);selectedId=parts.find(part=>part.characterPart==='torso')?.id||parts[0]?.id||null;
  renderAll();recordHistory();toast('Mesh & Skinning hoàn tất · lưới thích ứng theo kích thước từng bộ phận, tối đa 3 ảnh hưởng xương mỗi điểm');return true;
 }
+
 function drawImageMeshTriangle(context,image,source,destination){
  const [p0,p1,p2]=source,[q0,q1,q2]=destination,den=(p1.x-p0.x)*(p2.y-p0.y)-(p2.x-p0.x)*(p1.y-p0.y);
  if(Math.abs(den)<1e-6)return;
