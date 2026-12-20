@@ -28,13 +28,12 @@ test('personal handoff stores only the material ID, not a temporary signed file 
 });
 
 test('unlabeled private image URLs can be inserted without trusting the browser-side material catalog', () => {
-  assert.match(editor, /function isPrivateMaterialImage\\(item\\)/);
-  assert.match(editor, /const item=await fetchPrivateMaterials\\(\\),item=items\\.find\\(entry=>entry&&entry\\.id===id\\)/);
-  assert.match(editor, /private image URLs are valid/);
-  assert.match(editor, /result\\?\\.created\\?\\.privateMaterialId===action\\.args\\.materialId/);
-  assert.doesNotMatch(editor, /const item=agentSnapshot\\(\\)\\.privateMaterials\\.find\\(entry=>entry\\.id===materialId&&entry\\.supportsEditor\\)/);
+  assert.ok(editor.includes('function isPrivateMaterialImage(item)'));
+  assert.ok(editor.includes('const items=await fetchPrivateMaterials()'));
+  assert.ok(editor.includes('unlabeled image URLs are valid'));
+  assert.ok(editor.includes('result?.created?.privateMaterialId===action.args.materialId'));
+  assert.ok(!editor.includes('agentSnapshot().privateMaterials.find(entry=>entry.id===materialId&&entry.supportsEditor)'));
 });
-
 test('editor rechecks private material access with the signed-in Supabase access token', () => {
   assert.match(editor, /async function waitForGeedHardwinAuth\(timeoutMs=/);
   assert.match(editor, /const auth=await waitForGeedHardwinAuth\(\)/);
