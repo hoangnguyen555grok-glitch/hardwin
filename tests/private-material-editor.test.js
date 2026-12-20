@@ -165,3 +165,15 @@ test('MCP can create an editable text layer with bounded position and typography
   assert.match(editor, /fontSize<8\|\|fontSize>200/);
   assert.match(editor, /content\.length>500/);
 });
+
+test('MCP exposes safe layer parenting, pivot editing, bone reconnection and image merge', () => {
+  assert.match(editor, /function bridgeSetObjectParent\(args=\{\}\)/);
+  assert.match(editor, /function bridgeSetObjectPivot\(args=\{\}\)/);
+  assert.match(editor, /function bridgeReconnectBone\(args=\{\}\)/);
+  assert.match(editor, /async function bridgeMergeSelectedImages\(\)/);
+  for (const action of ['setObjectParent','setObjectPivot','reconnectBone','mergeSelectedImages']) {
+    assert.match(editor, new RegExp("case '" + action + "':"));
+    assert.match(editor, new RegExp(action + ":bridge"));
+  }
+  assert.match(editor, /originalLayers:selectedBefore/);
+});
