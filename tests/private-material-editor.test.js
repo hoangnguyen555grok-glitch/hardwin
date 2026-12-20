@@ -131,3 +131,16 @@ test('pasteboard coordinates are accepted by editor actions and remain bounded t
   assert.match(editor, /\['x',-160,1440\],\['y',-160,880\],\['radius',12,220\]/);
   assert.match(editor, /case 'transformSelected':[\s\S]*?\['x',-160,1440\],\['y',-160,880\]/);
 });
+
+
+test('Face Rig MCP validation accepts the same bounded values as the editor bridge', () => {
+  const start = editor.indexOf("case 'controlFaceRig':{");
+  const end = editor.indexOf("case 'imageEditorAction':", start);
+  assert.ok(start >= 0 && end > start, 'Face Rig action validator should exist');
+  const validator = editor.slice(start, end);
+  assert.match(validator, /eyeScale:\[\.45,1\.7\]/);
+  assert.match(validator, /faceEyeY:\[-\.42,\.12\]/);
+  assert.match(validator, /x:\[-160,1440\]/);
+  assert.match(validator, /y:\[-160,880\]/);
+  assert.match(validator, /const value=number\(key,min,max\)/);
+});
