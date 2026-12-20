@@ -103,3 +103,8 @@ test('MCP audio fade conversion reads FPS from the active editor session', () =>
   assert.match(source, /const session = await activeEditorSession\(supabase, user\.id\);[\s\S]*?const fps = Number\(session\.editor_state\?\.fps\) \|\| 60/);
   assert.doesNotMatch(source, /const fps = Number\(status\.editor_state\?\.fps\)/);
 });
+
+test('selected property editing safely initializes a base state when an audio layer has no current key state', () => {
+  const editor = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(editor, /const state=currentState\(o\)\|\|baseState\(o\),stateKeys=/);
+});
