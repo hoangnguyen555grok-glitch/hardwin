@@ -2387,9 +2387,9 @@ function createCharacterAutoSkeleton(){
  let context;
  try{context=characterCutoutFindContext(false)}catch(error){toast(error.message);return false}
  if(context.rig?.bones&&Object.values(context.rig.bones).every(id=>context.all.some(item=>item.id===id&&item.type==='bone'))){toast('Nhân vật đã có Auto Skeleton. Dùng IK Control để kéo khớp.');return false}
- const p=(index,confidence=.12)=>characterCutoutLandmarkWorld(context,index,confidence);
+ const p=(index,confidence=.04)=>characterCutoutLandmarkWorld(context,index,confidence);
  const required=[0,11,12,13,14,15,16,23,24,25,26,27,28],points={};
- required.forEach(index=>{points[index]=p(index,.12)});
+ required.forEach(index=>{points[index]=p(index,.04)});
  const missing=required.filter(index=>!points[index]);if(missing.length){toast('Thiếu điểm khớp để dựng skeleton: '+missing.join(', '));return false}
  const shoulder=characterCutoutMidpoint(points[11],points[12]),hips=characterCutoutMidpoint(points[23],points[24]);
  const earL=p(7,.05)||points[0],earR=p(8,.05)||points[0],headBase=characterCutoutMidpoint(earL,earR);
