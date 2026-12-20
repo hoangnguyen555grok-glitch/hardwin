@@ -1473,7 +1473,21 @@ function createSubtitleVisemeKeys(face,audioId,subtitleText){
  toast('Đã đồng bộ '+keyframes.size+' keyframe từ '+usedCues+' câu phụ đề có mốc thời gian.');
  return {keyframes:keyframes.size,cues:usedCues,skippedCues,startFrame:Math.min(...keyframes.keys()),endFrame:Math.max(...keyframes.keys()),method:'srt-vtt-timestamp-alignment'};
 }
+function chooseFaceAudioSource(tracks,currentId,savedId){
+ const list=Array.isArray(tracks)?tracks.filter(item=>item&&item.type==='audio'):[];
+ const saved=list.find(item=>item.id===savedId);if(saved)return saved.id;
+ const current=list.find(item=>item.id===currentId);
+ if(current&&Number(current.volume??.8)>0)return current.id;
+ const audible=list.filter(item=>Number(item.volume??.8)>0).sort((a,b)=>Number(b.volume??.8)-Number(a.volume??.8));
+ return audible[0]?.id||current?.id||list[0]?.id||'';
+}
 function bindFaceRigInspector(face){
+ const audioSource=$('faceAudioSource');
+ if(audioSource){
+  const preferred=chooseFaceAudioSource(objects().filter(item=>item.type==='audio'),audioSource.value,face.audioSourceId);
+  if(preferred)audioSource.value=preferred;
+  audioSource.onchange=()=>{face.audioSourceId=audioSource.value;recordHistory()};
+ }
  const autoAlign=$('faceAutoAlign');if(autoAlign)autoAlign.onclick=async()=>{try{await autoAlignFaceRig(face)}catch(error){toast(error?.message||'Không thể tự căn khuôn mặt')}};
  const setNumeric=(id,property,min,max,scale=1)=>{
   const element=$(id);if(!element)return;
