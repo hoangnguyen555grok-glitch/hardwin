@@ -3906,6 +3906,36 @@ function bridgeCreateText(args={}){
  const object=makeObject('text',{name,text:content,x,y,fontSize,color,width:Math.max(80,Math.min(1200,Number(args.width)||300)),height:Math.max(24,Math.min(400,Number(args.height)||Math.ceil(fontSize*1.5))),inFrame:frame,outFrame:MAX});
  selectOne(object.id);renderAll();recordHistory();return {ok:true,created:{id:object.id,name:object.name,type:'text',text:object.text,x:object.x,y:object.y,fontSize:object.fontSize},status:bridgeStatus()};
 }
+function bridgeSetObjectParent(args={}){
+ const object=objects().find(item=>item.id===args.layerId);if(!object)throw new Error('Layer not found.');
+ const parentId=args.parentId===null?null:String(args.parentId||'')||null;
+ const parent=parentId?objects().find(item=>item.id===parentId):null;
+ if(parentId&&!parent)throw new Error('Parent layer not found.');
+ if(object.type==='bone'&&parent?.type==='bone'){
+  if(!setObjectParent(object,parentId,false))throw new Error('Cannot create this bone hierarchy.');
+  if(!reconnectBoneToParent(object,false))throw new Error('Could not reconnect the bone joint.');
+ }else if(!setObjectParent(object,parentId,false))throw new Error('Cannot create this layer hierarchy.');
+ renderAll();recordHistory();return {ok:true,layerId:object.id,parentId:object.parentId,status:bridgeStatus()};
+}
+function bridgeSetObjectPivot(args={}){
+ const object=objects().find(item=>item.id===args.layerId);if(!object)throw new Error('Layer not found.');
+ const pivotX=Number(args.pivotX),pivotY=Number(args.pivotY);
+ if(!Number.isFinite(pivotX)||pivotX< -2000||pivotX>2000||!Number.isFinite(pivotY)||pivotY< -2000||pivotY>2000)throw new Error('Pivot coordinates must be between -2000 and 2000.');
+ setObjectPivot(object,pivotX,pivotY);renderAll();recordHistory();return {ok:true,layerId:object.id,pivotX:object.pivotX,pivotY:object.pivotY,status:bridgeStatus()};
+}
+function bridgeReconnectBone(args={}){
+ const bone=objects().find(item=>item.id===args.layerId);if(!bone||bone.type!=='bone')throw new Error('Select a bone layer.');
+ if(!bone.parentId||objects().find(item=>item.id===bone.parentId)?.type!=='bone')throw new Error('The selected bone must have a bone parent.');
+ if(!reconnectBoneToParent(bone,false))throw new Error('Bone joint could not be reconnected.');
+ renderAll();recordHistory();return {ok:true,layerId:bone.id,parentId:bone.parentId,status:bridgeStatus()};
+}
+async function bridgeMergeSelectedImages(){
+ const before=objects().length;const selectedBefore=selectedObjects().map(item=>item.id);
+ if(selectedBefore.length<2||selectedBefore.length>12||!selectedImagesCanMerge())throw new Error('Select 2–12 visible, independent image layers without rigs or masks before merging.');
+ const merged=await mergeSelectedImages();
+ if(!merged||objects().length!==before+1)throw new Error('Image merge did not complete; original layers were preserved.');
+ return {ok:true,created:{id:merged.id,name:merged.name,type:'image'},originalLayers:selectedBefore,status:bridgeStatus()};
+}
 function bridgeCreateCircle(args={}){
  if(symbolEditId)throw new Error('Exit MovieClip edit mode before adding a stage object.');
  const x=Math.max(-PASTEBOARD_MARGIN,Math.min(W+PASTEBOARD_MARGIN,Number(args.x)||W/2));
@@ -4958,7 +4988,7 @@ window["GeedHardwinBridge"] = Object.freeze({
  selectLayer:bridgeSelectLayer,selectLayers:bridgeSelectLayers,addImageResource:bridgeAddImageResource,setLayerMask:bridgeSetLayerMask,removeLayerMask:bridgeRemoveLayerMask,renameLayer:bridgeRenameLayer,setLayerVisibility:bridgeSetLayerVisibility,
  duplicateSelected:bridgeDuplicateSelected,moveLayer:bridgeMoveLayer,transformSelected:bridgeTransformSelected,
  groupSelected:bridgeGroupSelected,ungroupSelected:bridgeUngroupSelected,addKeyframe:bridgeAddKeyframe,
- imageEditorAction:bridgeImageEditorAction,createText:bridgeCreateText,createVectorPath:bridgeCreateVectorPath,createFaceRig:bridgeCreateFaceRig,controlFaceRig:bridgeControlFaceRig,setTimeline:bridgeSetTimeline,setTimelineZoom:bridgeSetTimelineZoom,setViewportZoom:bridgeSetViewportZoom,setPlaybackOptions:bridgeSetPlaybackOptions,manageSymbol:bridgeManageSymbol,cropSelectedImage:bridgeCropSelectedImage,addPrivateMaterial:bridgeAddPrivateMaterial,setSelectedProperties:bridgeSetSelectedProperties,setCamera:bridgeSetCamera,manageScene:bridgeManageScene,setWorkArea:bridgeSetWorkArea,setExposure:bridgeSetExposure,exportVideoPreview:bridgeExportVideoPreview,exportStill:bridgeExportStill,exportGif:bridgeExportGif,exportPngSequence:bridgeExportPngSequence,undo:bridgeUndo,redo:bridgeRedo,
+ imageEditorAction:bridgeImageEditorAction,createText:bridgeCreateText,setObjectParent:bridgeSetObjectParent,setObjectPivot:bridgeSetObjectPivot,reconnectBone:bridgeReconnectBone,mergeSelectedImages:bridgeMergeSelectedImages,createVectorPath:bridgeCreateVectorPath,createFaceRig:bridgeCreateFaceRig,controlFaceRig:bridgeControlFaceRig,setTimeline:bridgeSetTimeline,setTimelineZoom:bridgeSetTimelineZoom,setViewportZoom:bridgeSetViewportZoom,setPlaybackOptions:bridgeSetPlaybackOptions,manageSymbol:bridgeManageSymbol,cropSelectedImage:bridgeCropSelectedImage,addPrivateMaterial:bridgeAddPrivateMaterial,setSelectedProperties:bridgeSetSelectedProperties,setCamera:bridgeSetCamera,manageScene:bridgeManageScene,setWorkArea:bridgeSetWorkArea,setExposure:bridgeSetExposure,exportVideoPreview:bridgeExportVideoPreview,exportStill:bridgeExportStill,exportGif:bridgeExportGif,exportPngSequence:bridgeExportPngSequence,undo:bridgeUndo,redo:bridgeRedo,
  play:bridgePlay,stop:bridgeStop,setFrame:bridgeSetFrame,deleteSelected:bridgeDeleteSelected,exportVideo:bridgeExport,
  executeAgentAction:runAgentEditorAction,getAgentSnapshot:agentSnapshot
 });
@@ -5374,6 +5404,18 @@ function validateBrowserAgentAction(action){
    for(const [key,min,max] of [['x',-160,1440],['y',-160,880],['fontSize',8,200],['width',80,1200],['height',24,400]]){const value=number(key,min,max);if(value!==undefined)clean[key]=value}
    const c=color(args,'color');if(c!==undefined)clean.color=c;const n=text('name',80);if(n!==undefined)clean.name=n;return {tool:action.tool,args:clean};
   }
+  case 'setObjectParent':{
+   const layer=layerId(args.layerId),parentId=args.parentId===null?null:layerId(args.parentId);
+   if(parentId===layer)throw new Error('A layer cannot be its own parent.');
+   return {tool:action.tool,args:{layerId:layer,parentId}};
+  }
+  case 'setObjectPivot':{
+   const clean={layerId:layerId(args.layerId)};
+   for(const key of ['pivotX','pivotY']){const value=number(key,-2000,2000,true);if(value===undefined)throw new Error('Thiếu '+key+'.');clean[key]=value}
+   return {tool:action.tool,args:clean};
+  }
+  case 'reconnectBone':return {tool:action.tool,args:{layerId:layerId(args.layerId)}};
+  case 'mergeSelectedImages':return {tool:action.tool,args:{}};
   case 'createCircle':{
    const clean={};for(const [key,min,max] of [['x',-160,1440],['y',-160,880],['radius',12,220]]){const value=number(key,min,max);if(value!==undefined)clean[key]=value}
    const c=color(args,'color');if(c!==undefined)clean.color=c;const n=text('name',60);if(n!==undefined)clean.name=n;return {tool:action.tool,args:clean};
@@ -5406,6 +5448,10 @@ async function runAgentEditorAction(rawAction){
   case 'setLayerOrder':result=window.GeedHardwinBridge.setLayerOrder(action.args);break;
   case 'fillSelectedColor':result=window.GeedHardwinBridge.fillSelectedColor(action.args);break;
   case 'createText':result=window.GeedHardwinBridge.createText(action.args);break;
+  case 'setObjectParent':result=window.GeedHardwinBridge.setObjectParent(action.args);break;
+  case 'setObjectPivot':result=window.GeedHardwinBridge.setObjectPivot(action.args);break;
+  case 'reconnectBone':result=window.GeedHardwinBridge.reconnectBone(action.args);break;
+  case 'mergeSelectedImages':result=await window.GeedHardwinBridge.mergeSelectedImages();break;
   case 'createCircle':result=window.GeedHardwinBridge.createCircle(action.args);break;
   case 'animateCircle':result=window.GeedHardwinBridge.animateCircle(action.args);break;
   case 'buildScene':result=window.GeedHardwinBridge.buildScene(action.args);break;
