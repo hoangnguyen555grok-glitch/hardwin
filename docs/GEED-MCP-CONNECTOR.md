@@ -45,6 +45,7 @@ No desktop application, local runtime, CLI, VPS, or project download is required
 ## Tools
 
 - `get_editor_status`: read the live editor snapshot from the signed-in user's active GEED tab.
+- `get_editor_visual_preview`: return one on-demand image frame from a browser tab the user explicitly shares in GEED.
 - `execute_editor_action`: dispatch a validated action to that tab and return the editor's verified result.
 - `get_editor_action_result`: check a queued action if the browser did not finish before the initial MCP request timed out.
 - `search_community_assets`: search approved public community materials.
@@ -54,6 +55,16 @@ No desktop application, local runtime, CLI, VPS, or project download is required
 ## Browser bridge behavior
 
 The GEED tab registers a short-lived editor session in Supabase, refreshes its heartbeat every 10 seconds, and checks for queued commands every 1.8 seconds. The MCP server waits up to 18 seconds for an action before returning a pending command ID. MCP commands are scoped by the authenticated user's Supabase identity and the active browser session. The browser validates actions using the existing `validateBrowserAgentAction` logic and verifies the editor state after execution.
+
+### On-demand visual preview
+1. Sign in to GEED and keep the editor tab open.
+2. Click the small **GEED · Xem màn hình trực tiếp** panel at the bottom-right, then **Bật chia sẻ tab**.
+3. In Chrome's picker, choose the GEED browser tab. The application rejects a reported non-browser display surface.
+4. ChatGPT can then call get_editor_visual_preview to request one current frame. It does not continuously upload video.
+5. Frames are captured into an in-memory canvas, downscaled to at most 1280 pixels wide, and JPEG-compressed to at most 180 KiB. The browser sends a single frame only when MCP requests it.
+6. The frame is returned as an MCP image block. The associated temporary mcp_editor_commands row is deleted in the MCP request's finally handler; its 90-second expiry is a secondary safeguard. No image file is written to local disk, browser storage, or an asset bucket.
+
+The browser's Screen Capture API requires a fresh user gesture and a browser permission prompt; a website cannot silently start or permanently retain screen-capture permission. Sharing stops when the user presses **Dừng**, uses Chrome's stop-sharing control, signs out, or closes the tab. The preview is visual, not continuous video, and may use a small amount of temporary RAM, network bandwidth, and transient Supabase database space.
 
 A session is considered active for 45 seconds after its last heartbeat. The browser tab must remain open and signed in while editor actions run. If it closes or becomes inactive, the MCP server refuses to queue new editor actions. Expired command rows are cleaned up by the browser bridge.
 
