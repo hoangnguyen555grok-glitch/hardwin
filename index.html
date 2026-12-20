@@ -2527,7 +2527,7 @@ function drawCharacterSkinnedMesh(layer,state,width,height,f,siblings,editing){
  const mesh=layer.meshSkinning;if(!mesh?.enabled||!Array.isArray(mesh.vertices)||!Array.isArray(mesh.boneBindings))return false;
  const currentObject=objectWorldMatrix(layer,f,siblings),inverseCurrent=invertMatrix(currentObject),bindObject=mesh.bindObjectMatrix;
  if(!bindObject)return false;
- const objectDelta=multiplyMatrix(currentObject,invertMatrix(bindObject)),bindingMatrices=mesh.boneBindings.map(binding=>({inverse:binding.inverseBindMatrix,current:(()=>{const bone=siblings.find(item=>item.id===binding.id&&item.type==='bone');return bone?objectWorldMatrix(bone,f,siblings):null})()}));
+ const bindingMatrices=mesh.boneBindings.map(binding=>({inverse:binding.inverseBindMatrix,current:(()=>{const bone=siblings.find(item=>item.id===binding.id&&item.type==='bone');return bone?objectWorldMatrix(bone,f,siblings):null})()}));
  const cols=mesh.columns|0,rows=mesh.rows|0;if(cols<2||rows<2||mesh.vertices.length!==cols*rows)return false;
  const destinations=mesh.vertices.map(vertex=>{
   let x=0,y=0,total=0;
@@ -2537,8 +2537,10 @@ function drawCharacterSkinnedMesh(layer,state,width,height,f,siblings,editing){
    x+=posed.x*amount;y+=posed.y*amount;total+=amount;
   }
   if(total<1e-6)return {x:(vertex.u-.5)*width,y:(vertex.v-.5)*height};
-  const skinned={x:x/total,y:y/total},adjusted=matrixPoint(objectDelta,skinned.x,skinned.y);
-  return matrixPoint(inverseCurrent,adjusted.x,adjusted.y);
+  const skinned={x:x/total,y:y/total};
+  // Bone matrices already produce world-space positions. Convert directly to
+  // the layer-local coordinates expected by the current canvas transform.
+  return matrixPoint(inverseCurrent,skinned.x,skinned.y);
  });
  const source=(u,v)=>({x:u*(layer.img.naturalWidth||layer.img.width),y:v*(layer.img.naturalHeight||layer.img.height)});
  for(let row=0;row<rows-1;row++)for(let column=0;column<cols-1;column++){
