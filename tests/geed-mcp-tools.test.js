@@ -108,3 +108,11 @@ test('selected property editing safely initializes a base state when an audio la
   const editor = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.match(editor, /const state=currentState\(o\)\|\|baseState\(o\),stateKeys=/);
 });
+
+test('each durable workflow MCP tool is registered with its own name and callback', () => {
+  assert.match(source, /server\.registerTool\("run_editor_workflow", \{/);
+  assert.match(source, /server\.registerTool\("continue_editor_workflow", \{/);
+  assert.match(source, /server\.registerTool\("get_editor_workflow", \{/);
+  assert.match(source, /server\.registerTool\("cancel_editor_workflow", \{/);
+  assert.doesNotMatch(source, /server\.registerTool\("run_editor_workflow",\s*"continue_editor_workflow"/);
+});
