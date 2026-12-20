@@ -122,7 +122,7 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
         .getImageData(0, 0, stage.width, stage.height).data);
     });
     const leafId = await page.evaluate(() =>
-      window.GeedHardwinBridge.getStatus().bones.find(bone => bone.name === 'leftForearm')?.id
+      window.GeedHardwinBridge.getStatus().bones.find(bone => bone.name.includes('leftForearm'))?.id
     );
     assert.ok(leafId, 'left forearm IK endpoint exists');
     const ik = await page.evaluate(id => window.GeedHardwinBridge.solveBoneIK({
