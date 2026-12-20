@@ -2707,8 +2707,9 @@ async function imageEditorExtractSelection(){
   const characterId=source.characterId||'char-'+uid(),groupId='char-'+uid(),template=JSON.parse(JSON.stringify({...source,img:undefined}));
   source.visible=false;source.locked=true;source.cutoutSourceBackup=true;source.name=(source.name||'Character')+' · source backup';source.characterId=characterId;source.characterGroupId=groupId;source.isCharacter=true;source.filmRole='character';
   const makeLayer=(name,key,dataUrl,image)=>{
-   const layer={...JSON.parse(JSON.stringify(template)),id:uid(),name,type:'image',src:name,img:image,dataUrl,width:state.width,height:state.height,visible:true,locked:false,isCharacter:true,filmRole:'character',characterId,characterPart:key,characterGroupId:groupId,groupId,cutoutSourceBackup:false};
-   delete layer.assetId;
+   const assetId='img-'+uid(),asset={id:assetId,name,dataUrl,width:state.width,height:state.height,size:Math.round(dataUrl.length*.75),kind:'character-part',characterId,characterPart:key};
+   resourceLibrary.images.push(asset);
+   const layer={...JSON.parse(JSON.stringify(template)),id:uid(),name,type:'image',src:name,img:image,dataUrl,assetId,width:state.width,height:state.height,visible:true,locked:false,isCharacter:true,filmRole:'character',characterId,characterPart:key,characterGroupId:groupId,groupId,cutoutSourceBackup:false};
    layer.keys=(template.keys||[]).map(item=>({...item,state:{...(item.state||{})}}));
    return layer;
   };
@@ -2716,7 +2717,7 @@ async function imageEditorExtractSelection(){
   const partLayer=makeLayer((template.name||'Character')+' · vùng đã tách','selected-region',partUrl,partImage);
   objects().push(bodyLayer,partLayer);selectedId=partLayer.id;selectedIds=[partLayer.id];
   bridgeSortFilmObjects();renderAll();recordHistory();closeImageEditor();
-  toast('Đã tách vùng chọn thành 2 layer độc lập · ảnh gốc được giữ ẩn để khôi phục · không tạo asset rời trong thư viện.');
+  toast('Đã tách vùng chọn thành 2 layer độc lập · ảnh gốc được giữ ẩn để khôi phục · hai phần mới được đăng ký trong thư viện tài nguyên riêng.');
  }catch(error){state.processing=false;imageEditorUpdateHistoryButtons();toast('Không thể tách vùng chọn · '+(error?.message||'Lỗi xử lý ảnh'))}
 }
 function imageEditorUpdateHistoryButtons(){
