@@ -102,13 +102,13 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
 
     const mesh = await page.evaluate(() => window.GeedHardwinBridge.meshSkinning());
     assert.equal(mesh.created.meshCount, 6);
+    const ikReady = await page.evaluate(() => window.GeedHardwinBridge.activateCharacterIK());
+    assert.equal(ikReady.ok, true);
     const afterMesh = await page.evaluate(() => {
       const stage = document.getElementById('stage');
       return Array.from(stage.getContext('2d', { willReadFrequently: true })
         .getImageData(0, 0, stage.width, stage.height).data);
     });
-    const ikReady = await page.evaluate(() => window.GeedHardwinBridge.activateCharacterIK());
-    assert.equal(ikReady.ok, true);
     const leafId = await page.evaluate(() =>
       window.GeedHardwinBridge.getStatus().bones.find(bone => bone.name === 'leftForearm')?.id
     );
@@ -165,7 +165,7 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
     await page.locator('#faceGenerateLipSync').click();
     await page.waitForFunction(() => {
       const button = document.getElementById('faceGenerateLipSync');
-      return !!button && !button.disabled && button.textContent.includes('Lip Sync');
+      return !!button && !button.disabled && button.textContent.includes('Tạo khẩu hình theo thoại');
     }, null, { timeout: 15000 });
     const faceStatus = await page.evaluate(id => {
       const layer = window.GeedHardwinBridge.getStatus().layers.find(item => item.id === id);
@@ -201,7 +201,7 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
       duration: document.getElementById('finishedVideo').duration,
       width: document.getElementById('finishedVideo').videoWidth,
       height: document.getElementById('finishedVideo').videoHeight,
-      size: finishedPreviewBlob?.size || 0,
+      size: await fetch(document.getElementById('finishedVideo').currentSrc).then(response => response.blob()).then(blob => blob.size),
       audioInfo: document.getElementById('videoPreviewAudioInfo').textContent,
       videoInfo: document.getElementById('videoPreviewInfo').textContent
     }));
