@@ -39,7 +39,7 @@ test('multi-step workflows stop when an action is pending, cancelled, failed or 
 });
 
 test('audio MCP can add a YouTube track and split a selected clip', () => {
-  assert.match(source, /"addYouTubeAudioTrack", "splitAudioClip"/);
+  assert.match(source, /"addYouTubeAudioTrack", "addAudioUrlTrack", "splitAudioClip"/);
   assert.match(source, /add_youtube_track: a => action\("addYouTubeAudioTrack", a\)/);
   assert.match(source, /split_at_playhead: \(\) => action\("splitAudioClip"\)/);
   const editor = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
@@ -66,4 +66,12 @@ test('GEED MCP supports safe YouTube URL parsing and public HTTPS audio links', 
 test('audio capability documentation distinguishes linked YouTube from downloaded audio', () => {
   assert.match(docs, /does not download or extract a standalone audio file/);
   assert.match(docs, /waveform editing, multitrack mixing\/mastering, or direct TTS generation/);
+});
+
+test('live editor status exposes audio track source and timeline controls', () => {
+  const editor = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(editor, /audioTracks:all\.filter\(o=>o\.type==='audio'\)/);
+  assert.match(editor, /audioStartFrame:Number\(o\.audioStartFrame/);
+  assert.match(editor, /sourceType:o\.youtubeVideoId\?'youtube'/);
+  assert.match(editor, /audioTracks:\(Array\.isArray\(status\.audioTracks\)/);
 });
