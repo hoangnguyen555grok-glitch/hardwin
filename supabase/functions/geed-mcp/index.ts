@@ -714,15 +714,22 @@ function createServer(req: Request, supabase: any, user: any) {
     inputSchema: z.object({ steps: z.array(workflowStepSchema).min(1).max(500) }),
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
   }, async ({ steps }) => {
-    const session = await activeEditorSession(supabase, user.id);
-    if (!session) throw new Error("Open GEED and sign in before starting a workflow.");
-    const { data, error } = await supabase.from("mcp_editor_workflows").insert({
-      user_id: user.id, session_id: session.session_id, steps, current_step: 0,
-      current_command_id: null, status: "running", results: [],
-      expires_at: null
-    }).select("*").single();
-    if (error || !data) throw new Error("Could not create a durable GEED workflow.");
-    return textResult({ workflowId: data.id, status: "running", currentStep: 0, totalSteps: steps.length, message: "Workflow saved. Call continue_editor_workflow to queue the first step." });
+    let debugStage = "handler";
+    try {
+      debugStage = "active_session";
+      const session = await activeEditorSession(supabase, user.id);
+      if (!session) throw new Error("Open GEED and sign in before starting a workflow.");
+      debugStage = "insert_workflow";
+      const { data, error } = await supabase.from("mcp_editor_workflows").insert({
+        user_id: user.id, session_id: session.session_id, steps, current_step: 0,
+        current_command_id: null, status: "running", results: [], expires_at: null
+      }).select("*").single();
+      if (error || !data) throw new Error("Could not create a durable GEED workflow: " + (error?.message || "empty insert result"));
+      debugStage = "return_result";
+      return textResult({ workflowId: data.id, status: "running", currentStep: 0, totalSteps: steps.length, message: "Workflow saved. Call continue_editor_workflow to queue the first step." });
+    } catch (error) {
+      return textResult({ ok: false, stage: debugStage, error: String((error as any)?.message || error), stack: String((error as any)?.stack || "").slice(0, 1600) });
+    }
   });
 
   server.registerTool("continue_editor_workflow", {
