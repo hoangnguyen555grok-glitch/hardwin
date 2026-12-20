@@ -594,7 +594,7 @@ test('IK FABRIK solver preserves the root and every segment length for reachable
 
 test('IK bone-chain solver applies FABRIK joint angles to the connected editor bones', () => {
   const start = html.indexOf('function solveFABRIKPoints(');
-  const end = html.indexOf("\\ncanvas.addEventListener('pointerdown'", start);
+  const end = html.indexOf("\ncanvas.addEventListener('pointerdown'", start);
   assert.ok(start >= 0 && end > start, 'FABRIK and connected bone-chain solver source exists');
   const source = html.slice(start, end);
   const bones = [
