@@ -148,3 +148,30 @@ test('resource library refuses to remove image assets still referenced by layers
   assert.match(html, /const used=\[\.\.\.scenes\.flatMap\(sc=>sc\.objects\|\|\[\]\),\.\.\.symbolLibrary\.flatMap\(def=>def\.objects\|\|\[\]\)\]\.some\(object=>object\.type==='image'&&String\(object\.assetId\|\|'\'\)===String\(asset\.id\)\)/);
   assert.match(html, /Không thể xóa tài nguyên đang được layer sử dụng/);
 });
+
+test('Auto Skeleton recovers collapsed forearm landmarks with hand points or a measured fallback', () => {
+  const source = sourceFunction('characterCutoutResolveArmEndpoint', 'createCharacterAutoSkeleton');
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext('function characterCutoutDistance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}\n' + source + '\nglobalThis.resolve = characterCutoutResolveArmEndpoint;', context);
+  const shoulder = { x: 0, y: 0 };
+  const elbow = { x: 20, y: 0 };
+  const validWrist = { x: 32, y: 0 };
+  const regular = context.resolve(elbow, validWrist, shoulder, { x: 36, y: 0 }, 8, 'right');
+  assert.deepEqual({ point: { ...regular.point }, estimated: regular.estimated }, { point: validWrist, estimated: false }, 'valid wrist remains unchanged');
+  const collapsedWrist = { x: 22, y: 1 };
+  const hand = { x: 35, y: 4 };
+  const recovered = context.resolve(elbow, collapsedWrist, shoulder, hand, 8, 'right');
+  assert.deepEqual({ point: { ...recovered.point }, estimated: recovered.estimated }, { point: hand, estimated: true }, 'hand landmarks recover an overlapping wrist');
+  const inferred = context.resolve(elbow, collapsedWrist, shoulder, null, 8, 'right');
+  assert.equal(Math.hypot(inferred.point.x - elbow.x, inferred.point.y - elbow.y), 8);
+  assert.equal(inferred.estimated, true, 'fallback stays finite and preserves a usable forearm bone');
+});
+test('Auto Skeleton uses recovered forearm endpoints and reports when it estimates a collapsed joint', () => {
+  const source = sourceFunction('createCharacterAutoSkeleton', 'characterCutoutDistanceToSegment');
+  assert.match(source, /leftForearmEnd=characterCutoutResolveArmEndpoint/);
+  assert.match(source, /rightForearmEnd=characterCutoutResolveArmEndpoint/);
+  assert.match(source, /leftForearmEnd\.point/);
+  assert.match(source, /rightForearmEnd\.point/);
+  assert.match(source, /một cẳng tay được ước lượng vì khớp chồng lấn/);
+});
