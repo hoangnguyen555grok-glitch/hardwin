@@ -594,7 +594,7 @@ test('IK FABRIK solver preserves the root and every segment length for reachable
 
 test('SRT and VTT cues generate Vietnamese visemes at the voice track timeline offset', () => {
   const start = html.indexOf('function parseSubtitleTimestamp(');
-  const end = html.indexOf('\\nfunction bindFaceRigInspector(', start);
+  const end = html.indexOf('\nfunction bindFaceRigInspector(', start);
   assert.ok(start >= 0 && end > start, 'subtitle timing and viseme helpers exist');
   const source = html.slice(start, end);
   const audio = { id: 'voice-track', type: 'audio', audioStartFrame: 30, audioOffsetFrame: 0, outFrame: 330 };
@@ -613,8 +613,8 @@ test('SRT and VTT cues generate Vietnamese visemes at the voice track timeline o
     toast() {}
   };
   vm.createContext(context);
-  vm.runInContext(source + '\\nglobalThis.create = createSubtitleVisemeKeys;', context);
-  const subtitles = '1\\n00:00:00,500 --> 00:00:01,500\\nMình đang thử nghiệm.\\n\\nWEBVTT\\n\\n00:00:01.500 --> 00:00:02.000\\nXin chào.';
+  vm.runInContext(source + '\nglobalThis.create = createSubtitleVisemeKeys;', context);
+  const subtitles = '1\n00:00:00,500 --> 00:00:01,500\nMình đang thử nghiệm.\n\nWEBVTT\n\n00:00:01.500 --> 00:00:02.000\nXin chào.';
   const result = context.create(face, audio.id, subtitles);
   assert.equal(result.cues, 2, 'both timestamped subtitle cues are used');
   assert.equal(result.startFrame, 60, 'subtitle timing begins at the voice track start plus cue offset');
