@@ -128,3 +128,8 @@ Audio input:
 Limitations are explicit: GEED does not currently expose waveform editing, multitrack mixing/mastering, or direct TTS generation through MCP. A TTS file already saved as a supported Notion audio material can be inserted with `add_private_audio_or_voice`. Local file upload from ChatGPT is not implemented by this MCP bridge.
 
 The browser bridge now accepts only public HTTPS audio URLs and rejects YouTube domains from the generic audio URL operation; use the dedicated YouTube operation for those.
+
+
+## Durable long-running workflows
+
+The connector's `run_editor_workflow` accepts up to 500 validated editor actions and stores the plan and checkpoints in Supabase. It returns a `workflowId` rather than holding one MCP request open for the entire project. Call `continue_editor_workflow` to advance one verified step at a time, `get_editor_workflow` to inspect progress, and `cancel_editor_workflow` to stop. Workflows do not have a fixed wall-clock deadline or automatic expiry. The signed-in GEED browser tab must be online to execute each editor action; a paused workflow can resume after the tab is reopened. A running browser action is never silently replayed after an uncertain disconnect.
