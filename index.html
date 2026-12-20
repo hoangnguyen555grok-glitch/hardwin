@@ -3895,6 +3895,17 @@ function bridgeStatus(){
   aiModelConnected:false,mcpConnected:false
  };
 }
+function bridgeCreateText(args={}){
+ if(symbolEditId)throw new Error('Exit MovieClip edit mode before adding a text object.');
+ const content=String(args.text||'').trim();if(!content||content.length>500)throw new Error('Text content must contain 1–500 characters.');
+ const x=args.x===undefined?W/2:Number(args.x),y=args.y===undefined?H/2:Number(args.y);
+ if(!Number.isFinite(x)||x< -160||x>1440||!Number.isFinite(y)||y< -160||y>880)throw new Error('Text position is outside the supported pasteboard.');
+ const fontSize=args.fontSize===undefined?64:Number(args.fontSize);if(!Number.isFinite(fontSize)||fontSize<8||fontSize>200)throw new Error('Text font size must be between 8 and 200.');
+ const color=String(args.color||'#18243a');if(!/^#[0-9a-f]{6}$/i.test(color))throw new Error('Text color must be a six-digit hex color.');
+ const name=String(args.name||'Text layer').trim().slice(0,80)||'Text layer';
+ const object=makeObject('text',{name,text:content,x,y,fontSize,color,width:Math.max(80,Math.min(1200,Number(args.width)||300)),height:Math.max(24,Math.min(400,Number(args.height)||Math.ceil(fontSize*1.5))),inFrame:frame,outFrame:MAX});
+ selectOne(object.id);renderAll();recordHistory();return {ok:true,created:{id:object.id,name:object.name,type:'text',text:object.text,x:object.x,y:object.y,fontSize:object.fontSize},status:bridgeStatus()};
+}
 function bridgeCreateCircle(args={}){
  if(symbolEditId)throw new Error('Exit MovieClip edit mode before adding a stage object.');
  const x=Math.max(-PASTEBOARD_MARGIN,Math.min(W+PASTEBOARD_MARGIN,Number(args.x)||W/2));
@@ -4947,7 +4958,7 @@ window["GeedHardwinBridge"] = Object.freeze({
  selectLayer:bridgeSelectLayer,selectLayers:bridgeSelectLayers,addImageResource:bridgeAddImageResource,setLayerMask:bridgeSetLayerMask,removeLayerMask:bridgeRemoveLayerMask,renameLayer:bridgeRenameLayer,setLayerVisibility:bridgeSetLayerVisibility,
  duplicateSelected:bridgeDuplicateSelected,moveLayer:bridgeMoveLayer,transformSelected:bridgeTransformSelected,
  groupSelected:bridgeGroupSelected,ungroupSelected:bridgeUngroupSelected,addKeyframe:bridgeAddKeyframe,
- imageEditorAction:bridgeImageEditorAction,createVectorPath:bridgeCreateVectorPath,createFaceRig:bridgeCreateFaceRig,controlFaceRig:bridgeControlFaceRig,setTimeline:bridgeSetTimeline,setTimelineZoom:bridgeSetTimelineZoom,setViewportZoom:bridgeSetViewportZoom,setPlaybackOptions:bridgeSetPlaybackOptions,manageSymbol:bridgeManageSymbol,cropSelectedImage:bridgeCropSelectedImage,addPrivateMaterial:bridgeAddPrivateMaterial,setSelectedProperties:bridgeSetSelectedProperties,setCamera:bridgeSetCamera,manageScene:bridgeManageScene,setWorkArea:bridgeSetWorkArea,setExposure:bridgeSetExposure,exportVideoPreview:bridgeExportVideoPreview,exportStill:bridgeExportStill,exportGif:bridgeExportGif,exportPngSequence:bridgeExportPngSequence,undo:bridgeUndo,redo:bridgeRedo,
+ imageEditorAction:bridgeImageEditorAction,createText:bridgeCreateText,createVectorPath:bridgeCreateVectorPath,createFaceRig:bridgeCreateFaceRig,controlFaceRig:bridgeControlFaceRig,setTimeline:bridgeSetTimeline,setTimelineZoom:bridgeSetTimelineZoom,setViewportZoom:bridgeSetViewportZoom,setPlaybackOptions:bridgeSetPlaybackOptions,manageSymbol:bridgeManageSymbol,cropSelectedImage:bridgeCropSelectedImage,addPrivateMaterial:bridgeAddPrivateMaterial,setSelectedProperties:bridgeSetSelectedProperties,setCamera:bridgeSetCamera,manageScene:bridgeManageScene,setWorkArea:bridgeSetWorkArea,setExposure:bridgeSetExposure,exportVideoPreview:bridgeExportVideoPreview,exportStill:bridgeExportStill,exportGif:bridgeExportGif,exportPngSequence:bridgeExportPngSequence,undo:bridgeUndo,redo:bridgeRedo,
  play:bridgePlay,stop:bridgeStop,setFrame:bridgeSetFrame,deleteSelected:bridgeDeleteSelected,exportVideo:bridgeExport,
  executeAgentAction:runAgentEditorAction,getAgentSnapshot:agentSnapshot
 });
@@ -5358,6 +5369,11 @@ function validateBrowserAgentAction(action){
    return {tool:'buildScene',args:{durationSeconds,elements:sceneElements}};
   }
   case 'setFrame':{const frame=number('frame',0,7199,true);if(!Number.isInteger(frame))throw new Error('Frame phải là số nguyên.');return {tool:action.tool,args:{frame}};}
+  case 'createText':{
+   const content=text('text',500,true),clean={text:content};
+   for(const [key,min,max] of [['x',-160,1440],['y',-160,880],['fontSize',8,200],['width',80,1200],['height',24,400]]){const value=number(key,min,max);if(value!==undefined)clean[key]=value}
+   const c=color(args,'color');if(c!==undefined)clean.color=c;const n=text('name',80);if(n!==undefined)clean.name=n;return {tool:action.tool,args:clean};
+  }
   case 'createCircle':{
    const clean={};for(const [key,min,max] of [['x',-160,1440],['y',-160,880],['radius',12,220]]){const value=number(key,min,max);if(value!==undefined)clean[key]=value}
    const c=color(args,'color');if(c!==undefined)clean.color=c;const n=text('name',60);if(n!==undefined)clean.name=n;return {tool:action.tool,args:clean};
@@ -5389,6 +5405,7 @@ async function runAgentEditorAction(rawAction){
   case 'setLayerLock':result=window.GeedHardwinBridge.setLayerLock(action.args);break;
   case 'setLayerOrder':result=window.GeedHardwinBridge.setLayerOrder(action.args);break;
   case 'fillSelectedColor':result=window.GeedHardwinBridge.fillSelectedColor(action.args);break;
+  case 'createText':result=window.GeedHardwinBridge.createText(action.args);break;
   case 'createCircle':result=window.GeedHardwinBridge.createCircle(action.args);break;
   case 'animateCircle':result=window.GeedHardwinBridge.animateCircle(action.args);break;
   case 'buildScene':result=window.GeedHardwinBridge.buildScene(action.args);break;
