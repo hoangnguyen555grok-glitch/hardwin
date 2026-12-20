@@ -1,0 +1,70 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+
+function sourceFunction(name, nextName) {
+  const start = html.indexOf('function ' + name + '(');
+  const end = html.indexOf('\nfunction ' + nextName + '(', start);
+  assert.ok(start >= 0 && end > start, name + ' source block exists');
+  return html.slice(start, end);
+}
+
+test('project load repairs duplicate and missing layer IDs without deleting objects', () => {
+  const source = sourceFunction('normalizeSceneObjectIds', 'applyProject');
+  let next = 900;
+  const context = { uid: () => 'obj-' + next++ };
+  vm.createContext(context);
+  vm.runInContext(source + '\nglobalThis.normalize = normalizeSceneObjectIds;', context);
+
+  const hiddenBackup = { id: 'obj-177', name: 'source backup', visible: false };
+  const visibleTorso = { id: 'obj-177', name: 'torso', visible: true };
+  const missingId = { name: 'unnamed image', visible: true };
+  const secondSceneDuplicate = { id: 'obj-177', name: 'another scene object', visible: true };
+  const scenes = [{ objects: [hiddenBackup, visibleTorso, missingId] }, { objects: [secondSceneDuplicate] }];
+  const selected = context.normalize(scenes);
+
+  assert.equal(scenes[0].objects.length, 3, 'all original layers remain');
+  assert.equal(hiddenBackup.id, 'obj-177', 'first ID keeps legacy reference behavior');
+  assert.notEqual(visibleTorso.id, hiddenBackup.id, 'duplicate receives a unique ID');
+  assert.equal(missingId.id, 'obj-900', 'missing ID is generated');
+  assert.equal(secondSceneDuplicate.id, 'obj-177', 'ID scope is per scene');
+  assert.equal(selected.get('obj-177'), visibleTorso.id, 'ambiguous selection prefers visible duplicate');
+  assert.equal(new Set(scenes[0].objects.map(item => item.id)).size, 3);
+});
+
+test('project restore applies repaired selection IDs to the active scene', () => {
+  const source = sourceFunction('applyProject', 'travelHistory');
+  assert.match(source, /const repairedSelectionIds=normalizeSceneObjectIds\(scenes\)/);
+  assert.match(source, /repairedSelectionIds\.get\(data\.selectedId\)\|\|data\.selectedId/);
+  assert.match(source, /repairedSelectionIds\.get\(id\)\|\|id/);
+});
+
+test('manual rig picker excludes hidden, mask and source-backup images and prefers semantic part metadata', () => {
+  const source = sourceFunction('openManualCharacterRig', 'createManualCharacterRig');
+  assert.match(source, /item\.type==='image'&&item\.visible!==false&&!item\.isMask&&!item\.cutoutSourceBackup/);
+  assert.match(source, /images\.find\(item=>item\.characterPart===partKey\)\|\|images\.find\(item=>pattern\.test/);
+});
+
+test('manual rig validates six distinct visible unlocked image parts and builds an 11-bone hierarchy', () => {
+  const source = sourceFunction('createManualCharacterRig', 'createCharacterAutoSkeleton');
+  assert.match(source, /new Set\(ids\)\.size!==6/);
+  assert.match(source, /images\.find\(item=>item\.id===id\)/);
+  assert.match(source, /item\.locked\|\|item\.isMask\|\|item\.cutoutSourceBackup/);
+  assert.equal([...source.matchAll(/\bmake\('/g)].length, 11, 'rig creates exactly 11 bones');
+  for (const part of ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg']) {
+    assert.ok(source.includes(part + ':['), 'rig binds ' + part);
+  }
+  assert.match(source, /part\.characterRig=rig;part\.characterRigId=rigId/);
+  assert.match(source, /Manual Cartoon Rig hoàn tất · 11 xương · 6 layer đã gắn/);
+});
+
+test('manual rig edits preserve original source assets and retain undo history', () => {
+  const source = sourceFunction('createManualCharacterRig', 'createCharacterAutoSkeleton');
+  assert.match(source, /recordHistory\(\)/);
+  assert.doesNotMatch(source, /removeObjectsByIds|\.filter\([^\n]*cutoutSourceBackup[^\n]*\)\.forEach/);
+});
