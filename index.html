@@ -5416,6 +5416,18 @@ function validateBrowserAgentAction(action){
   }
   case 'reconnectBone':return {tool:action.tool,args:{layerId:layerId(args.layerId)}};
   case 'mergeSelectedImages':return {tool:action.tool,args:{}};
+  case 'setObjectParent':{
+   const layer=layerId(args.layerId),parentId=args.parentId===null?null:layerId(args.parentId);
+   if(parentId===layer)throw new Error('A layer cannot be its own parent.');
+   return {tool:action.tool,args:{layerId:layer,parentId}};
+  }
+  case 'setObjectPivot':{
+   const clean={layerId:layerId(args.layerId)};
+   for(const key of ['pivotX','pivotY']){const value=number(key,-2000,2000,true);clean[key]=value}
+   return {tool:action.tool,args:clean};
+  }
+  case 'reconnectBone':return {tool:action.tool,args:{layerId:layerId(args.layerId)}};
+  case 'mergeSelectedImages':return {tool:action.tool,args:{}};
   case 'createCircle':{
    const clean={};for(const [key,min,max] of [['x',-160,1440],['y',-160,880],['radius',12,220]]){const value=number(key,min,max);if(value!==undefined)clean[key]=value}
    const c=color(args,'color');if(c!==undefined)clean.color=c;const n=text('name',60);if(n!==undefined)clean.name=n;return {tool:action.tool,args:clean};
@@ -5448,6 +5460,10 @@ async function runAgentEditorAction(rawAction){
   case 'setLayerOrder':result=window.GeedHardwinBridge.setLayerOrder(action.args);break;
   case 'fillSelectedColor':result=window.GeedHardwinBridge.fillSelectedColor(action.args);break;
   case 'createText':result=window.GeedHardwinBridge.createText(action.args);break;
+  case 'setObjectParent':result=window.GeedHardwinBridge.setObjectParent(action.args);break;
+  case 'setObjectPivot':result=window.GeedHardwinBridge.setObjectPivot(action.args);break;
+  case 'reconnectBone':result=window.GeedHardwinBridge.reconnectBone(action.args);break;
+  case 'mergeSelectedImages':result=await window.GeedHardwinBridge.mergeSelectedImages();break;
   case 'setObjectParent':result=window.GeedHardwinBridge.setObjectParent(action.args);break;
   case 'setObjectPivot':result=window.GeedHardwinBridge.setObjectPivot(action.args);break;
   case 'reconnectBone':result=window.GeedHardwinBridge.reconnectBone(action.args);break;
