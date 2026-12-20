@@ -89,3 +89,12 @@ test('live editor status exposes audio track source and timeline controls', () =
   assert.match(editor, /audioTracks:\(Array\.isArray\(status\.audioTracks\)/);
 });
 
+test('MCP audio controls expose validated fade-in and fade-out in frames or seconds', () => {
+  assert.match(source, /"fadeInFrames", "fadeOutFrames"/);
+  assert.match(source, /fadeInSeconds/);
+  assert.match(source, /fadeOutSeconds/);
+  const editor = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(editor, /\['fadeInFrames',0,7199\]/);
+  assert.match(editor, /\['fadeOutFrames',0,7199\]/);
+  assert.match(editor, /o\[key\]=args\[key\]/);
+});
