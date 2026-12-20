@@ -842,6 +842,24 @@ test('waveform lip sync preserves transcript viseme shapes on shared frames', ()
   assert.deepEqual(face.keys.map(key => key.frame), [60, 90, 120], 'combined lip-sync keyframes remain sorted');
 });
 
+test('Face Rig defaults to an audible voice track but preserves an explicit source choice', () => {
+  const source = sourceFunction('chooseFaceAudioSource', 'bindFaceRigInspector');
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext(source + '\\nglobalThis.choose = chooseFaceAudioSource;', context);
+  const muted = { id: 'old-muted-voice', type: 'audio', volume: 0 };
+  const active = { id: 'hoai-my-voice', type: 'audio', volume: 0.8 };
+  const music = { id: 'music', type: 'audio', volume: 0.35 };
+  assert.equal(context.choose([muted, active, music], muted.id, null), active.id,
+    'a muted default voice track must yield to the audible voice track');
+  assert.equal(context.choose([muted, active, music], muted.id, active.id), active.id,
+    'an explicitly saved voice track must remain selected');
+  assert.equal(context.choose([muted, active, music], music.id, null), music.id,
+    'an already audible manual selection must be preserved');
+  assert.equal(context.choose([muted], muted.id, null), muted.id,
+    'if no audible source exists, retain the current track for manual correction');
+});
+
 test('SRT and VTT cues generate Vietnamese visemes at the voice track timeline offset', () => {
   const start = html.indexOf('function parseSubtitleTimestamp(');
   const end = html.indexOf('\nfunction bindFaceRigInspector(', start);
