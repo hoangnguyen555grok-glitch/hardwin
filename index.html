@@ -1308,9 +1308,9 @@ async function generateFaceLipSync(face,audioId){
   for(const item of samples){
    const target=peak>noiseFloor?Math.max(0,Math.min(.98,(item.rms-noiseFloor)/(peak*.72))):0;
    smoothed+=(target>smoothed?0.62:0.34)*(target-smoothed);
-   writeFaceKey(face,item.frame,{mouthOpen:smoothed,mouthShape:'auto'});
+   writeFaceKey(face,item.frame,{mouthOpen:smoothed});
   }
-  writeFaceKey(face,end,{mouthOpen:0,mouthShape:'auto'});
+  writeFaceKey(face,end,{mouthOpen:0});
   renderAll();recordHistory();
   toast('Đã tạo khẩu hình theo biên độ thoại · '+samples.length+' điểm trên timeline');
   return {keyframes:samples.length,peakRms:peak,startFrame:start,endFrame:end};
