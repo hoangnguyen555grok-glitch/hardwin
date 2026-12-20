@@ -557,7 +557,7 @@ function createServer(req: Request, supabase: any, user: any) {
     });
 
   registerGroupedActionTool(server, supabase, user.id, "manage_audio_tracks", "Manage audio and music tracks",
-    "Add and edit audio/music tracks. add_youtube_track accepts a full YouTube URL (youtube.com/watch, youtu.be, Shorts, embed, live) or videoId. add_audio_url inserts a public HTTPS audio-file URL without uploading a copy. You can also insert private Notion voice/music/sound-effect materials or approved community audio, split at playhead, set volume/start/in/out frames, and play/stop. YouTube is embedded, not downloaded. Waveform editing, mixing/mastering, and direct MCP TTS generation are not implemented.",
+    "Add and edit audio/music tracks. add_youtube_track accepts a full YouTube URL (youtube.com/watch, youtu.be, Shorts, embed, live) or videoId. add_audio_url inserts a public HTTPS audio-file URL without uploading a copy. You can also insert private Notion voice/music/sound-effect materials or approved community audio, split at playhead, set volume/start/in/out frames, and play/stop. YouTube is embedded, not downloaded. Track volume, fades, start frame, and in/out frames are editable. Waveform drawing and full multitrack mixing/mastering are not implemented; TTS is available in the GEED audio workspace.",
     {
       add_youtube_track: a => action("addYouTubeAudioTrack", { videoId: extractYouTubeVideoId(String(a.url || a.videoId || "")), ...(typeof a.title === "string" ? { title: a.title } : {}) }),
       add_audio_url: a => action("addAudioUrlTrack", a),
@@ -573,8 +573,11 @@ function createServer(req: Request, supabase: any, user: any) {
       set_track_properties: async a => {
         if (typeof a.layerId === "string") await action("selectLayer", { layerId: a.layerId });
         const props: Record<string, unknown> = {};
-        for (const key of ["volume", "audioStartFrame", "inFrame", "outFrame"] as const) if (a[key] !== undefined) props[key] = a[key];
-        if (!Object.keys(props).length) throw new Error("Provide at least one of volume, audioStartFrame, inFrame or outFrame.");
+        for (const key of ["volume", "audioStartFrame", "inFrame", "outFrame", "fadeInFrames", "fadeOutFrames"] as const) if (a[key] !== undefined) props[key] = a[key];
+        const fps = Number(status.editor_state?.fps) || 60;
+        if (a.fadeInSeconds !== undefined) props.fadeInFrames = Math.max(0, Math.min(7199, Math.round(Number(a.fadeInSeconds) * fps)));
+        if (a.fadeOutSeconds !== undefined) props.fadeOutFrames = Math.max(0, Math.min(7199, Math.round(Number(a.fadeOutSeconds) * fps)));
+        if (!Object.keys(props).length) throw new Error("Provide volume, start/in/out frame, or fade in/out values.");
         return action("setSelectedProperties", props);
       },
       play: () => action("play"),
