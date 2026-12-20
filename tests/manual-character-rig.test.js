@@ -50,6 +50,63 @@ test('manual rig picker excludes hidden, mask and source-backup images and prefe
   assert.match(source, /images\.find\(item=>item\.characterPart===partKey\)\|\|images\.find\(item=>pattern\.test/);
 });
 
+test('manual rig picker filters hidden backups and masks, then prefers semantic part metadata', () => {
+  const source = sourceFunction('openManualCharacterRig', 'createManualCharacterRig');
+  const elements = Object.fromEntries([
+    'manualRigHead', 'manualRigTorso', 'manualRigLeftArm',
+    'manualRigRightArm', 'manualRigLeftLeg', 'manualRigRightLeg'
+  ].map(id => [id, { value: '', innerHTML: '' }]));
+  const dialog = { opened: false, showModal() { this.opened = true; } };
+  const context = {
+    objects: () => [
+      { id: 'hidden-head', name: 'Head', type: 'image', visible: false },
+      { id: 'backup-torso', name: 'Torso', type: 'image', visible: true, cutoutSourceBackup: true },
+      { id: 'mask-arm', name: 'Left arm', type: 'image', visible: true, isMask: true },
+      { id: 'semantic-head', name: 'Image 01', type: 'image', visible: true, characterPart: 'head' },
+      { id: 'semantic-torso', name: 'Image 02', type: 'image', visible: true, characterPart: 'torso' },
+      { id: 'semantic-left-arm', name: 'Image 03', type: 'image', visible: true, characterPart: 'leftArm' },
+      { id: 'semantic-right-arm', name: 'Image 04', type: 'image', visible: true, characterPart: 'rightArm' },
+      { id: 'semantic-left-leg', name: 'Image 05', type: 'image', visible: true, characterPart: 'leftLeg' },
+      { id: 'semantic-right-leg', name: 'Image 06', type: 'image', visible: true, characterPart: 'rightLeg' },
+      { id: 'named-head', name: 'Head legacy', type: 'image', visible: true }
+    ],
+    $: id => id === 'manualRigDialog' ? dialog : elements[id],
+    toast(message) { throw new Error(message); }
+  };
+  vm.createContext(context);
+  vm.runInContext(source + '\nglobalThis.openPicker = openManualCharacterRig;', context);
+
+  assert.equal(context.openPicker(), true);
+  assert.equal(dialog.opened, true);
+  assert.equal(elements.manualRigHead.value, 'semantic-head', 'semantic metadata wins over a name-based guess');
+  assert.equal(elements.manualRigTorso.value, 'semantic-torso');
+  assert.equal(elements.manualRigLeftArm.value, 'semantic-left-arm');
+  assert.equal(elements.manualRigRightArm.value, 'semantic-right-arm');
+  assert.equal(elements.manualRigLeftLeg.value, 'semantic-left-leg');
+  assert.equal(elements.manualRigRightLeg.value, 'semantic-right-leg');
+  for (const id of Object.keys(elements)) {
+    assert.doesNotMatch(elements[id].innerHTML, /hidden-head|backup-torso|mask-arm/, 'unsafe layer is absent from the picker');
+  }
+});
+
+test('manual rig picker reports insufficient parts without opening its dialog', () => {
+  const source = sourceFunction('openManualCharacterRig', 'createManualCharacterRig');
+  let message = '';
+  const dialog = { opened: false, showModal() { this.opened = true; } };
+  const context = {
+    objects: () => Array.from({ length: 5 }, (_, index) => ({
+      id: 'part-' + index, name: 'Image ' + index, type: 'image', visible: true
+    })),
+    $: id => id === 'manualRigDialog' ? dialog : { value: '', innerHTML: '' },
+    toast(value) { message = value; }
+  };
+  vm.createContext(context);
+  vm.runInContext(source + '\nglobalThis.openPicker = openManualCharacterRig;', context);
+  assert.equal(context.openPicker(), false);
+  assert.equal(dialog.opened, false);
+  assert.match(message, /ít nhất 6 layer ảnh/);
+});
+
 test('manual rig validates six distinct visible unlocked image parts and builds an 11-bone hierarchy', () => {
   const source = sourceFunction('createManualCharacterRig', 'createCharacterAutoSkeleton');
   assert.match(source, /new Set\(ids\)\.size!==6/);
