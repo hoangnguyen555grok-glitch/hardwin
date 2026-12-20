@@ -4822,6 +4822,23 @@ function bridgeApplyCharacterMotionPreset(args={}){
  return {ok:true,preset,startFrame,keyframes:offsets.map(offset=>startFrame+offset),status:bridgeStatus()};
 }
 
+
+function bridgeAddYouTubeAudioTrack(args={}){
+ const videoId=String(args.videoId||'');
+ if(!/^[A-Za-z0-9_-]{11}$/.test(videoId))throw new Error('YouTube video ID must contain exactly 11 valid characters.');
+ const track=addYouTubeAudioTrack({videoId,title:String(args.title||'YouTube audio').slice(0,120)});
+ selectOne(track.id);renderAll();recordHistory();
+ return {ok:true,created:{id:track.id,name:track.name,type:'audio',videoId},status:bridgeStatus()};
+}
+function bridgeSplitAudioClip(){
+ const track=selected();
+ if(!track||track.type!=='audio')throw new Error('Select one audio track before splitting it.');
+ const before=objects().length;
+ splitAudioClip(track);
+ if(objects().length!==before+1)throw new Error('Place the playhead strictly inside the selected audio clip before splitting.');
+ return {ok:true,splitTrackId:track.id,frame,status:bridgeStatus()};
+}
+
 window["GeedHardwinBridge"] = Object.freeze({
  getStatus:bridgeStatus,listLayers:()=>bridgeStatus().layers,
  createCircle:bridgeCreateCircle,animateCircle:bridgeAnimateCircle,buildScene:bridgeBuildScene,
