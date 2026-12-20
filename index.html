@@ -4933,6 +4933,7 @@ function bridgeSetSelectedProperties(args={}){
  if(args.motionBend!==undefined)o.motionBend=args.motionBend;
  if(args.inFrame!==undefined)o.inFrame=args.inFrame;if(args.outFrame!==undefined)o.outFrame=args.outFrame;
  if(args.audioStartFrame!==undefined){if(o.type!=='audio')throw new Error('audioStartFrame chỉ dùng cho layer âm thanh.');o.audioStartFrame=args.audioStartFrame;o.inFrame=args.audioStartFrame}
+ for(const key of ['fadeInFrames','fadeOutFrames'])if(args[key]!==undefined){if(o.type!=='audio')throw new Error(key+' chỉ dùng cho layer âm thanh.');o[key]=args[key]}
  if(args.pivotX!==undefined)o.pivotX=args.pivotX;if(args.pivotY!==undefined)o.pivotY=args.pivotY;
  if(args.pathClosed!==undefined){if(o.type!=='path')throw new Error('pathClosed chỉ dùng cho vector path.');state.pathClosed=args.pathClosed;o.closed=args.pathClosed}
  if(args.parentId!==undefined){const parent=args.parentId===null?null:objects().find(item=>item.id===args.parentId);if(args.parentId!==null&&!parent)throw new Error('Parent layer ID không tồn tại.');if(!setObjectParent(o,args.parentId,false))throw new Error('Không thể gắn layer vào parent này.');if(o.type==='bone'&&parent?.type==='bone')reconnectBoneToParent(o,false)}
@@ -5431,7 +5432,7 @@ function validateBrowserAgentAction(action){
    return {tool:action.tool,args:{materialId}};
   }
   case 'setSelectedProperties':{
-   const clean={};for(const [key,min,max] of [['x',-160,1440],['y',-160,880],['width',1,2560],['height',1,1440],['rotation',-720,720],['scale',.1,5],['opacity',0,1],['brightness',0,250],['contrast',0,250],['saturation',0,250],['blur',0,30],['glow',0,40],['fontSize',8,200],['strokeWidth',1,80],['volume',0,1],['parallax',0,2],['motionBend',-600,600],['inFrame',0,7199],['outFrame',0,7199],['audioStartFrame',0,7199],['pivotX',-2000,2000],['pivotY',-2000,2000]]){const value=number(key,min,max);if(value!==undefined)clean[key]=value}
+   const clean={};for(const [key,min,max] of [['x',-160,1440],['y',-160,880],['width',1,2560],['height',1,1440],['rotation',-720,720],['scale',.1,5],['opacity',0,1],['brightness',0,250],['contrast',0,250],['saturation',0,250],['blur',0,30],['glow',0,40],['fontSize',8,200],['strokeWidth',1,80],['volume',0,1],['parallax',0,2],['motionBend',-600,600],['inFrame',0,7199],['outFrame',0,7199],['audioStartFrame',0,7199],['fadeInFrames',0,7199],['fadeOutFrames',0,7199],['pivotX',-2000,2000],['pivotY',-2000,2000]]){const value=number(key,min,max);if(value!==undefined)clean[key]=value}
    for(const [key,max] of [['name',80],['text',1000],['fontFamily',120]]){const value=text(key,max);if(value!==undefined)clean[key]=value}
    for(const key of ['color','fillColor']){const value=color(args,key);if(value!==undefined)clean[key]=value}
    const modes=['source-over','multiply','screen','overlay','darken','lighten','color-dodge','color-burn','hard-light','soft-light','difference','exclusion','hue','saturation','color','luminosity'];if(args.blendMode!==undefined){if(!modes.includes(args.blendMode))throw new Error('Blend mode không hợp lệ.');clean.blendMode=args.blendMode}
