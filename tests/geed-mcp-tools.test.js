@@ -30,12 +30,17 @@ test('audio MCP description matches implemented GEED timeline capabilities', () 
   assert.match(docs, /does not claim to edit waveforms/);
 });
 
-test('multi-step workflows stop when an action is pending, cancelled, failed or unverified', () => {
-  assert.match(source, /status !== "succeeded" \|\| \(result as any\)\.verified !== true/);
-  assert.match(source, /stoppedAt: index \+ 1/);
-  assert.match(source, /steps: z\.array\(z\.object\(\{/);
-  assert.match(source, /\.min\(1\)\.max\(6\)/);
-  assert.match(source, /expires_at: new Date\(Date\.now\(\) \+ 10 \* 60_000\)/);
+test('GEED MCP workflows are durable, resumable and not capped at six actions', () => {
+  assert.match(source, /steps: z\.array\(workflowStepSchema\)\.min\(1\)\.max\(500\)/);
+  assert.match(source, /server\.registerTool\("continue_editor_workflow"/);
+  assert.match(source, /server\.registerTool\("get_editor_workflow"/);
+  assert.match(source, /server\.registerTool\("cancel_editor_workflow"/);
+  assert.match(source, /mcp_editor_workflows/);
+  assert.match(source, /current_command_id/);
+  assert.match(source, /expires_at: null/);
+  assert.match(source, /status: "paused"/);
+  assert.match(source, /current\.result\?\.verified === true/);
+  assert.doesNotMatch(source, /\.min\(1\)\.max\(6\)/);
 });
 
 test('audio MCP can add a YouTube track and split a selected clip', () => {
