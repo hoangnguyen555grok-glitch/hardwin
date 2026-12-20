@@ -2405,7 +2405,7 @@ function createManualCharacterRig(){
  const [hb,tb,lab,rab,llb,rlb]=bounds,headC=center(hb),torsoC=center(tb),laC=center(lab),raC=center(rab),llC=center(llb),rlC=center(rlb);
  const shoulderY=tb.top+(tb.bottom-tb.top)*.2,hipY=tb.top+(tb.bottom-tb.top)*.82,shoulder={x:torsoC.x,y:shoulderY},hips={x:torsoC.x,y:hipY};
  const headBase={x:headC.x,y:hb.bottom-(hb.bottom-hb.top)*.12},headTop={x:headC.x,y:hb.top+(hb.bottom-hb.top)*.12},rigBones={};
- const make=(name,start,end,parent)=>{const bone=characterCutoutCreateBone(name,start,end,parent,characterId,rigId);rigBones[name]=bone;return bone};
+ const make=(name,start,end,parent)=>{let dx=end.x-start.x,dy=end.y-start.y,length=Math.hypot(dx,dy);if(!Number.isFinite(length)||!Number.isFinite(start.x)||!Number.isFinite(start.y))throw new Error('Tọa độ khớp '+name+' không hợp lệ.');if(length<8.5){if(length<.001){dx=name==='head'||name==='neck'?0:1;dy=name==='head'||name==='neck'?-1:0;length=1}const scale=8.5/length;end={x:start.x+dx*scale,y:start.y+dy*scale}}const bone=characterCutoutCreateBone(name,start,end,parent,characterId,rigId);rigBones[name]=bone;return bone};
  try{
   const spine=make('spine',hips,shoulder,null),neck=make('neck',shoulder,headBase,spine);make('head',headBase,headTop,neck);
   const arm=(side,box,c)=>{const start={x:side==='left'?tb.left+(tb.right-tb.left)*.12:tb.right-(tb.right-tb.left)*.12,y:shoulderY},elbow={x:(start.x+c.x)/2,y:(start.y+c.y)/2},wrist={x:side==='left'?box.right:box.left,y:c.y},upper=make(side+'UpperArm',start,elbow,spine);make(side+'Forearm',elbow,wrist,upper)};
