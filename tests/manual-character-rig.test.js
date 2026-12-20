@@ -846,7 +846,7 @@ test('Face Rig defaults to an audible voice track but preserves an explicit sour
   const source = sourceFunction('chooseFaceAudioSource', 'bindFaceRigInspector');
   const context = {};
   vm.createContext(context);
-  vm.runInContext(source + '\\nglobalThis.choose = chooseFaceAudioSource;', context);
+  vm.runInContext(source + '\nglobalThis.choose = chooseFaceAudioSource;', context);
   const muted = { id: 'old-muted-voice', type: 'audio', volume: 0 };
   const active = { id: 'hoai-my-voice', type: 'audio', volume: 0.8 };
   const music = { id: 'music', type: 'audio', volume: 0.35 };
