@@ -136,7 +136,7 @@ function registerGroupedActionTool(server: McpServer, supabase: any, userId: str
 function createServer(req: Request, supabase: any, user: any) {
   const server = new McpServer({
     name: "GEED Studio Connector",
-    version: "1.0.0"
+    version: "1.1.0"
   });
 
   server.registerTool(
