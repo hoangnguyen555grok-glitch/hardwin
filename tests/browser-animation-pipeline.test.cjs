@@ -247,6 +247,30 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
     assert.ok(colors.first[0] > colors.first[2] * 1.5, 'the first scene is visible first');
     assert.ok(colors.second[2] > colors.second[0] * 1.5, 'the second scene follows in order');
 
+    const mouthMotion = await page.evaluate(async () => {
+      const video = document.getElementById('finishedVideo');
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      const sample = async time => {
+        video.pause();
+        await new Promise(resolve => {
+          video.addEventListener('seeked', resolve, { once: true });
+          video.currentTime = time;
+        });
+        context.drawImage(video, 0, 0);
+        return context.getImageData(600, 110, 80, 90).data;
+      };
+      const first = await sample(.12), second = await sample(.72);
+      let differences = 0;
+      for (let index = 0; index < first.length; index += 4) {
+        if (first[index] !== second[index] || first[index + 1] !== second[index + 1] ||
+            first[index + 2] !== second[index + 2]) differences++;
+      }
+      return differences;
+    });
+    assert.ok(mouthMotion > 10, 'the exported character face changes mouth/viseme pixels during the spoken line');
+
     const playback = await page.evaluate(async () => {
       const video = document.getElementById('finishedVideo');
       video.pause(); video.currentTime = .05; video.muted = false; video.volume = 1;
