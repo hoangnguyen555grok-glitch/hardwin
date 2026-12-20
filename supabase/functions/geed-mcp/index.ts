@@ -572,10 +572,12 @@ function createServer(req: Request, supabase: any, user: any) {
         return action("selectLayer", { layerId: a.layerId });
       },
       set_track_properties: async a => {
+        const session = await activeEditorSession(supabase, user.id);
+        if (!session) throw new Error("No active GEED editor tab.");
         if (typeof a.layerId === "string") await action("selectLayer", { layerId: a.layerId });
         const props: Record<string, unknown> = {};
         for (const key of ["volume", "audioStartFrame", "inFrame", "outFrame", "fadeInFrames", "fadeOutFrames"] as const) if (a[key] !== undefined) props[key] = a[key];
-        const fps = Number(status.editor_state?.fps) || 60;
+        const fps = Number(session.editor_state?.fps) || 60;
         if (a.fadeInSeconds !== undefined) props.fadeInFrames = Math.max(0, Math.min(7199, Math.round(Number(a.fadeInSeconds) * fps)));
         if (a.fadeOutSeconds !== undefined) props.fadeOutFrames = Math.max(0, Math.min(7199, Math.round(Number(a.fadeOutSeconds) * fps)));
         if (!Object.keys(props).length) throw new Error("Provide volume, start/in/out frame, or fade in/out values.");
