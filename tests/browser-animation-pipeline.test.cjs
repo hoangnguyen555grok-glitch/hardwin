@@ -279,12 +279,27 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
       };
       const pixel = () => {
         context.drawImage(video, 0, 0);
-        return Array.from(context.getImageData(180, 180, 1, 1).data);
+        return Array.from(context.getImageData(90, 90, 1, 1).data);
       };
       const mouthRegion = () => {
         context.drawImage(video, 0, 0);
-        return context.getImageData(600, 110, 80, 90).data;
+        return context.getImageData(300, 55, 40, 45).data;
       };
+      const frameAudit = [];
+      let auditActive = true;
+      const auditNextFrame = () => {
+        if (!auditActive || typeof video.requestVideoFrameCallback !== 'function') return;
+        video.requestVideoFrameCallback((_now, metadata) => {
+          if (!auditActive) return;
+          context.drawImage(video, 0, 0);
+          const sample = context.getImageData(0, 0, 8, 8).data;
+          let checksum = 0;
+          for (let index = 0; index < sample.length; index += 4) checksum += sample[index] + sample[index + 1] + sample[index + 2];
+          frameAudit.push({ mediaTime: metadata.mediaTime, checksum });
+          auditNextFrame();
+        });
+      };
+      auditNextFrame();
       video.pause(); video.currentTime = 0; video.muted = false; video.volume = 1;
       await audioContext.resume();
       await video.play();
@@ -318,9 +333,10 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
       });
       const currentTime = video.currentTime;
       const durationProperty = video.duration;
+      auditActive = false;
       video.pause();
       await audioContext.close();
-      return { rms, mouthDiff, firstScenePixel, secondScenePixel, endedTime, currentTime, durationProperty };
+      return { rms, mouthDiff, firstScenePixel, secondScenePixel, endedTime, currentTime, durationProperty, frameAudit };
     }, sceneDurations);
     assert.ok(Number.isFinite(playback.endedTime) &&
       Math.abs(playback.endedTime - expectedDuration) <= .25,
@@ -333,6 +349,9 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
       'the exported character face changes mouth/viseme pixels during the spoken line');
     assert.ok(playback.rms > .0005, 'the exported soundtrack contains audible mixed samples');
     assert.ok(playback.currentTime > .2, 'the exported video actually plays and advances');
+    assert.ok(playback.frameAudit.length >= 2, 'the complete exported film presents multiple decoded frames');
+    assert.ok(playback.frameAudit.every((item, index, all) => index === 0 || item.mediaTime >= all[index - 1].mediaTime),
+      'decoded film frames remain in chronological order');
     assert.deepEqual(pageErrors, [], 'the browser pipeline has no uncaught JavaScript errors');
   } finally {
     await browser.close();
