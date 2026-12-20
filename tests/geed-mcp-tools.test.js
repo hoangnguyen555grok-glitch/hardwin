@@ -116,3 +116,11 @@ test('each durable workflow MCP tool is registered with its own name and callbac
   assert.match(source, /server\.registerTool\("cancel_editor_workflow", \{/);
   assert.doesNotMatch(source, /server\.registerTool\("run_editor_workflow",\s*"continue_editor_workflow"/);
 });
+
+
+test('Auto Skeleton accepts a short stylized neck without weakening other joint validation', () => {
+  const editor = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(editor, /function characterCutoutCreateBone\(name,start,end,parent,characterId,rigId,minLength=8\)/);
+  assert.match(editor, /characterCutoutCreateBone\('Neck',shoulder,headBase,bones\.spine,context\.characterId,rigId,2\)/);
+  assert.match(editor, /characterCutoutCreateBone\('Left Upper Arm',points\[11\],points\[13\],bones\.spine,context\.characterId,rigId\)/);
+});
