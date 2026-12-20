@@ -5106,7 +5106,9 @@ function validateBrowserAgentAction(action){
   case 'solveBoneIK':return {tool:action.tool,args:{boneId:layerId(args.boneId),targetX:number('targetX',0,1280,true),targetY:number('targetY',0,720,true)}};
   case 'addPrivateMaterial':{
    const materialId=text('materialId',36,true);if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(materialId))throw new Error('Mã vật liệu Notion không hợp lệ.');
-   const item=agentSnapshot().privateMaterials.find(entry=>entry.id===materialId&&entry.supportsEditor);if(!item)throw new Error('Vật liệu này không được hỗ trợ chèn vào Edit hoặc không có trong thư viện hiện tại.');
+   // The bridge fetches the signed-in user's private catalog and validates ownership before loading the asset.
+   // Do not require a display name or a pre-classified material type here: unlabeled image URLs are valid.
+   
    return {tool:action.tool,args:{materialId}};
   }
   case 'setSelectedProperties':{
@@ -5353,7 +5355,7 @@ async function runAgentEditorAction(rawAction){
  else if(action.tool==='addImageResource')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='image'&&result?.created?.resourceId===action.args.assetId;
  else if(action.tool==='setLayerMask')verified=after.layers.some(layer=>layer.id===action.args.targetLayerId&&layer.maskStack.some(entry=>entry.id===action.args.maskLayerId&&entry.mode===action.args.mode));
  else if(action.tool==='removeLayerMask')verified=after.layers.some(layer=>layer.id===action.args.targetLayerId&&!layer.maskStack.some(entry=>entry.id===action.args.maskLayerId));
- else if(action.tool==='addPrivateMaterial')verified=after.layerCount===before.layerCount+1&&after.selected?.type=== (['Âm thanh','Nhạc','Giọng đọc','Hiệu ứng âm thanh'].includes(agentPrivateMaterialCatalog.find(item=>item.id===action.args.materialId)?.type)?'audio':'image');
+ else if(action.tool==='addPrivateMaterial')verified=after.layerCount===before.layerCount+1&&['image','audio'].includes(after.selected?.type)&&result?.created?.type===after.selected?.type&&result?.created?.privateMaterialId===action.args.materialId;
  else if(action.tool==='setSelectedProperties')verified=Boolean(after.selected?.id===before.selected?.id&&Object.entries(action.args).every(([key,value])=>key==='parentId'?after.selectedProperties.parentId===value:key==='pathClosed'?after.selectedProperties.pathClosed===value:after.selectedProperties[key]===value||Math.abs(Number(after.selectedProperties[key])-Number(value))<0.01));
  else if(action.tool==='setCamera')verified=Object.entries(action.args).filter(([key])=>['x','y','zoom','rotation'].includes(key)).every(([key,value])=>Math.abs(Number(after.camera[key])-value)<0.01)&&(!action.args.addKey||after.cameraKeyframes.includes(before.currentFrame));
  else if(action.tool==='manageScene')verified=action.args.operation==='create'?after.sceneCount===before.sceneCount+1:action.args.operation==='duplicate'?after.sceneCount===before.sceneCount+1:action.args.operation==='delete'?after.sceneCount===before.sceneCount-1:action.args.operation==='rename'?after.scene===action.args.name:after.sceneIndex===action.args.sceneIndex;
