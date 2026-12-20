@@ -598,7 +598,8 @@ test('Mesh Skinning converts posed bone world coordinates directly into layer-lo
   assert.ok(start >= 0 && end > start, 'skinned mesh renderer exists');
   const source = html.slice(start, end);
   const identity = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
-  const moved = { a: 1, b: 0, c: 0, d: 1, e: 100, f: 40 };
+  let layerMatrix = { a: 1, b: 0, c: 0, d: 1, e: 100, f: 40 };
+  let boneMatrix = { ...layerMatrix };
   const layer = {
     id: 'torso', img: { naturalWidth: 100, naturalHeight: 100 },
     meshSkinning: {
@@ -619,7 +620,7 @@ test('Mesh Skinning converts posed bone world coordinates directly into layer-lo
     selectedIds: [],
     matrixPoint(matrix, x, y) { return { x: matrix.a*x + matrix.c*y + matrix.e, y: matrix.b*x + matrix.d*y + matrix.f }; },
     invertMatrix(matrix) { return { a: 1, b: 0, c: 0, d: 1, e: -matrix.e, f: -matrix.f }; },
-    objectWorldMatrix(item) { return item.id === 'torso' ? moved : moved; },
+    objectWorldMatrix(item) { return item.id === 'torso' ? layerMatrix : boneMatrix; },
     drawImageMeshTriangle(_ctx, _image, _source, destination) { triangles.push(destination); }
   };
   vm.createContext(context);
@@ -629,6 +630,13 @@ test('Mesh Skinning converts posed bone world coordinates directly into layer-lo
   const drawn = triangles.flat();
   assert.ok(drawn.every(point => Math.abs(point.x) <= 10.000001 && Math.abs(point.y) <= 10.000001),
     'a character and its bones translated together must keep the mesh aligned in the layer-local canvas');
+  layerMatrix = { ...identity };
+  boneMatrix = { a: 0, b: 1, c: -1, d: 0, e: 0, f: 0 };
+  triangles.length = 0;
+  assert.equal(context.drawMesh(layer, { width: 20, height: 20 }, 20, 20, 0, [layer, bone], false), true);
+  const rotated = triangles.flat();
+  assert.ok(rotated.some(point => Math.abs(point.x) < 1e-6 && Math.abs(point.y - 10) < 1e-6),
+    'rotating a bound bone must rotate its mesh vertices in the layer-local canvas');
 });
 
 test('audio export mixes multiple voice and music players into one synchronized output track', async () => {
