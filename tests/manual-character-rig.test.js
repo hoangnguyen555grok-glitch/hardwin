@@ -561,3 +561,14 @@ test('manual rig short-bone recovery executes with finite 8.5px endpoints', () =
 
   assert.equal(created.length, 13, 'only valid bone inputs reach the bone creator');
 });
+
+
+test('IK drag commits one undoable history snapshot on pointerup and pointercancel', () => {
+  const pointerUp = html.slice(html.indexOf("canvas.addEventListener('pointerup'"), html.indexOf("canvas.addEventListener('wheel'"));
+  assert.match(pointerUp, /if\(ikDrag\)\{ikDrag=null;renderAll\(\);recordHistory\(\);return\}/,
+    'a completed IK drag must be recorded so Undo and autosave can restore the previous pose');
+  const pointerCancel = html.slice(html.indexOf("canvas.addEventListener('pointercancel'"), html.indexOf("canvas.addEventListener('wheel'"));
+  assert.match(pointerCancel, /hadIKDrag=!!ikDrag/);
+  assert.match(pointerCancel, /if\(hadCameraDrag\|\|hadIKDrag\)recordHistory\(\)/,
+    'a cancelled IK gesture must still leave its final pose recoverable through history');
+});
