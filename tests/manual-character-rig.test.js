@@ -606,10 +606,10 @@ test('Mesh Skinning converts posed bone world coordinates directly into layer-lo
       enabled: true, columns: 2, rows: 2, bindObjectMatrix: identity,
       boneBindings: [{ id: 'bone-1', inverseBindMatrix: identity }],
       vertices: [
-        { u: 0, v: 0, bindWorld: { x: -10, y: -10 }, weights: [{ boneIndex: 0, weight: 1 }] },
-        { u: 1, v: 0, bindWorld: { x: 10, y: -10 }, weights: [{ boneIndex: 0, weight: 1 }] },
-        { u: 0, v: 1, bindWorld: { x: -10, y: 10 }, weights: [{ boneIndex: 0, weight: 1 }] },
-        { u: 1, v: 1, bindWorld: { x: 10, y: 10 }, weights: [{ boneIndex: 0, weight: 1 }] }
+        { u: 0, v: 0, bindWorld: { x: -10, y: -5 }, weights: [{ boneIndex: 0, weight: 1 }] },
+        { u: 1, v: 0, bindWorld: { x: 10, y: -5 }, weights: [{ boneIndex: 0, weight: 1 }] },
+        { u: 0, v: 1, bindWorld: { x: -10, y: 5 }, weights: [{ boneIndex: 0, weight: 1 }] },
+        { u: 1, v: 1, bindWorld: { x: 10, y: 5 }, weights: [{ boneIndex: 0, weight: 1 }] }
       ]
     }
   };
@@ -635,7 +635,7 @@ test('Mesh Skinning converts posed bone world coordinates directly into layer-lo
   triangles.length = 0;
   assert.equal(context.drawMesh(layer, { width: 20, height: 20 }, 20, 20, 0, [layer, bone], false), true);
   const rotated = triangles.flat();
-  assert.ok(rotated.some(point => Math.abs(point.x) < 1e-6 && Math.abs(point.y - 10) < 1e-6),
+  assert.ok(rotated.some(point => Math.abs(point.x) < 1e-6 && Math.abs(point.y - 10) < 1e-6 && Math.abs(point.x - 5) < 1e-6),
     'rotating a bound bone must rotate its mesh vertices in the layer-local canvas');
 });
 
