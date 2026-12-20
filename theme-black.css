@@ -227,3 +227,35 @@ textarea:focus, .engine-url-row input:focus, .voice-select:focus,
     animation-duration: .01ms !important;
   }
 }
+
+/* YouTube / tab-share dock: move from bottom to top-right header gap */
+.youtube-audio-dock {
+  top: 56px !important;
+  right: 12px !important;
+  bottom: auto !important;
+  left: auto !important;
+  width: min(352px, calc(100vw - 24px)) !important;
+  max-height: calc(100vh - 72px) !important;
+  overflow: auto !important;
+  z-index: 9500 !important;
+  border-color: #3a3a42 !important;
+  background: #121214 !important;
+  box-shadow: 0 16px 48px #000c !important;
+}
+@media (max-width: 1150px) {
+  .youtube-audio-dock {
+    top: 96px !important;
+    right: 10px !important;
+  }
+}
+@media (max-height: 760px) {
+  .youtube-audio-dock {
+    transform: none !important;
+    max-height: calc(100vh - 80px) !important;
+  }
+  .youtube-audio-player-frame,
+  .youtube-audio-player-frame iframe {
+    width: 280px !important;
+    height: 210px !important;
+  }
+}
