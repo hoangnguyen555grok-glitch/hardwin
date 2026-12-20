@@ -118,3 +118,33 @@ test('project restore rehydrates image layer sources from their resource IDs', (
   assert.equal(linked.dataUrl, 'https://cdn.example.test/character.png');
   assert.equal(legacy.dataUrl, 'data:image/png;base64,OLD', 'legacy project layers remain readable');
 });
+
+test('undo snapshots share image payloads instead of copying them into every history entry', () => {
+  const compact = sourceFunction('compactHistorySnapshot', 'hydrateHistorySnapshot');
+  const hydrate = sourceFunction('hydrateHistorySnapshot', 'pruneHistoryAssetStore');
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext('const historyAssetStore = new Map();\n' + compact + '\n' + hydrate + '\nglobalThis.compact = compactHistorySnapshot; globalThis.hydrate = hydrateHistorySnapshot;', context);
+  const payload = 'data:image/png;base64,VERY_LARGE_IMAGE_PAYLOAD';
+  const project = { resourceLibrary: { images: [{ id: 'img-1', name: 'head', dataUrl: payload, width: 800, height: 800 }], fonts: [] }, scenes: [] };
+  const first = context.compact(project);
+  const second = context.compact(project);
+  assert.equal(Object.hasOwn(first.resourceLibrary.images[0], 'dataUrl'), false, 'history metadata excludes binary image text');
+  assert.equal(Object.hasOwn(second.resourceLibrary.images[0], 'dataUrl'), false, 'later history entries also exclude binary image text');
+  assert.equal(context.hydrate(JSON.stringify(first)).resourceLibrary.images[0].dataUrl, payload, 'undo restores the shared image payload');
+  assert.equal(project.resourceLibrary.images[0].dataUrl, payload, 'live project data is not mutated');
+});
+
+test('history snapshots preserve external URLs and current autosave keeps a full project snapshot', () => {
+  const compact = sourceFunction('compactHistorySnapshot', 'hydrateHistorySnapshot');
+  const record = sourceFunction('recordHistory', 'prunePrivateMaterialObjectUrls');
+  assert.match(compact, /const copy=\{\.\.\.asset\}/);
+  assert.match(compact, /delete copy\.dataUrl/);
+  assert.match(record, /autosaveSnapshot=JSON\.stringify\(project\)/);
+  assert.match(record, /scheduleAutosave\(autosaveSnapshot\)/);
+});
+
+test('resource library refuses to remove image assets still referenced by layers', () => {
+  assert.match(html, /const used=\[\.\.\.scenes\.flatMap\(sc=>sc\.objects\|\|\[\]\),\.\.\.symbolLibrary\.flatMap\(def=>def\.objects\|\|\[\]\)\]\.some\(object=>object\.type==='image'&&String\(object\.assetId\|\|'\'\)===String\(asset\.id\)\)/);
+  assert.match(html, /Không thể xóa tài nguyên đang được layer sử dụng/);
+});
