@@ -206,6 +206,74 @@ test('Mesh & Skinning rolls back by committing nothing when a later part has a m
   assert.match(context.lastToast, /Mesh & Skinning chưa thay đổi/);
 });
 
+test('Mesh & Skinning rejects non-finite dimensions without changing any part', () => {
+  const source = sourceFunction('createCharacterMeshSkinning', 'drawImageMeshTriangle');
+  const parts = ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'].map(characterPart => ({
+    id: 'part-' + characterPart, name: characterPart, type: 'image', characterPart,
+    width: 80, height: 100, meshSkinning: null
+  }));
+  const bones = parts.map(part => ({ id: 'bone-' + part.characterPart, type: 'bone', x: 0, y: 0, width: 20, rotation: 0 }));
+  const partBindings = Object.fromEntries(parts.map(part => [part.characterPart, [part.characterPart + '-bone']]));
+  const rigBones = Object.fromEntries(parts.map(part => [part.characterPart + '-bone', 'bone-' + part.characterPart]));
+  const context = {
+    frame: 0, renderCount: 0, historyCount: 0,
+    characterCutoutFindContext: () => ({ all: [...parts, ...bones], parts, rig: { bones: rigBones, partBindings } }),
+    characterCutoutMatrixPlain: matrix => ({ ...matrix }),
+    objectWorldMatrix: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    invertMatrix: matrix => matrix,
+    matrixPoint: (matrix, x, y) => ({ x, y }),
+    stateAt: part => ({ width: part.characterPart === 'rightLeg' ? NaN : part.width, height: part.height }),
+    characterCutoutDistanceToSegment: () => 5,
+    boneTipWorld: bone => ({ x: bone.x + bone.width, y: bone.y }),
+    renderAll() { context.renderCount++; },
+    recordHistory() { context.historyCount++; },
+    toast(message) { context.lastToast = message; }
+  };
+  vm.createContext(context);
+  vm.runInContext(source + '\nglobalThis.runMesh = createCharacterMeshSkinning;', context);
+
+  assert.equal(context.runMesh(), false);
+  assert.ok(parts.every(part => part.meshSkinning === null));
+  assert.equal(context.renderCount, 0);
+  assert.equal(context.historyCount, 0);
+  assert.match(context.lastToast, /Kích thước layer không hợp lệ/);
+});
+
+test('Mesh & Skinning rejects non-finite object transforms before committing', () => {
+  const source = sourceFunction('createCharacterMeshSkinning', 'drawImageMeshTriangle');
+  const parts = ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'].map(characterPart => ({
+    id: 'part-' + characterPart, name: characterPart, type: 'image', characterPart,
+    width: 80, height: 100, meshSkinning: null
+  }));
+  const bones = parts.map(part => ({ id: 'bone-' + part.characterPart, type: 'bone', x: 0, y: 0, width: 20, rotation: 0 }));
+  const partBindings = Object.fromEntries(parts.map(part => [part.characterPart, [part.characterPart + '-bone']]));
+  const rigBones = Object.fromEntries(parts.map(part => [part.characterPart + '-bone', 'bone-' + part.characterPart]));
+  const context = {
+    frame: 0, renderCount: 0, historyCount: 0,
+    characterCutoutFindContext: () => ({ all: [...parts, ...bones], parts, rig: { bones: rigBones, partBindings } }),
+    characterCutoutMatrixPlain: matrix => ({ ...matrix }),
+    objectWorldMatrix: object => object === parts[3]
+      ? ({ a: 1, b: 0, c: 0, d: 1, e: NaN, f: 0 })
+      : ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    invertMatrix: matrix => matrix,
+    matrixPoint: (matrix, x, y) => ({ x, y }),
+    stateAt: part => ({ width: part.width, height: part.height }),
+    characterCutoutDistanceToSegment: () => 5,
+    boneTipWorld: bone => ({ x: bone.x + bone.width, y: bone.y }),
+    renderAll() { context.renderCount++; },
+    recordHistory() { context.historyCount++; },
+    toast(message) { context.lastToast = message; }
+  };
+  vm.createContext(context);
+  vm.runInContext(source + '\nglobalThis.runMesh = createCharacterMeshSkinning;', context);
+
+  assert.equal(context.runMesh(), false);
+  assert.ok(parts.every(part => part.meshSkinning === null));
+  assert.equal(context.renderCount, 0);
+  assert.equal(context.historyCount, 0);
+  assert.match(context.lastToast, /Ma trận layer không hợp lệ/);
+});
+
 test('manual rig creation executes and binds six parts to an 11-bone hierarchy', () => {
   const source = sourceFunction('createManualCharacterRig', 'createCharacterAutoSkeleton');
   const ids = ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'];
