@@ -136,7 +136,7 @@ function registerGroupedActionTool(server: McpServer, supabase: any, userId: str
 function createServer(req: Request, supabase: any, user: any) {
   const server = new McpServer({
     name: "GEED Studio Connector",
-    version: "1.1.0"
+    version: "1.1.1"
   });
 
   server.registerTool(
@@ -417,7 +417,7 @@ function createServer(req: Request, supabase: any, user: any) {
     audio: ["YouTube URL or video ID as embedded timeline track", "direct public HTTPS audio URL as linked timeline track", "private Notion voice/music/sound-effect material", "approved community audio", "local Phương Linh text-to-speech generation directly into the timeline", "waveform display and analysis for CORS-accessible local/HTTPS audio tracks", "multi-track volume, fade-in/fade-out and timeline synchronization", "Web Audio export mix for local audio tracks; YouTube uses browser-tab audio capture", "split selected audio clip at playhead", "volume, start frame, in/out frames, fade-in and fade-out", "synchronized playback"],
     export: ["still image", "animated GIF", "PNG sequence", "video preview"],
     workflows: ["durable cloud checkpoints", "up to 500 validated editor actions per workflow", "resume after browser reconnect", "read progress and cancel"],
-    limitations: ["YouTube tracks are embedded references, not downloaded audio files and cannot be decoded as local waveforms", "external audio URLs must be publicly reachable HTTPS media URLs", "local Phương Linh TTS downloads ONNX model files into browser memory on first use; generated WAV is handed off through temporary browser storage and is not uploaded to a server", "long-running workflows have no fixed wall-clock deadline and can be resumed; the signed-in browser tab must reconnect to execute editor actions", "browser must remain open and signed in"],
+    limitations: ["YouTube tracks are embedded references, not downloaded audio files and cannot be decoded as local waveforms", "external audio URLs must be publicly reachable HTTPS media URLs", "local Phương Linh TTS text is carried in the authenticated Supabase command queue (24-hour expiry); ONNX model files are fetched with cache disabled into browser memory; generated WAV uses a temporary IndexedDB handoff (15-minute expiry)", "the multitrack mixer supports per-track gain and fades but is not a full mastering suite with EQ, multiband compression or loudness normalization", "long-running workflows have no fixed wall-clock deadline and can be resumed; the signed-in browser tab must reconnect to execute editor actions", "browser must remain open and signed in"],
     recommendedFlow: ["get_editor_status", "get_editor_visual_preview when visual context matters", "search_my_materials or search_community_assets", "insert_materials_into_studio", "edit with focused tools", "verify with get_editor_status and get_editor_visual_preview"]
   }));
   server.registerTool(
