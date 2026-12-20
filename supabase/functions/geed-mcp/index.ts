@@ -11,10 +11,14 @@ const ACTION_WAIT_MS = 18_000;
 const ACTION_POLL_MS = 600;
 
 const EDITOR_ACTIONS = [
-  "inspect", "operateResourcePage", "createCircle", "animateCircle", "buildScene", "addYouTubeAudioTrack", "addAudioUrlTrack", "splitAudioClip",
+  "inspect", "operateResourcePage", "createText", "setObjectParent", "setObjectPivot", "reconnectBone", "mergeSelectedImages", "createCircle", "animateCircle", "buildScene", "addYouTubeAudioTrack", "addAudioUrlTrack", "splitAudioClip",
   "createBone", "rotateBone", "solveBoneIK", "autoCutoutCharacter",
   "autoSkeleton", "meshSkinning", "activateCharacterIK",
   "addCharacterRigKeyframe", "applyCharacterMotionPreset",
+  "setTimelineZoom", "setViewportZoom",
+  "imageEditorAction",
+  "createVectorPath", "editVectorPoints", "applyImageMotion", "configureSpriteSheet", "disableSpriteSheetAnimation", "createFaceRig",
+  "controlFaceRig",
   "setFilmRole", "sortFilmStack", "assembleCharacter", "controlCharacter",
   "flipSelected", "alignSelected", "addPoseKey", "holdFrames",
   "applyClassicTween", "setLayerLock", "setLayerOrder", "fillSelectedColor",
@@ -406,9 +410,9 @@ function createServer(req: Request, supabase: any, user: any) {
     inputSchema: z.object({}),
     annotations: { readOnlyHint: true, openWorldHint: false }
   }, async () => textResult({
-    stage: ["create objects and text", "select one/many layers", "transform, duplicate, group, align, flip, fill, delete with confirmation"],
+    stage: ["create objects and text", "create and edit Bézier vector paths and anchors", "select one/many layers", "transform, duplicate, group, align, flip, fill, merge eligible images, delete with confirmation"],
     imageEditing: ["crop", "brightness/contrast/saturation/blur/glow", "opacity/blend modes", "layer masks", "character cutout", "undo/redo"],
-    animation: ["bones and IK", "character motion presets", "keyframes and pose keys", "classic tween", "exposure sheet", "FPS and duration", "onion skin", "MovieClip symbols", "camera and scenes"],
+    animation: ["image motion presets", "sprite-sheet animation setup and playback modes", "bones and IK", "character motion presets", "keyframes and pose keys", "classic tween", "exposure sheet", "FPS and duration", "onion skin", "MovieClip symbols", "camera and scenes"],
     materials: ["private Notion materials", "approved community images and audio", "project Resource Library images", "search_my_materials", "search_community_assets"],
     audio: ["YouTube URL or video ID as embedded timeline track", "direct public HTTPS audio URL as linked timeline track", "private Notion voice/music/sound-effect material", "approved community audio", "split selected audio clip at playhead", "volume, start frame, in/out frames", "synchronized playback"],
     export: ["still image", "animated GIF", "PNG sequence", "video preview"],
@@ -472,9 +476,13 @@ function createServer(req: Request, supabase: any, user: any) {
   const action = (tool: EditorAction, args: Record<string, unknown> = {}) => runEditorCommand(supabase, user.id, tool, args);
 
   registerGroupedActionTool(server, supabase, user.id, "manage_stage_objects", "Manage stage objects",
-    "Create, select, transform, duplicate, group, align, flip, fill or delete objects on the GEED stage. Supply operation and arguments. For create_circle: x,y,radius,color,name. For build_scene: durationSeconds and elements[]. For select: layerId. For transform: x,y,width,height,rotation,scale,opacity. Destructive delete opens GEED's confirmation dialog.",
+    "Create text layers, circles and vector paths; merge 2–12 selected eligible image layers (original layers remain hidden at the current frame and can be restored with Undo); select, transform, duplicate, group, align, flip, fill or delete objects on the GEED stage. For create_text: text, x, y, fontSize, width, height, color, name. Also create_vector_path with points[] (x,y and optional Bézier handles), closed, strokeWidth, color, fillColor and name; edit_vector_points to insert, update or delete Bézier anchors on an existing path using layerId and operation-specific point/segment fields. Supply operation and arguments. For create_circle: x,y,radius,color,name. For build_scene: durationSeconds and elements[]. For select: layerId. For transform: x,y,width,height,rotation,scale,opacity. Destructive delete opens GEED's confirmation dialog.",
     {
+      create_text: a => action("createText", a),
+      merge_images: () => action("mergeSelectedImages"),
       create_circle: a => action("createCircle", a),
+      create_vector_path: a => action("createVectorPath", a),
+      edit_vector_points: a => action("editVectorPoints", a),
       build_scene: a => action("buildScene", a),
       select: a => action("selectLayer", a),
       select_many: a => action("selectLayers", a),
@@ -489,24 +497,30 @@ function createServer(req: Request, supabase: any, user: any) {
     });
 
   registerGroupedActionTool(server, supabase, user.id, "manage_layers", "Manage layers and image editing",
-    "Manage GEED layers: select, rename, show/hide, lock, reorder, move, attach/remove masks, crop images, and change selected properties. Arguments: layerId, name, visible, locked, direction, targetLayerId, maskLayerId, mode, x/y/width/height/rotation/scale/opacity/brightness/contrast/saturation/blur/glow/color/fillColor/blendMode/inFrame/outFrame.",
+    "Manage GEED layers: select, rename, show/hide, lock, reorder, move, attach/remove masks, crop images, and change selected properties. Image Editor operations: open, mode, reset_crop, invert_selection, cut_selection, clear_selection, extract_selection, clean_edges, undo, redo, apply, cancel. Arguments: layerId, name, visible, locked, direction, targetLayerId, maskLayerId, mode, x/y/width/height/rotation/scale/opacity/brightness/contrast/saturation/blur/glow/color/fillColor/blendMode/inFrame/outFrame.",
     {
       select: a => action("selectLayer", a),
       select_many: a => action("selectLayers", a),
       rename: a => action("renameLayer", a),
       visibility: a => action("setLayerVisibility", a),
+      set_parent: a => action("setObjectParent", a),
+      set_pivot: a => action("setObjectPivot", a),
+      reconnect_bone: a => action("reconnectBone", a),
       lock: a => action("setLayerLock", a),
       order: a => action("setLayerOrder", a),
       move: a => action("moveLayer", a),
       attach_mask: a => action("setLayerMask", a),
       remove_mask: a => action("removeLayerMask", a),
       crop_image: a => action("cropSelectedImage", a),
-      properties: a => action("setSelectedProperties", a)
+      properties: a => action("setSelectedProperties", a),
+      image_editor: a => action("imageEditorAction", a)
     });
 
   registerGroupedActionTool(server, supabase, user.id, "manage_character_rig", "Manage character rig and motion",
-    "Operate character cutout and rigging. Operations: auto_cutout (select one full-body image first), auto_skeleton, mesh_skinning, activate_ik, add_rig_keyframe, motion_preset (preset stand/walk/run/jump/wave/dance/crouch), assemble, control, create_bone (name,x,y,length,rotation,parentId), rotate_bone (boneId,rotation), solve_ik (boneId,targetX,targetY).",
+    "Operate character cutout, Face Rig and rigging. Operations: create_face_rig (select image head or head bone first), control_face_rig (operation set/expression/acting/blink/visemes/subtitle_visemes/lip_sync/auto_align), auto_cutout (select one full-body image first), auto_skeleton, mesh_skinning, activate_ik, add_rig_keyframe, motion_preset (preset stand/walk/run/jump/wave/dance/crouch), assemble, control, create_bone (name,x,y,length,rotation,parentId), rotate_bone (boneId,rotation), solve_ik (boneId,targetX,targetY).",
     {
+      create_face_rig: () => action("createFaceRig"),
+      control_face_rig: a => action("controlFaceRig", a),
       auto_cutout: () => action("autoCutoutCharacter"),
       auto_skeleton: () => action("autoSkeleton"),
       mesh_skinning: () => action("meshSkinning"),
@@ -521,7 +535,7 @@ function createServer(req: Request, supabase: any, user: any) {
     });
 
   registerGroupedActionTool(server, supabase, user.id, "manage_animation_timeline", "Manage animation and timeline",
-    "Control keyframes, poses, tweening, exposure sheet, frame position, FPS/duration, playback options, play/stop, undo and redo. Arguments depend on operation: set_frame {frame}; set_timeline {fps,durationSeconds}; exposure {operation:split|blank|hold|duplicateCel|copyRange|pasteRange}; hold_frames {frames}; classic_tween {frames,easing}; playback_options {loopPlayback,frameByFrame,onionSkin,onionPrevCount,onionNextCount,onionPrevOpacity,onionNextOpacity,onionSelectedOnly}.",
+    "Control keyframes, poses, tweening, exposure sheet, frame position, FPS/duration, timeline zoom (1×–8×), independent stage viewport zoom (50%–300%), playback options, play/stop, undo and redo. Image animation operations: image_motion {preset,durationSeconds}; sprite_animation {columns,rows,frameCount,fps,startFrame,playback}; disable_sprite_animation. Arguments depend on operation: set_frame {frame}; set_timeline {fps,durationSeconds}; set_zoom {zoom,fit?}; exposure {operation:split|blank|hold|duplicateCel|copyRange|pasteRange}; hold_frames {frames}; classic_tween {frames,easing}; playback_options {loopPlayback,frameByFrame,onionSkin,onionPrevCount,onionNextCount,onionPrevOpacity,onionNextOpacity,onionSelectedOnly}.",
     {
       add_keyframe: () => action("addKeyframe"),
       add_pose_key: () => action("addPoseKey"),
@@ -529,7 +543,12 @@ function createServer(req: Request, supabase: any, user: any) {
       classic_tween: a => action("applyClassicTween", a),
       set_frame: a => action("setFrame", a),
       set_timeline: a => action("setTimeline", a),
+      set_zoom: a => action("setTimelineZoom", a),
+      set_viewport_zoom: a => action("setViewportZoom", a),
       playback_options: a => action("setPlaybackOptions", a),
+      image_motion: a => action("applyImageMotion", a),
+      sprite_animation: a => action("configureSpriteSheet", a),
+      disable_sprite_animation: () => action("disableSpriteSheetAnimation"),
       exposure: a => action("setExposure", a),
       play: () => action("play"),
       stop: () => action("stop"),
