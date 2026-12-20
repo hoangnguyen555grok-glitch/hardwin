@@ -839,8 +839,8 @@ test('multi-scene export advances every frame in scene order with no gaps or ext
   const source = sourceFunction('advanceExportSceneCursor', 'activateSceneTimeline');
   const context = {};
   vm.createContext(context);
-  vm.runInContext(source + '\\nglobalThis.advance = advanceExportSceneCursor;', context);
-  const frameCounts = [context.exportSceneFrameCount(2, 30), context.exportSceneFrameCount(3, 30)];
+  vm.runInContext(source + '\nglobalThis.advance = advanceExportSceneCursor; globalThis.count = exportSceneFrameCount;', context);
+  const frameCounts = [context.count(2, 30), context.count(3, 30)];
   assert.deepEqual(frameCounts, [60, 90]);
   const sequence = [];
   let sceneCursor = 0, frameCursor = 0, done = false;
