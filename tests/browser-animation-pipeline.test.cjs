@@ -215,82 +215,98 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
       return !!dialog?.open && !!video && video.readyState >= 1;
     }, null, { timeout: 25000 });
 
-    const preview = await page.evaluate(async () => ({
-      duration: document.getElementById('finishedVideo').duration,
-      width: document.getElementById('finishedVideo').videoWidth,
-      height: document.getElementById('finishedVideo').videoHeight,
-      size: await fetch(document.getElementById('finishedVideo').currentSrc).then(response => response.blob()).then(blob => blob.size),
-      audioInfo: document.getElementById('videoPreviewAudioInfo').textContent,
-      videoInfo: document.getElementById('videoPreviewInfo').textContent
-    }));
-    assert.ok(Number.isFinite(preview.duration) && Math.abs(preview.duration - expectedDuration) <= .25,
-      'exported duration mismatch: ' + JSON.stringify({ preview, expectedDuration, sceneDurations }));
+    const preview = await page.evaluate(async () => {
+      const video = document.getElementById('finishedVideo');
+      return {
+        duration: video.duration,
+        seekableEnd: video.seekable.length ? video.seekable.end(video.seekable.length - 1) : null,
+        width: video.videoWidth,
+        height: video.videoHeight,
+        size: await fetch(video.currentSrc).then(response => response.blob()).then(blob => blob.size),
+        audioInfo: document.getElementById('videoPreviewAudioInfo').textContent,
+        videoInfo: document.getElementById('videoPreviewInfo').textContent
+      };
+    });
     assert.ok(preview.width >= 640 && preview.height >= 360 && preview.size > 10000,
       'exported video contains encoded frames at a valid resolution');
     assert.match(preview.audioInfo, /Có 1 track âm thanh/);
     assert.match(preview.videoInfo, /WebM|MP4/);
 
-    const colors = await page.evaluate(async sceneDurations => {
+    const playback = await page.evaluate(async sceneDurations => {
       const video = document.getElementById('finishedVideo');
       const canvas = document.createElement('canvas');
       canvas.width = video.videoWidth; canvas.height = video.videoHeight;
       const context = canvas.getContext('2d', { willReadFrequently: true });
-      const sample = async time => {
-        video.pause();
-        await new Promise(resolve => {
-          video.addEventListener('seeked', resolve, { once: true });
-          video.currentTime = time;
-        });
+      const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const source = audioContext.createMediaElementSource(video);
+      const analyser = audioContext.createAnalyser();
+      analyser.fftSize = 2048;
+      source.connect(analyser); analyser.connect(audioContext.destination);
+      const waitUntil = async target => {
+        const deadline = performance.now() + 15000;
+        while (video.currentTime + .015 < target && performance.now() < deadline) {
+          await new Promise(resolve => requestAnimationFrame(resolve));
+        }
+        if (video.currentTime + .015 < target) {
+          throw new Error('Video playback did not reach ' + target + 's; current=' + video.currentTime);
+        }
+      };
+      const pixel = () => {
         context.drawImage(video, 0, 0);
         return Array.from(context.getImageData(180, 180, 1, 1).data);
       };
-      return { first: await sample(sceneDurations[0] / 2), second: await sample(sceneDurations[0] + sceneDurations[1] / 2) };
-    }, sceneDurations);
-    assert.ok(colors.first[0] > colors.first[2] * 1.5, 'the first scene is visible first');
-    assert.ok(colors.second[2] > colors.second[0] * 1.5, 'the second scene follows in order');
-
-    const mouthMotion = await page.evaluate(async () => {
-      const video = document.getElementById('finishedVideo');
-      const canvas = document.createElement('canvas');
-      canvas.width = video.videoWidth; canvas.height = video.videoHeight;
-      const context = canvas.getContext('2d', { willReadFrequently: true });
-      const sample = async time => {
-        video.pause();
-        await new Promise(resolve => {
-          video.addEventListener('seeked', resolve, { once: true });
-          video.currentTime = time;
-        });
+      const mouthRegion = () => {
         context.drawImage(video, 0, 0);
         return context.getImageData(600, 110, 80, 90).data;
       };
-      const first = await sample(.12), second = await sample(.72);
-      let differences = 0;
-      for (let index = 0; index < first.length; index += 4) {
-        if (first[index] !== second[index] || first[index + 1] !== second[index + 1] ||
-            first[index + 2] !== second[index + 2]) differences++;
+      video.pause(); video.currentTime = 0; video.muted = false; video.volume = 1;
+      await audioContext.resume();
+      await video.play();
+      await waitUntil(.12);
+      const mouthStart = mouthRegion();
+      await waitUntil(.3);
+      const audioSamples = new Float32Array(analyser.fftSize);
+      analyser.getFloatTimeDomainData(audioSamples);
+      const rms = Math.sqrt(audioSamples.reduce((sum, value) => sum + value * value, 0) / audioSamples.length);
+      await waitUntil(.72);
+      const mouthEnd = mouthRegion();
+      let mouthDiff = 0;
+      for (let index = 0; index < mouthStart.length; index += 4) {
+        if (mouthStart[index] !== mouthEnd[index] ||
+            mouthStart[index + 1] !== mouthEnd[index + 1] ||
+            mouthStart[index + 2] !== mouthEnd[index + 2]) mouthDiff++;
       }
-      return differences;
-    });
-    assert.ok(mouthMotion > 10, 'the exported character face changes mouth/viseme pixels during the spoken line');
-
-    const playback = await page.evaluate(async () => {
-      const video = document.getElementById('finishedVideo');
-      video.pause(); video.currentTime = .05; video.muted = false; video.volume = 1;
-      const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-      const source = audioContext.createMediaElementSource(video);
-      const analyser = audioContext.createAnalyser(); analyser.fftSize = 2048;
-      source.connect(analyser); analyser.connect(audioContext.destination);
-      await audioContext.resume(); await video.play();
-      await new Promise(resolve => setTimeout(resolve, 450));
-      const samples = new Float32Array(analyser.fftSize);
-      analyser.getFloatTimeDomainData(samples);
-      const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
+      const firstSceneTime = Math.max(.75, sceneDurations[0] / 2);
+      const secondSceneTime = sceneDurations[0] + sceneDurations[1] / 2;
+      await waitUntil(firstSceneTime);
+      const firstScenePixel = pixel();
+      await waitUntil(secondSceneTime);
+      const secondScenePixel = pixel();
+      const endedTime = await new Promise(resolve => {
+        if (video.ended) { resolve(video.currentTime); return; }
+        const timer = setTimeout(() => resolve(null), 15000);
+        video.addEventListener('ended', () => {
+          clearTimeout(timer);
+          resolve(video.currentTime);
+        }, { once: true });
+      });
       const currentTime = video.currentTime;
-      video.pause(); await audioContext.close();
-      return { rms, currentTime };
-    });
-    assert.ok(playback.currentTime > .2, 'the exported video plays and advances');
+      const durationProperty = video.duration;
+      video.pause();
+      await audioContext.close();
+      return { rms, mouthDiff, firstScenePixel, secondScenePixel, endedTime, currentTime, durationProperty };
+    }, sceneDurations);
+    assert.ok(Number.isFinite(playback.endedTime) &&
+      Math.abs(playback.endedTime - expectedDuration) <= .25,
+      'actual playback duration mismatch: ' + JSON.stringify({ preview, playback, expectedDuration, sceneDurations }));
+    assert.ok(playback.firstScenePixel[0] > playback.firstScenePixel[2] * 1.5,
+      'the first scene marker is visible before the second scene');
+    assert.ok(playback.secondScenePixel[2] > playback.secondScenePixel[0] * 1.5,
+      'the second scene marker appears after the first scene');
+    assert.ok(playback.mouthDiff > 10,
+      'the exported character face changes mouth/viseme pixels during the spoken line');
     assert.ok(playback.rms > .0005, 'the exported soundtrack contains audible mixed samples');
+    assert.ok(playback.currentTime > .2, 'the exported video actually plays and advances');
     assert.deepEqual(pageErrors, [], 'the browser pipeline has no uncaught JavaScript errors');
   } finally {
     await browser.close();
