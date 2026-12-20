@@ -31,7 +31,7 @@ test('project load repairs duplicate and missing layer IDs without deleting obje
   assert.equal(scenes[0].objects.length, 3, 'all original layers remain');
   assert.equal(hiddenBackup.id, 'obj-177', 'first ID keeps legacy reference behavior');
   assert.notEqual(visibleTorso.id, hiddenBackup.id, 'duplicate receives a unique ID');
-  assert.equal(missingId.id, 'obj-900', 'missing ID is generated');
+  assert.equal(missingId.id, 'obj-901', 'missing ID is generated after duplicate repair');
   assert.equal(secondSceneDuplicate.id, 'obj-177', 'ID scope is per scene');
   assert.equal(selected.get('obj-177'), visibleTorso.id, 'ambiguous selection prefers visible duplicate');
   assert.equal(new Set(scenes[0].objects.map(item => item.id)).size, 3);
