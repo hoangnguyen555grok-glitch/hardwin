@@ -4830,6 +4830,19 @@ function bridgeAddYouTubeAudioTrack(args={}){
  selectOne(track.id);renderAll();recordHistory();
  return {ok:true,created:{id:track.id,name:track.name,type:'audio',videoId},status:bridgeStatus()};
 }
+
+function bridgeAddAudioUrlTrack(args={}){
+ const raw=String(args.url||'').trim();
+ if(!raw||raw.length>2000)throw new Error('Cần liên kết tệp âm thanh HTTPS hợp lệ.');
+ const url=safeCommunityAssetUrl(raw);
+ const host=new URL(url).hostname.toLowerCase();
+ if(['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtu.be','www.youtu.be'].includes(host)||host.endsWith('.youtube.com'))throw new Error('Dùng thao tác add_youtube_track riêng cho liên kết YouTube.');
+ const title=String(args.title||'Âm thanh từ liên kết').trim().slice(0,120);
+ const created=makeObject('audio',{name:title,dataUrl:url,externalUrl:url,audioSourceType:'url',audioStartFrame:frame,inFrame:frame,outFrame:MAX,volume:.8,fadeInFrames:0,fadeOutFrames:0});
+ createAudioPlayer(created);selectOne(created.id);renderAll();recordHistory();
+ return {ok:true,created:{id:created.id,name:created.name,type:'audio',source:'https'},message:'Đã thêm track âm thanh từ liên kết HTTPS; tệp vẫn ở máy chủ nguồn, không tải bản sao lên GEED.',status:bridgeStatus()};
+}
+
 function bridgeSplitAudioClip(){
  const track=selected();
  if(!track||track.type!=='audio')throw new Error('Select one audio track before splitting it.');
@@ -5030,7 +5043,12 @@ function validateBrowserAgentAction(action){
  const color=(source,key)=>{const value=source[key];if(value===undefined)return undefined;if(typeof value!=='string'||!/^#[0-9a-f]{6}$/i.test(value))throw new Error('Mã màu không hợp lệ: '+key);return value};
  const layerId=value=>{if(typeof value!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(value))throw new Error('Mã layer không hợp lệ.');return value};
  switch(action.tool){
-  case 'addYouTubeAudioTrack':{
+  case 'addAudioUrlTrack':{
+    const url=text('url',2000,true);let parsed;try{parsed=new URL(url)}catch{throw new Error('Liên kết âm thanh không hợp lệ.')}
+    if(parsed.protocol!=='https:'||parsed.username||parsed.password)throw new Error('Chỉ chấp nhận liên kết âm thanh HTTPS công khai.');
+    const title=text('title',120);return {tool:action.tool,args:{url:parsed.href,...(title?{title}:{})}};
+   }
+   case 'addYouTubeAudioTrack':{
     const videoId=text('videoId',11,true);if(!/^[A-Za-z0-9_-]{11}$/.test(videoId))throw new Error('YouTube video ID không hợp lệ.');
     const title=text('title',120);return {tool:action.tool,args:{videoId,...(title?{title}:{})}};
    }
@@ -5240,6 +5258,7 @@ async function runAgentEditorAction(rawAction){
  let result=null;
  switch(action.tool){
   case 'addYouTubeAudioTrack':result=window.GeedHardwinBridge.addYouTubeAudioTrack(action.args);break;
+   case 'addAudioUrlTrack':result=window.GeedHardwinBridge.addAudioUrlTrack(action.args);break;
    case 'splitAudioClip':result=window.GeedHardwinBridge.splitAudioClip();break;
    case 'setFilmRole':result=window.GeedHardwinBridge.setFilmRole(action.args);break;
   case 'sortFilmStack':result=window.GeedHardwinBridge.sortFilmStack();break;
@@ -5311,7 +5330,8 @@ async function runAgentEditorAction(rawAction){
   default:throw new Error('Công cụ editor không được hỗ trợ.');
  }
  const after=agentSnapshot();let verified=false;
- if(action.tool==='addYouTubeAudioTrack')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='audio'&&result?.created?.videoId===action.args.videoId;
+ if(action.tool==='addAudioUrlTrack')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='audio'&&result?.created?.type==='audio';
+  else if(action.tool==='addYouTubeAudioTrack')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='audio'&&result?.created?.videoId===action.args.videoId;
   else if(action.tool==='splitAudioClip')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='audio';
   else if(action.tool==='createCircle'||action.tool==='animateCircle')verified=after.layerCount>before.layerCount;
  else if(action.tool==='buildScene')verified=after.layerCount===before.layerCount+action.args.elements.length;
