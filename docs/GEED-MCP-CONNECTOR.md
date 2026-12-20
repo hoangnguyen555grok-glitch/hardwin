@@ -8,6 +8,8 @@ GEED's authenticated MCP endpoint is hosted in the existing Supabase project. It
 
 Transport: MCP Streamable HTTP.
 
+Current deployment: Supabase Edge Function version 27 · MCP server version 1.1.2 · 23 registered tools. After a tool-schema update, reconnect the custom connector in ChatGPT if its cached tool list still shows the previous set.
+
 Authorization server:
 
 `https://rdzitdoarrfjugzogkrf.supabase.co/auth/v1`
