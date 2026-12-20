@@ -6150,6 +6150,9 @@ async function runAgentEditorAction(rawAction){
  else if(action.tool==='disableSpriteSheetAnimation')verified=result?.ok===true&&after.selected?.id===result.layerId&&after.selected?.type==='image'&&!after.selectedProperties?.spriteSheet?.enabled;
  else if(action.tool==='createFaceRig')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='face'&&result?.created?.parentId===before.selected?.id;
  else if(action.tool==='controlFaceRig')verified=result?.ok===true&&after.selected?.type==='face';
+ else if(action.tool==='generateVoiceTrack')verified=result?.ok===true&&typeof result.trackId==='string'&&after.audioTracks.some(track=>track.id===result.trackId);
+ else if(action.tool==='analyzeAudioWaveform')verified=result?.ok===true&&Array.isArray(result.samples)&&result.samples.length>=32&&Number.isFinite(result.durationSeconds);
+ else if(action.tool==='applyAudioMix')verified=result?.ok===true&&Array.isArray(result.updatedTracks)&&result.updatedTracks.length===action.args.tracks.length;
  else if(action.tool==='imageEditorAction')verified=result?.ok===true;
  else if(action.tool==='addCommunityAsset')verified=after.layerCount>before.layerCount;
  else if(action.tool==='animateCommunityImage')verified=after.selectedCommunityAssetId===action.args.assetId&&after.selectedLayerKeyCount>=2&&after.selected?.type==='image';
@@ -6198,7 +6201,7 @@ async function runAgentEditorAction(rawAction){
  else if(action.tool==='setFrame')verified=after.currentFrame===action.args.frame;
  else if(action.tool==='deleteSelected')verified=before.selectedCount>0&&after.layerCount===before.layerCount-before.selectedCount;
  if(!verified)throw new Error('Editor chưa xác nhận được kết quả của thao tác '+action.tool+'. Mình đã dừng để tránh báo sai.');
- return {tool:action.tool,verified:true,result:result?{ok:result.ok===true,created:result.created||null,cropped:result.cropped||null,solvedBoneIds:result.solvedBoneIds||null,actualTip:result.actualTip||null,message:result.message||null}:null,before,after};
+ return {tool:action.tool,verified:true,result:result?{ok:result.ok===true,created:result.created||null,cropped:result.cropped||null,solvedBoneIds:result.solvedBoneIds||null,actualTip:result.actualTip||null,trackId:result.trackId||null,name:result.name||null,durationSeconds:result.durationSeconds??null,sampleRate:result.sampleRate??null,backend:result.backend||null,provider:result.provider||null,characters:result.characters??null,layerId:result.layerId||null,samples:result.samples||null,channels:result.channels??null,fps:result.fps??null,startFrame:result.startFrame??null,endFrame:result.endFrame??null,updatedTracks:result.updatedTracks||null,mixing:result.mixing||null,message:result.message||null}:null,before,after};
 }
 function setAgentBusy(busy){
  aiAgentBusy=busy;
