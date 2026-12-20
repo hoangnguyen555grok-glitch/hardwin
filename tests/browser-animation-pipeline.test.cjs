@@ -353,6 +353,7 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
     assert.ok(playback.rms > .0005, 'the exported soundtrack contains audible mixed samples: ' + JSON.stringify({ preview, playback }));
     assert.ok(playback.voicePeakDb > -55, 'the dialogue frequency is present in the exported mix: ' + JSON.stringify(playback));
     assert.ok(playback.musicPeakDb > -55, 'the music frequency is present alongside dialogue: ' + JSON.stringify(playback));
+    console.log('GEED acceptance metrics:', JSON.stringify({ exportFps: preview.exportFps, videoDuration: playback.durationProperty, decodedFrames: playback.frameAudit.length, audioRms: playback.rms, dialoguePeakDb: playback.voicePeakDb, musicPeakDb: playback.musicPeakDb, mouthDiff: playback.mouthDiff, sceneTrace: preview.exportTrace }));
     assert.ok(playback.currentTime > .2, 'the exported video actually plays and advances');
     assert.ok(playback.frameAudit.length >= 2, 'the complete exported film presents multiple decoded frames');
     assert.ok(playback.frameAudit.every((item, index, all) => index === 0 || item.mediaTime >= all[index - 1].mediaTime),
