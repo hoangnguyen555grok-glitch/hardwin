@@ -4118,6 +4118,14 @@ function bridgeAddKeyframe(){
  if(o.locked)throw new Error('Unlock this layer before adding a keyframe.');
  addKey(o);return {ok:true,frame,keyframeCount:(o.keys||[]).length,status:bridgeStatus()};
 }
+function bridgeSetTimelineZoom(args={}){
+ const zoom=Number(args.zoom);
+ if(!Number.isFinite(zoom)||zoom<1||zoom>8)throw new Error('Timeline zoom must be between 1× and 8×.');
+ timelineZoom=Math.round(zoom*100)/100;
+ renderTimeline();
+ const ruler=$('rulerArea');if(args.fit===true&&ruler)ruler.scrollLeft=0;
+ return {ok:true,zoom:timelineZoom,status:bridgeStatus()};
+}
 function bridgeSetTimeline(args={}){
  if(symbolEditId)throw new Error('Exit MovieClip edit mode before changing the main timeline.');
  const durationSeconds=Number(args.durationSeconds),fps=args.fps===undefined?FPS:Number(args.fps);
@@ -4872,7 +4880,7 @@ window["GeedHardwinBridge"] = Object.freeze({
  selectLayer:bridgeSelectLayer,selectLayers:bridgeSelectLayers,addImageResource:bridgeAddImageResource,setLayerMask:bridgeSetLayerMask,removeLayerMask:bridgeRemoveLayerMask,renameLayer:bridgeRenameLayer,setLayerVisibility:bridgeSetLayerVisibility,
  duplicateSelected:bridgeDuplicateSelected,moveLayer:bridgeMoveLayer,transformSelected:bridgeTransformSelected,
  groupSelected:bridgeGroupSelected,ungroupSelected:bridgeUngroupSelected,addKeyframe:bridgeAddKeyframe,
- setTimeline:bridgeSetTimeline,setPlaybackOptions:bridgeSetPlaybackOptions,manageSymbol:bridgeManageSymbol,cropSelectedImage:bridgeCropSelectedImage,addPrivateMaterial:bridgeAddPrivateMaterial,setSelectedProperties:bridgeSetSelectedProperties,setCamera:bridgeSetCamera,manageScene:bridgeManageScene,setWorkArea:bridgeSetWorkArea,setExposure:bridgeSetExposure,exportVideoPreview:bridgeExportVideoPreview,exportStill:bridgeExportStill,exportGif:bridgeExportGif,exportPngSequence:bridgeExportPngSequence,undo:bridgeUndo,redo:bridgeRedo,
+ setTimeline:bridgeSetTimeline,setTimelineZoom:bridgeSetTimelineZoom,setPlaybackOptions:bridgeSetPlaybackOptions,manageSymbol:bridgeManageSymbol,cropSelectedImage:bridgeCropSelectedImage,addPrivateMaterial:bridgeAddPrivateMaterial,setSelectedProperties:bridgeSetSelectedProperties,setCamera:bridgeSetCamera,manageScene:bridgeManageScene,setWorkArea:bridgeSetWorkArea,setExposure:bridgeSetExposure,exportVideoPreview:bridgeExportVideoPreview,exportStill:bridgeExportStill,exportGif:bridgeExportGif,exportPngSequence:bridgeExportPngSequence,undo:bridgeUndo,redo:bridgeRedo,
  play:bridgePlay,stop:bridgeStop,setFrame:bridgeSetFrame,deleteSelected:bridgeDeleteSelected,exportVideo:bridgeExport,
  executeAgentAction:runAgentEditorAction,getAgentSnapshot:agentSnapshot
 });
@@ -5210,6 +5218,12 @@ function validateBrowserAgentAction(action){
    if(!Object.keys(clean).length)throw new Error('Cần ít nhất một tùy chọn phát hoặc onion skin.');
    return {tool:action.tool,args:clean};
   }
+  case 'setTimelineZoom':{
+   const zoom=number('zoom',1,8,true);
+   const fit=args.fit===undefined?false:args.fit;
+   if(typeof fit!=='boolean')throw new Error('fit phải là boolean.');
+   return {tool:action.tool,args:{zoom,fit}};
+  }
   case 'setTimeline':{
    const durationSeconds=number('durationSeconds',1,120,true);if(!Number.isInteger(durationSeconds))throw new Error('Thời lượng timeline phải là số nguyên.');
    const clean={durationSeconds},fps=args.fps===undefined?undefined:args.fps;
@@ -5323,6 +5337,7 @@ async function runAgentEditorAction(rawAction){
   case 'ungroupSelected':result=window.GeedHardwinBridge.ungroupSelected();break;
   case 'addKeyframe':result=window.GeedHardwinBridge.addKeyframe();break;
   case 'setTimeline':result=window.GeedHardwinBridge.setTimeline(action.args);break;
+  case 'setTimelineZoom':result=window.GeedHardwinBridge.setTimelineZoom(action.args);break;
   case 'setPlaybackOptions':result=window.GeedHardwinBridge.setPlaybackOptions(action.args);break;
   case 'manageSymbol':result=window.GeedHardwinBridge.manageSymbol(action.args);break;
   case 'cropSelectedImage':result=await window.GeedHardwinBridge.cropSelectedImage(action.args);break;
@@ -5381,6 +5396,7 @@ async function runAgentEditorAction(rawAction){
  else if(action.tool==='ungroupSelected')verified=after.selectedLayers.length>0&&after.selectedLayers.every(layer=>!layer.groupId);
  else if(action.tool==='addKeyframe')verified=after.selectedLayerKeyframes.includes(before.currentFrame);
  else if(action.tool==='setTimeline')verified=after.durationSeconds===result.durationSeconds&&after.fps===result.fps;
+ else if(action.tool==='setTimelineZoom')verified=Math.abs(result?.zoom-action.args.zoom)<0.01;
  else if(action.tool==='setPlaybackOptions')verified=Object.entries(action.args).every(([key,value])=>after.playbackOptions?.[key]===value);
  else if(action.tool==='manageSymbol')verified=action.args.operation==='createFromSelection'?after.symbols.length===before.symbols.length+1&&after.selected?.type==='symbol':action.args.operation==='insert'?after.layerCount===before.layerCount+1&&after.selected?.type==='symbol'&&after.selected.symbolId===action.args.symbolId:action.args.operation==='edit'?after.activeSymbolId===action.args.symbolId:action.args.operation==='exit'?after.activeSymbolId!==before.activeSymbolId:after.activeSymbolId===before.activeSymbolId&&after.symbols.some(item=>item.id===after.activeSymbolId&&item.duration===action.args.duration);
  else if(action.tool==='setFilmRole')verified=after.selectedLayers.length===before.selectedLayers.length&&after.selectedLayers.length>0&&after.selectedLayers.every(layer=>layer.filmRole===(action.args.role==='none'?null:action.args.role));
