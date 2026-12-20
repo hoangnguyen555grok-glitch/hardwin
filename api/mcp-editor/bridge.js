@@ -16,7 +16,7 @@ function send(res, status, payload) {
 
 function readBody(req) {
   if (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) return req.body;
-  if (typeof req.body === 'string' && req.body.length <= 220 * 1024) {
+  if (typeof req.body === 'string' && req.body.length <= 320 * 1024) {
     try {
       const value = JSON.parse(req.body);
       return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
