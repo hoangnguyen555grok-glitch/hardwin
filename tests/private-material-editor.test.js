@@ -188,3 +188,18 @@ test('MCP can insert, update and delete bounded Bézier vector path anchors', ()
   assert.match(editor, /Thao tác điểm vector phải là insert, update hoặc delete/);
   assert.match(editor, /Tay nắm Bézier phải nằm trong khoảng -600 đến 600/);
 });
+
+test('MCP can create image motion and configure or disable sprite-sheet animation', () => {
+  assert.match(editor, /function bridgeApplyImageMotion\(args=\{\}\)/);
+  assert.match(editor, /function bridgeConfigureSpriteSheet\(args=\{\}\)/);
+  assert.match(editor, /function bridgeDisableSpriteSheetAnimation\(\)/);
+  assert.match(editor, /case 'applyImageMotion':\{/);
+  assert.match(editor, /case 'configureSpriteSheet':\{/);
+  assert.match(editor, /case 'disableSpriteSheetAnimation':/);
+  assert.match(editor, /applyImageMotion:bridgeApplyImageMotion/);
+  assert.match(editor, /configureSpriteSheet:bridgeConfigureSpriteSheet/);
+  assert.match(editor, /disableSpriteSheetAnimation:bridgeDisableSpriteSheetAnimation/);
+  assert.match(editor, /durationSeconds<\.1\|\|durationSeconds>10/);
+  assert.match(editor, /columns\*rows<2/);
+  assert.match(editor, /\['loop','pingpong','once'\]/);
+});
