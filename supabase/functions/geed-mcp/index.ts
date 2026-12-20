@@ -518,7 +518,7 @@ function createServer(req: Request, supabase: any, user: any) {
     });
 
   registerGroupedActionTool(server, supabase, user.id, "manage_character_rig", "Manage character rig and motion",
-    "Operate character cutout, Face Rig and rigging. Operations: manual_rig ({headId,torsoId,leftArmId,rightArmId,leftLegId,rightLegId}) for six visible split image layers; create_face_rig (select image head or head bone first), control_face_rig (operation set/expression/acting/blink/visemes/subtitle_visemes/lip_sync/auto_align), auto_cutout (select one full-body image first), auto_skeleton, mesh_skinning, activate_ik, add_rig_keyframe, motion_preset (preset stand/walk/run/jump/wave/dance/crouch), assemble, control, create_bone (name,x,y,length,rotation,parentId), rotate_bone (boneId,rotation), solve_ik (boneId,targetX,targetY).",
+    "Operate character cutout, Face Rig and rigging. Operations: manual_rig ({headId,torsoId,leftArmId,rightArmId,leftLegId,rightLegId}) for six visible split image layers; create_face_rig (select image head or head bone first), control_face_rig (operation set/expression/acting/blink/visemes/subtitle_visemes/lip_sync/auto_align), auto_cutout (select one full-body image first), auto_skeleton, mesh_skinning, activate_ik, add_rig_keyframe, motion_preset (preset stand/walk/run/jump/wave/dance/crouch/breathe/nod/lookAround/speak, optional durationFrames), assemble, control, create_bone (name,x,y,length,rotation,parentId), rotate_bone (boneId,rotation), solve_ik (boneId,targetX,targetY).",
     {
       manual_rig: a => action("manualCharacterRig", a),
       create_face_rig: () => action("createFaceRig"),
