@@ -133,3 +133,8 @@ The browser bridge now accepts only public HTTPS audio URLs and rejects YouTube 
 ## Durable long-running workflows
 
 The connector's `run_editor_workflow` accepts up to 500 validated editor actions and stores the plan and checkpoints in Supabase. It returns a `workflowId` rather than holding one MCP request open for the entire project. Call `continue_editor_workflow` to advance one verified step at a time, `get_editor_workflow` to inspect progress, and `cancel_editor_workflow` to stop. Workflows do not have a fixed wall-clock deadline or automatic expiry. The signed-in GEED browser tab must be online to execute each editor action; a paused workflow can resume after the tab is reopened. A running browser action is never silently replayed after an uncertain disconnect.
+
+
+### Audio track controls
+
+`manage_audio_tracks.set_track_properties` supports volume, timeline start, in/out frames, and fade-in/fade-out. Fade lengths can be passed as `fadeInSeconds` / `fadeOutSeconds` or frame counts. YouTube remains an embedded reference; it is not downloaded into GEED.
