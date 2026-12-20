@@ -594,10 +594,9 @@ test('IK FABRIK solver preserves the root and every segment length for reachable
 
 test('audio export mixes multiple voice and music players into one synchronized output track', async () => {
   const start = html.indexOf('async function createAudioExportMix(');
-  const end = html.indexOf('\\nfunction splitAudioClip(', start);
+  const end = html.indexOf('\nfunction splitAudioClip(', start);
   assert.ok(start >= 0 && end > start, 'Web Audio export mixer exists');
   const source = html.slice(start, end);
-  const tracks = [];
   const context = {
     window: {},
     audioMixContext: null,
@@ -631,7 +630,7 @@ test('audio export mixes multiple voice and music players into one synchronized 
     }
     createGain() {
       const node = {
-        gain: { value: 1, setTargetAtTime(value) { this.gain.value = value; } },
+        gain: { value: 1, setTargetAtTime(value) { this.value = value; } },
         connected: [],
         connect(target) { this.connected.push(target); },
         disconnect(target) { this.connected = this.connected.filter(item => item !== target); }
@@ -643,7 +642,7 @@ test('audio export mixes multiple voice and music players into one synchronized 
   }
   context.window.AudioContext = FakeAudioContext;
   vm.createContext(context);
-  vm.runInContext(source + '\\nglobalThis.mix = createAudioExportMix; globalThis.setMixVolume = updateAudioExportMixVolume;', context);
+  vm.runInContext(source + '\nglobalThis.mix = createAudioExportMix; globalThis.setMixVolume = updateAudioExportMixVolume;', context);
   const voice = { volume: 0.7 };
   const music = { volume: 0.35 };
   const mix = await context.mix([voice, music, voice]);
