@@ -17,6 +17,7 @@ test("resource-page control action is registered in the connector", () => {
 
 test("resource navigation only permits the three GEED resource pages", () => {
   assert.match(bridge, /operation === "navigate"/);
+  assert.match(bridge, /operation === "close"/);
   assert.match(bridge, /window\.GeedResourceHost\?\.open\?\./);
 });
 
