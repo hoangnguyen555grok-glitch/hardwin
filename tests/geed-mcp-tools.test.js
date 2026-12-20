@@ -40,7 +40,7 @@ test('multi-step workflows stop when an action is pending, cancelled, failed or 
 
 test('audio MCP can add a YouTube track and split a selected clip', () => {
   assert.match(source, /"addYouTubeAudioTrack", "addAudioUrlTrack", "splitAudioClip"/);
-  assert.match(source, /add_youtube_track: a => action\("addYouTubeAudioTrack", a\)/);
+  assert.match(source, /add_youtube_track: a => action\("addYouTubeAudioTrack", \{ videoId:/);
   assert.match(source, /split_at_playhead: \(\) => action\("splitAudioClip"\)/);
   const editor = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.match(editor, /function bridgeAddYouTubeAudioTrack/);
