@@ -66,7 +66,7 @@ async function runEditorCommand(supabase: any, userId: string, tool: EditorActio
   if (!session) throw new Error("No active GEED editor tab. Open GEED, sign in, and keep the editor tab open.");
   const { data: queued, error: queueError } = await supabase
     .from("mcp_editor_commands")
-    .insert({ user_id: userId, session_id: session.session_id, tool, arguments: args, status: "queued" })
+    .insert({ user_id: userId, session_id: session.session_id, tool, arguments: args, status: "queued", expires_at: new Date(Date.now() + 10 * 60_000).toISOString() })
     .select("id")
     .single();
   if (queueError || !queued?.id) throw new Error("Could not queue the GEED action. Refresh the editor tab and try again.");
@@ -517,12 +517,12 @@ function createServer(req: Request, supabase: any, user: any) {
 
   server.registerTool("run_editor_workflow", {
     title: "Run a multi-step GEED workflow",
-    description: "Run up to 12 validated GEED editor actions in order, like a user completing a sequence of tasks. Stops at the first failed or unverified step and returns every completed step. Each step has tool (one of the supported editor action names) and arguments. Use get_editor_status before complex workflows; destructive actions still use the editor's confirmation dialog.",
+    description: "Run up to 6 validated GEED editor actions in order, like a user completing a sequence of tasks. Stops at the first failed or unverified step and returns every completed step. Each step has tool (one of the supported editor action names) and arguments. Use get_editor_status before complex workflows; destructive actions still use the editor's confirmation dialog.",
     inputSchema: z.object({
       steps: z.array(z.object({
         tool: z.enum(EDITOR_ACTIONS),
         arguments: z.record(z.string(), z.unknown()).optional().default({})
-      })).min(1).max(12)
+      })).min(1).max(6)
     }),
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
   }, async ({ steps }) => {
