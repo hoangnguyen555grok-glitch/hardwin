@@ -3494,6 +3494,25 @@ function hydrateImages(){
  for(const sc of scenes)for(const o of sc.objects)hydrate(o);
  for(const def of symbolLibrary)for(const o of def.objects||[])hydrate(o);
 }
+function normalizeSceneObjectIds(sceneList){
+ const preferredSelectionIds=new Map();
+ for(const sc of sceneList){
+  const seen=new Map(),duplicates=new Map();
+  for(const object of sc.objects||[]){
+   const originalId=String(object.id||'');
+   if(!originalId){object.id=uid();continue}
+   if(!seen.has(originalId)){seen.set(originalId,object);continue}
+   if(!duplicates.has(originalId))duplicates.set(originalId,[seen.get(originalId)]);
+   duplicates.get(originalId).push(object);
+   object.id=uid();
+  }
+  for(const [originalId,items] of duplicates){
+   const visible=items.filter(item=>item.visible!==false);
+   preferredSelectionIds.set(originalId,(visible[0]||items[0]).id);
+  }
+ }
+ return preferredSelectionIds;
+}
 function applyProject(data){
  if(!Array.isArray(data.scenes)||!data.scenes.length)throw new Error('Invalid project file');
  const stageWidth=Number(data.canvas?.width),stageHeight=Number(data.canvas?.height);
@@ -3518,8 +3537,10 @@ function applyProject(data){
  if(symbolEditId){const def=activeSymbol();MAX=Math.max(1,Number(def.duration)||FPS)-1}
  $('fpsSelect').value=String(FPS);$('durationInput').value=String(DURATION);$('frameRange').max=MAX;
  nextId=Math.max(Number(data.nextId)||1,...scenes.flatMap(sc=>sc.objects.map(o=>Number((o.id||'').replace('obj-',''))+1||1)));
- selectedId=data.selectedId&&objects().some(o=>o.id===data.selectedId)?data.selectedId:null;
- selectedIds=Array.isArray(data.selectedIds)?data.selectedIds.filter(id=>objects().some(o=>o.id===id)):(selectedId?[selectedId]:[]);
+ const repairedSelectionIds=normalizeSceneObjectIds(scenes);
+ const preferredSelectedId=repairedSelectionIds.get(data.selectedId)||data.selectedId;
+ selectedId=preferredSelectedId&&objects().some(o=>o.id===preferredSelectedId)?preferredSelectedId:null;
+ selectedIds=Array.isArray(data.selectedIds)?[...new Set(data.selectedIds.map(id=>repairedSelectionIds.get(id)||id).filter(id=>objects().some(o=>o.id===id))) ]:(selectedId?[selectedId]:[]);
  if(selectedId&&!selectedIds.includes(selectedId))selectedIds.push(selectedId);
  nextGroupId=Math.max(1,Number(data.nextGroupId)||1);frameByFrame=!!data.frameByFrame;
  $('frameModeBtn').textContent='Frame-by-frame: '+(frameByFrame?'ON':'OFF');$('frameModeBtn').classList.toggle('active',frameByFrame);
