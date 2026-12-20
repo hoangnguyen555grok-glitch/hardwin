@@ -416,7 +416,8 @@ function createServer(req: Request, supabase: any, user: any) {
     materials: ["private Notion materials", "approved community images and audio", "project Resource Library images", "search_my_materials", "search_community_assets"],
     audio: ["YouTube URL or video ID as embedded timeline track", "direct public HTTPS audio URL as linked timeline track", "private Notion voice/music/sound-effect material", "approved community audio", "split selected audio clip at playhead", "volume, start frame, in/out frames", "synchronized playback"],
     export: ["still image", "animated GIF", "PNG sequence", "video preview"],
-    limitations: ["YouTube tracks are embedded references, not downloaded audio files", "external audio URLs must be publicly reachable HTTPS media URLs", "waveform editing and multitrack mixing/mastering are not currently implemented; long-running workflows are resumable, while the browser must reconnect to continue editor actions", "browser must remain open and signed in"],
+    workflows: ["durable cloud checkpoints", "up to 500 validated editor actions per workflow", "resume after browser reconnect", "read progress and cancel"],
+    limitations: ["YouTube tracks are embedded references, not downloaded audio files", "external audio URLs must be publicly reachable HTTPS media URLs", "waveform editing, multitrack mixing/mastering, and direct MCP TTS generation are not currently implemented", "long-running workflows have no fixed wall-clock deadline and can be resumed; the signed-in browser tab must reconnect to execute editor actions", "browser must remain open and signed in"],
     recommendedFlow: ["get_editor_status", "get_editor_visual_preview when visual context matters", "search_my_materials or search_community_assets", "insert_materials_into_studio", "edit with focused tools", "verify with get_editor_status and get_editor_visual_preview"]
   }));
   server.registerTool(
@@ -557,7 +558,7 @@ function createServer(req: Request, supabase: any, user: any) {
     });
 
   registerGroupedActionTool(server, supabase, user.id, "manage_audio_tracks", "Manage audio and music tracks",
-    "Add and edit audio/music tracks. add_youtube_track accepts a full YouTube URL (youtube.com/watch, youtu.be, Shorts, embed, live) or videoId. add_audio_url inserts a public HTTPS audio-file URL without uploading a copy. You can also insert private Notion voice/music/sound-effect materials or approved community audio, split at playhead, set volume/start/in/out frames, and play/stop. YouTube is embedded, not downloaded. Track volume, fades, start frame, and in/out frames are editable. Waveform drawing and full multitrack mixing/mastering are not implemented; TTS is available in the GEED audio workspace.",
+    "Add and edit audio/music tracks. add_youtube_track accepts a full YouTube URL (youtube.com/watch, youtu.be, Shorts, embed, live) or videoId. add_audio_url inserts a public HTTPS audio-file URL without uploading a copy. You can also insert private Notion voice/music/sound-effect materials or approved community audio, split at playhead, set volume/start/in/out frames, and play/stop. YouTube is embedded, not downloaded. Waveform editing, mixing/mastering, and direct MCP TTS generation are not currently implemented.",
     {
       add_youtube_track: a => action("addYouTubeAudioTrack", { videoId: extractYouTubeVideoId(String(a.url || a.videoId || "")), ...(typeof a.title === "string" ? { title: a.title } : {}) }),
       add_audio_url: a => action("addAudioUrlTrack", a),
@@ -573,11 +574,8 @@ function createServer(req: Request, supabase: any, user: any) {
       set_track_properties: async a => {
         if (typeof a.layerId === "string") await action("selectLayer", { layerId: a.layerId });
         const props: Record<string, unknown> = {};
-        for (const key of ["volume", "audioStartFrame", "inFrame", "outFrame", "fadeInFrames", "fadeOutFrames"] as const) if (a[key] !== undefined) props[key] = a[key];
-        const fps = Number(status.editor_state?.fps) || 60;
-        if (a.fadeInSeconds !== undefined) props.fadeInFrames = Math.max(0, Math.min(7199, Math.round(Number(a.fadeInSeconds) * fps)));
-        if (a.fadeOutSeconds !== undefined) props.fadeOutFrames = Math.max(0, Math.min(7199, Math.round(Number(a.fadeOutSeconds) * fps)));
-        if (!Object.keys(props).length) throw new Error("Provide volume, start/in/out frame, or fade in/out values.");
+        for (const key of ["volume", "audioStartFrame", "inFrame", "outFrame"] as const) if (a[key] !== undefined) props[key] = a[key];
+        if (!Object.keys(props).length) throw new Error("Provide at least one of volume, audioStartFrame, inFrame or outFrame.");
         return action("setSelectedProperties", props);
       },
       play: () => action("play"),
@@ -635,17 +633,20 @@ function createServer(req: Request, supabase: any, user: any) {
       return { workflowId: workflow.id, status: "succeeded", currentStep: stepIndex, totalSteps: workflow.steps.length, verified: true };
     }
     const expiresAt = null;
-    const { data: inserted, error: insertError } = await supabase.from("mcp_editor_commands").upsert({
-      user_id: user.id, session_id: active.session_id, workflow_id: workflow.id,
-      step_index: stepIndex, tool: step.tool, arguments: step.arguments || {},
-      status: "queued", expires_at: expiresAt
-    }, { onConflict: "workflow_id,step_index", ignoreDuplicates: true }).select("id").maybeSingle();
-    if (insertError) throw new Error("Could not queue workflow step: " + insertError.message);
-    let command = inserted;
+    const { data: existing, error: lookupError } = await supabase.from("mcp_editor_commands").select("id,status").eq("workflow_id", workflow.id).eq("step_index", stepIndex).eq("user_id", user.id).maybeSingle();
+    if (lookupError) throw new Error("Could not inspect workflow step queue: " + lookupError.message);
+    let command = existing;
     if (!command?.id) {
-      const { data, error } = await supabase.from("mcp_editor_commands").select("id,status").eq("workflow_id", workflow.id).eq("step_index", stepIndex).eq("user_id", user.id).maybeSingle();
-      if (error || !data?.id) throw new Error("Could not recover the queued workflow step.");
-      command = data;
+      const { data: inserted, error: insertError } = await supabase.from("mcp_editor_commands").insert({
+        user_id: user.id, session_id: active.session_id, workflow_id: workflow.id,
+        step_index: stepIndex, tool: step.tool, arguments: step.arguments || {},
+        status: "queued", expires_at: expiresAt
+      }).select("id,status").single();
+      if (insertError) {
+        const { data: recovered } = await supabase.from("mcp_editor_commands").select("id,status").eq("workflow_id", workflow.id).eq("step_index", stepIndex).eq("user_id", user.id).maybeSingle();
+        if (!recovered?.id) throw new Error("Could not queue workflow step: " + insertError.message);
+        command = recovered;
+      } else command = inserted;
     }
     const { error: updateError } = await supabase.from("mcp_editor_workflows").update({
       session_id: active.session_id, current_command_id: command.id, status: "running", error: null
@@ -721,7 +722,7 @@ function createServer(req: Request, supabase: any, user: any) {
       expires_at: null
     }).select("*").single();
     if (error || !data) throw new Error("Could not create a durable GEED workflow.");
-    return textResult(await queueWorkflowStep(data));
+    return textResult({ workflowId: data.id, status: "running", currentStep: 0, totalSteps: steps.length, message: "Workflow saved. Call continue_editor_workflow to queue the first step." });
   });
 
   server.registerTool("continue_editor_workflow", {
