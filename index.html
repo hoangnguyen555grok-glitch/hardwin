@@ -2377,8 +2377,8 @@ function characterCutoutLandmarkWorld(context,index,minVisibility=.1){
  return matrixPoint(objectWorldMatrix(context.source,frame,context.all),(landmark.x-.5)*width,(landmark.y-.5)*height);
 }
 function characterCutoutMidpoint(a,b){return {x:(a.x+b.x)/2,y:(a.y+b.y)/2}}
-function characterCutoutCreateBone(name,start,end,parent,characterId,rigId){
- const length=characterCutoutDistance(start,end);if(!Number.isFinite(length)||length<8)throw new Error('Không thể tạo xương '+name+' vì khớp quá gần nhau.');
+function characterCutoutCreateBone(name,start,end,parent,characterId,rigId,minLength=8){
+ const length=characterCutoutDistance(start,end);if(!Number.isFinite(length)||length<minLength)throw new Error('Không thể tạo xương '+name+' vì khớp quá gần nhau.');
  const worldAngle=Math.atan2(end.y-start.y,end.x-start.x),parentMatrix=parent?objectWorldMatrix(parent,frame,objects()):null,parentAngle=parent?Math.atan2(parentMatrix.b,parentMatrix.a):0;
  const localStart=parent?matrixPoint(invertMatrix(parentMatrix),start.x,start.y):start;
  let rotation=(worldAngle-parentAngle)*180/Math.PI;while(rotation>180)rotation-=360;while(rotation< -180)rotation+=360;
@@ -2432,7 +2432,7 @@ function createCharacterAutoSkeleton(){
  const rigId='rig-'+uid(),bones={};
  try{
   bones.spine=characterCutoutCreateBone('Spine',hips,shoulder,null,context.characterId,rigId);
-  bones.neck=characterCutoutCreateBone('Neck',shoulder,headBase,bones.spine,context.characterId,rigId);
+  bones.neck=characterCutoutCreateBone('Neck',shoulder,headBase,bones.spine,context.characterId,rigId,2);
   bones.head=characterCutoutCreateBone('Head',headBase,headTop,bones.neck,context.characterId,rigId);
   bones.leftUpperArm=characterCutoutCreateBone('Left Upper Arm',points[11],points[13],bones.spine,context.characterId,rigId);
   bones.leftForearm=characterCutoutCreateBone('Left Forearm',points[13],points[15],bones.leftUpperArm,context.characterId,rigId);
