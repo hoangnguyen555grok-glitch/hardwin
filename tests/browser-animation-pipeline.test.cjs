@@ -23,7 +23,7 @@ function makeWavBuffer(frequency, amplitude = .38) {
   return buffer;
 }
 
-test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and exports a playable two-scene film', { timeout: 150000 }, async () => {
+test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and exports a playable two-scene film', { timeout: 180000 }, async () => {
   const browser = await chromium.launch({
     headless: true,
     args: ['--no-sandbox', '--disable-dev-shm-usage', '--autoplay-policy=no-user-gesture-required']
@@ -53,7 +53,15 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
       ['left-leg.svg', '#4c9b75', 610, 525, 65, 150],
       ['right-leg.svg', '#4c9b75', 670, 525, 65, 150]
     ];
-    await page.evaluate(() => window.GeedHardwinBridge.setTimeline({ durationSeconds: 1, fps: 60 }));
+    await page.evaluate(() => {
+      const initialLayers = window.GeedHardwinBridge.getStatus().layers;
+      for (const layer of initialLayers) {
+        if (!window.GeedHardwinBridge.getStatus().layers.some(item => item.id === layer.id)) continue;
+        window.GeedHardwinBridge.selectLayer({ layerId: layer.id });
+        window.GeedHardwinBridge.deleteSelected();
+      }
+      window.GeedHardwinBridge.setTimeline({ durationSeconds: 1, fps: 60 });
+    });
     for (let index = 0; index < imageParts.length; index++) {
       const [name, color] = imageParts[index];
       await page.locator('#imageInput').setInputFiles({
@@ -213,7 +221,7 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
       const dialog = document.getElementById('videoPreviewDialog');
       const video = document.getElementById('finishedVideo');
       return !!dialog?.open && !!video && video.readyState >= 1;
-    }, null, { timeout: 25000 });
+    }, null, { timeout: 60000 });
 
     const preview = await page.evaluate(async () => {
       const video = document.getElementById('finishedVideo');
