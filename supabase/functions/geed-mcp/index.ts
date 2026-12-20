@@ -462,7 +462,7 @@ function createServer(req: Request, supabase: any, user: any) {
     });
 
   registerGroupedActionTool(server, supabase, user.id, "manage_audio_tracks", "Manage audio and music tracks",
-    "Manage an existing audio/music layer on the GEED timeline. First select the audio layer using select_audio, then set_track_properties to change volume (0-1), audioStartFrame, inFrame or outFrame; this supports moving the clip's start point and trimming its visible range. Use play/stop/set_frame for synchronized preview. You can also add a YouTube music track by its videoId and split a selected audio clip at the playhead. YouTube playback remains embedded; no audio file is downloaded. Waveform editing and mixing/mastering are not implemented.",
+    "Manage an existing audio/music layer on the GEED timeline. First select the audio layer using select_audio, then set_track_properties to change volume (0-1), audioStartFrame, inFrame or outFrame; this supports moving the clip's start point and trimming its visible range. Use play/stop/set_frame for synchronized preview. You can also add a YouTube music track by its videoId and split a selected audio clip at the playhead. YouTube playback remains embedded; no audio file is downloaded. waveform editing and mixing/mastering are not implemented.",
     {
       add_youtube_track: a => action("addYouTubeAudioTrack", a),
       split_at_playhead: () => action("splitAudioClip"),
