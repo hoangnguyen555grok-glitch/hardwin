@@ -615,7 +615,7 @@ test('IK bone-chain solver applies FABRIK joint angles to the connected editor b
     }
   };
   vm.createContext(context);
-  vm.runInContext(source + '\\nglobalThis.solveChain = solveBoneChainIK; globalThis.solve = solveFABRIKPoints;', context);
+  vm.runInContext(source + '\nglobalThis.solveChain = solveBoneChainIK; globalThis.solve = solveFABRIKPoints;', context);
   const pose = [{ x: 100, y: 100 }, { x: 140, y: 100 }, { x: 170, y: 100 }, { x: 190, y: 100 }];
   const lengths = [40, 30, 20];
   const target = { x: 150, y: 145 };
