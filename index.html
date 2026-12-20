@@ -881,6 +881,11 @@ function exportSceneFrameCount(durationSeconds,exportFps){
  if(!Number.isFinite(duration)||duration<=0||!Number.isFinite(fps)||fps<=0)return 0;
  return Math.max(1,Math.round(duration*fps));
 }
+function advanceExportSceneCursor(sceneCursor,frameCursor,framesPerScene,sceneCount){
+ const nextFrame=frameCursor+1;
+ if(nextFrame>=framesPerScene)return {sceneCursor:sceneCursor+1,frameCursor:0,done:sceneCursor+1>=sceneCount};
+ return {sceneCursor,frameCursor:nextFrame,done:false};
+}
 function activateSceneTimeline(){DURATION=sceneDurationSeconds(scene());scene().durationSeconds=DURATION;MAX=FPS*DURATION;frame=Math.max(0,Math.min(MAX,frame));$('durationInput').value=String(DURATION);$('frameRange').max=MAX}
 function normalizeWorkArea(value,max=MAX){
  const limit=Math.max(0,Math.round(Number(max)||0));
@@ -3963,7 +3968,7 @@ async function exportVideo(previewMode=false){
  recorder.onerror=()=>{videoExportState='error';toast('Video export encountered an error');if(recorder.state!=='inactive'){try{recorder.stop()}catch(err){finish()}}else finish()};
  recorder.onstop=finish;recorder.start();
  let sceneCursor=0,frameCursor=0,nextFrameAt=performance.now();
- const renderNext=()=>{if(finished)return;if(sceneCursor>=sceneCount){if(recorder.state!=='inactive')recorder.stop();return}const sceneDuration=sceneDurations[sceneCursor]||1,sceneMax=FPS*sceneDuration,framesPerScene=exportSceneFrameCount(sceneDuration,fps);DURATION=sceneDuration;MAX=sceneMax;const sourceFrame=Math.min(sceneMax,frameCursor*FPS/fps);if(frameCursor===0)audioPlayers.forEach(player=>{player.pause();try{player.currentTime=0}catch(err){}});frame=sourceFrame;sceneIndex=sceneCursor;if(frameCursor===0)syncAudioPlayback(true);else syncAudioPlayback();const previous=ctx;ctx=exportContext;try{draw(true,false,scale)}finally{ctx=previous}frameCursor++;if(frameCursor>=framesPerScene){sceneCursor++;frameCursor=0}nextFrameAt+=1000/fps;renderTimer=setTimeout(renderNext,Math.max(0,nextFrameAt-performance.now()))};
+ const renderNext=()=>{if(finished)return;if(sceneCursor>=sceneCount){if(recorder.state!=='inactive')recorder.stop();return}const sceneDuration=sceneDurations[sceneCursor]||1,sceneMax=FPS*sceneDuration,framesPerScene=exportSceneFrameCount(sceneDuration,fps);DURATION=sceneDuration;MAX=sceneMax;const sourceFrame=Math.min(sceneMax,frameCursor*FPS/fps);if(frameCursor===0)audioPlayers.forEach(player=>{player.pause();try{player.currentTime=0}catch(err){}});frame=sourceFrame;sceneIndex=sceneCursor;if(frameCursor===0)syncAudioPlayback(true);else syncAudioPlayback();const previous=ctx;ctx=exportContext;try{draw(true,false,scale)}finally{ctx=previous}const nextCursor=advanceExportSceneCursor(sceneCursor,frameCursor,framesPerScene,sceneCount);sceneCursor=nextCursor.sceneCursor;frameCursor=nextCursor.frameCursor;nextFrameAt+=1000/fps;renderTimer=setTimeout(renderNext,Math.max(0,nextFrameAt-performance.now()))};
  renderNext();
 }
 $('exportVideo').onclick=()=>exportVideo(false);
