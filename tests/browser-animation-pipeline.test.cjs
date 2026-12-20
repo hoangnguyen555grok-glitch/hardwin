@@ -83,8 +83,8 @@ test('GEED browser pipeline rigs six parts, deforms mesh, syncs lips/audio, and 
 
       const stage = document.getElementById('stage');
       const stageContext = stage.getContext('2d', { willReadFrequently: true });
-      const beforePixels = stageContext.getImageData(0, 0, stage.width, stage.height).data;
       const ikReady = activateCharacterIK();
+      const beforePixels = stageContext.getImageData(0, 0, stage.width, stage.height).data;
       const leaf = objects().find(item => item.type === 'bone' && item.name === 'leftForearm');
       const chain = getBoneChain(leaf);
       const pose = boneChainPose(chain);
