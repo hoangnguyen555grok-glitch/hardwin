@@ -125,7 +125,8 @@ test('all character motion presets and duration-aware speech are exposed through
   assert.match(editor, /breathe:\{frames:\[0,8,16,24,32\]/);
   assert.match(editor, /lookAround:\{frames:\[0,8,16,24,32,40\]/);
   assert.match(editor, /speak:\{frames:\[0,6,12,18,24,30,36,42,48,54,60\]/);
-  assert.match(editor, /const requestedDuration=Number\(options\.durationFrames\),schedule=Number\.isFinite\(requestedDuration\)&&requestedDuration>0\?buildMotionFrameSchedule\(spec\.frames,requestedDuration\)/);\n  assert.match(editor, /const schedule=durationFrames\?buildMotionFrameSchedule\(offsets,durationFrames\)/);\n  assert.match(editor, /applyCharacterMotionPreset\(preset,\{durationFrames\}\)/);
+  assert.match(editor, /const requestedDuration=Number\(options\.durationFrames\),schedule=Number\.isFinite\(requestedDuration\)&&requestedDuration>0\?buildMotionFrameSchedule\(spec\.frames,requestedDuration\)/);
+  assert.match(editor, /const schedule=durationFrames\?buildMotionFrameSchedule\(offsets,durationFrames\)/);\n  assert.match(editor, /applyCharacterMotionPreset\(preset,\{durationFrames\}\)/);
   assert.match(editor, /requestedPreset==='lookaround'\?'lookAround':requestedPreset/);
   assert.match(source, /motion_preset \(preset stand\/walk\/run\/jump\/wave\/dance\/crouch\/breathe\/nod\/lookAround\/speak, optional durationFrames\)/);
 });
