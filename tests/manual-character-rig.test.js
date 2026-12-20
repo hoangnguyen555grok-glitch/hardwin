@@ -592,6 +592,18 @@ test('IK FABRIK solver preserves the root and every segment length for reachable
   });
 });
 
+test('video export frame counts match each scene duration without an extra terminal frame', () => {
+  const source = sourceFunction('exportSceneFrameCount', 'activateSceneTimeline');
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext(source + '\\nglobalThis.count = exportSceneFrameCount;', context);
+  assert.equal(context.count(2, 30), 60, 'two seconds at 30 FPS must render exactly 60 frames');
+  assert.equal(context.count(5, 60), 300, 'five seconds at 60 FPS must render exactly 300 frames');
+  assert.equal(context.count(2.5, 24), 60, 'fractional durations must use the requested output FPS');
+  assert.equal(context.count(1, 1), 1, 'the minimum supported frame rate still renders one frame');
+  assert.equal(context.count(0, 30), 0, 'invalid zero-duration scenes are rejected');
+});
+
 test('IK FABRIK solver safely extends toward unreachable targets and handles a target at the root', () => {
   const source = sourceFunction('solveFABRIKPoints', 'solveBoneChainIK');
   const context = {};
