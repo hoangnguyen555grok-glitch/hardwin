@@ -241,11 +241,21 @@ test('manual rig short-bone recovery executes with finite 8.5px endpoints', () =
   assert.ok(collapsedLeftLeg.end.y > collapsedLeftLeg.start.y, 'collapsed left leg joint extends downward');
   assert.ok(collapsedRightLeg.end.y > collapsedRightLeg.start.y, 'collapsed right leg joint extends downward');
 
+  const collapsedRightThigh = context.makeBone('rightThigh', { x: 3, y: 7 }, { x: 3, y: 7 }, null);
+  const collapsedLeftShin = context.makeBone('leftShin', { x: 3, y: 7 }, { x: 3, y: 7 }, null);
+  assert.ok(collapsedRightThigh.end.y > collapsedRightThigh.start.y, 'collapsed right thigh extends downward');
+  assert.ok(collapsedLeftShin.end.y > collapsedLeftShin.start.y, 'collapsed left shin extends downward');
+
+  const collapsedLeftUpperArm = context.makeBone('leftUpperArm', { x: 3, y: 7 }, { x: 3, y: 7 }, null);
+  const collapsedRightForearm = context.makeBone('rightForearm', { x: 3, y: 7 }, { x: 3, y: 7 }, null);
+  assert.ok(collapsedLeftUpperArm.end.x < collapsedLeftUpperArm.start.x, 'collapsed left upper arm extends left');
+  assert.ok(collapsedRightForearm.end.x > collapsedRightForearm.start.x, 'collapsed right forearm extends right');
+
   const collapsedSpine = context.makeBone('spine', { x: 3, y: 7 }, { x: 3, y: 7 }, null);
   assert.ok(collapsedSpine.end.y < collapsedSpine.start.y, 'collapsed spine joint extends upward');
 
   const collapsedNeck = context.makeBone('neck', { x: 3, y: 7 }, { x: 3, y: 7 }, null);
   assert.ok(collapsedNeck.end.y < collapsedNeck.start.y, 'collapsed neck joint extends upward');
 
-  assert.equal(created.length, 9, 'only valid bone inputs reach the bone creator');
+  assert.equal(created.length, 13, 'only valid bone inputs reach the bone creator');
 });
