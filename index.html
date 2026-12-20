@@ -5030,7 +5030,14 @@ function validateBrowserAgentAction(action){
  const color=(source,key)=>{const value=source[key];if(value===undefined)return undefined;if(typeof value!=='string'||!/^#[0-9a-f]{6}$/i.test(value))throw new Error('Mã màu không hợp lệ: '+key);return value};
  const layerId=value=>{if(typeof value!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(value))throw new Error('Mã layer không hợp lệ.');return value};
  switch(action.tool){
-  case 'autoCutoutCharacter':
+  case 'addYouTubeAudioTrack':{
+    const videoId=text('videoId',11,true);if(!/^[A-Za-z0-9_-]{11}$/.test(videoId))throw new Error('YouTube video ID không hợp lệ.');
+    const title=text('title',120);return {tool:action.tool,args:{videoId,...(title?{title}:{})}};
+   }
+   case 'splitAudioClip':
+    if(agentSnapshot().selected?.type!=='audio')throw new Error('Chọn một track âm thanh trước khi tách.');
+    return {tool:action.tool,args:{}};
+   case 'autoCutoutCharacter':
    if(agentSnapshot().selected?.type!=='image')throw new Error('Chọn một layer ảnh nhân vật trước khi tách.');
    return {tool:action.tool,args:{}};
   case 'autoSkeleton':
@@ -5232,7 +5239,9 @@ async function runAgentEditorAction(rawAction){
  if(action.tool==='inspect')return {tool:action.tool,verified:true,before,after:before};
  let result=null;
  switch(action.tool){
-  case 'setFilmRole':result=window.GeedHardwinBridge.setFilmRole(action.args);break;
+  case 'addYouTubeAudioTrack':result=window.GeedHardwinBridge.addYouTubeAudioTrack(action.args);break;
+   case 'splitAudioClip':result=window.GeedHardwinBridge.splitAudioClip();break;
+   case 'setFilmRole':result=window.GeedHardwinBridge.setFilmRole(action.args);break;
   case 'sortFilmStack':result=window.GeedHardwinBridge.sortFilmStack();break;
   case 'assembleCharacter':result=window.GeedHardwinBridge.assembleCharacter();break;
   case 'controlCharacter':result=window.GeedHardwinBridge.controlCharacter(action.args);break;
@@ -5302,7 +5311,9 @@ async function runAgentEditorAction(rawAction){
   default:throw new Error('Công cụ editor không được hỗ trợ.');
  }
  const after=agentSnapshot();let verified=false;
- if(action.tool==='createCircle'||action.tool==='animateCircle')verified=after.layerCount>before.layerCount;
+ if(action.tool==='addYouTubeAudioTrack')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='audio'&&result?.created?.videoId===action.args.videoId;
+  else if(action.tool==='splitAudioClip')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='audio';
+  else if(action.tool==='createCircle'||action.tool==='animateCircle')verified=after.layerCount>before.layerCount;
  else if(action.tool==='buildScene')verified=after.layerCount===before.layerCount+action.args.elements.length;
  else if(action.tool==='createBone')verified=after.bones.some(bone=>bone.id===result?.created?.id&&bone.parentId===(action.args.parentId||null));
  else if(action.tool==='rotateBone')verified=after.bones.some(bone=>bone.id===action.args.boneId&&Math.abs(bone.rotation-action.args.rotation)<0.01&&bone.keyframes.includes(before.currentFrame));
