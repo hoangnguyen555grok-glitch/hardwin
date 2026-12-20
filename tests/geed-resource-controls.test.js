@@ -42,3 +42,11 @@ test("inspect reads the embedded resource page when it is open", () => {
   assert.match(bridge, /command\.tool === "inspect" && window\.GeedResourceHost\?\.getDocument\?\.\(\)/);
   assert.match(bridge, /result = \{ verified: true, page: sharedPageSnapshot\(\) \}/);
 });
+
+test("resource control indices use the same visibility filter as page inspection", () => {
+  const start = bridge.indexOf("function resourceControlElements");
+  const end = bridge.indexOf("async function operateResourcePage", start);
+  const helper = bridge.slice(start, end);
+  assert.match(helper, /style\.display !== "none" && style\.visibility !== "hidden" && rect\.width > 0 && rect\.height > 0/);
+  assert.doesNotMatch(helper, /opacity/);
+});
