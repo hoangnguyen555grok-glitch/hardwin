@@ -11,7 +11,7 @@ const ACTION_WAIT_MS = 18_000;
 const ACTION_POLL_MS = 600;
 
 const EDITOR_ACTIONS = [
-  "inspect", "operateResourcePage", "createText", "setObjectParent", "setObjectPivot", "reconnectBone", "mergeSelectedImages", "createCircle", "animateCircle", "buildScene", "addYouTubeAudioTrack", "addAudioUrlTrack", "splitAudioClip",
+  "inspect", "operateResourcePage", "createText", "setObjectParent", "setObjectPivot", "reconnectBone", "mergeSelectedImages", "createCircle", "animateCircle", "buildScene", "addYouTubeAudioTrack", "addAudioUrlTrack", "splitAudioClip", "generateVoiceTrack", "analyzeAudioWaveform", "applyAudioMix",
   "createBone", "rotateBone", "solveBoneIK", "autoCutoutCharacter",
   "manualCharacterRig", "autoSkeleton", "meshSkinning", "activateCharacterIK",
   "addCharacterRigKeyframe", "applyCharacterMotionPreset",
@@ -136,7 +136,7 @@ function registerGroupedActionTool(server: McpServer, supabase: any, userId: str
 function createServer(req: Request, supabase: any, user: any) {
   const server = new McpServer({
     name: "GEED Studio Connector",
-    version: "1.0.0"
+    version: "1.1.2"
   });
 
   server.registerTool(
@@ -414,10 +414,10 @@ function createServer(req: Request, supabase: any, user: any) {
     imageEditing: ["crop", "brightness/contrast/saturation/blur/glow", "opacity/blend modes", "layer masks", "character cutout", "undo/redo"],
     animation: ["image motion presets", "sprite-sheet animation setup and playback modes", "bones and IK", "character motion presets", "keyframes and pose keys", "classic tween", "exposure sheet", "FPS and duration", "onion skin", "MovieClip symbols", "camera and scenes"],
     materials: ["private Notion materials", "approved community images and audio", "project Resource Library images", "search_my_materials", "search_community_assets"],
-    audio: ["YouTube URL or video ID as embedded timeline track", "direct public HTTPS audio URL as linked timeline track", "private Notion voice/music/sound-effect material", "approved community audio", "split selected audio clip at playhead", "volume, start frame, in/out frames, fade-in and fade-out", "synchronized playback"],
+    audio: ["YouTube URL or video ID as embedded timeline track", "direct public HTTPS audio URL as linked timeline track", "private Notion voice/music/sound-effect material", "approved community audio", "local Phương Linh text-to-speech generation directly into the timeline", "waveform display and analysis for CORS-accessible local/HTTPS audio tracks", "multi-track volume, fade-in/fade-out and timeline synchronization", "Web Audio export mix for local audio tracks with optional master gain and dynamics compressor; YouTube uses browser-tab audio capture", "split selected audio clip at playhead", "volume, start frame, in/out frames, fade-in and fade-out", "synchronized playback"],
     export: ["still image", "animated GIF", "PNG sequence", "video preview"],
     workflows: ["durable cloud checkpoints", "up to 500 validated editor actions per workflow", "resume after browser reconnect", "read progress and cancel"],
-    limitations: ["YouTube tracks are embedded references, not downloaded audio files", "external audio URLs must be publicly reachable HTTPS media URLs", "waveform editing, multitrack mixing/mastering, and direct MCP TTS generation are not currently implemented", "long-running workflows have no fixed wall-clock deadline and can be resumed; the signed-in browser tab must reconnect to execute editor actions", "browser must remain open and signed in"],
+    limitations: ["YouTube tracks are embedded references, not downloaded audio files and cannot be decoded as local waveforms", "external audio URLs must be publicly reachable HTTPS media URLs", "local Phương Linh TTS text is carried in the authenticated Supabase command queue (24-hour expiry); ONNX model files are fetched with cache disabled into browser memory; generated WAV uses a temporary IndexedDB handoff (15-minute expiry)", "the multitrack mixer supports per-track gain and fades but is not a full mastering suite with EQ, multiband compression or loudness normalization", "long-running workflows have no fixed wall-clock deadline and can be resumed; the signed-in browser tab must reconnect to execute editor actions", "browser must remain open and signed in"],
     recommendedFlow: ["get_editor_status", "get_editor_visual_preview when visual context matters", "search_my_materials or search_community_assets", "insert_materials_into_studio", "edit with focused tools", "verify with get_editor_status and get_editor_visual_preview"]
   }));
   server.registerTool(
@@ -475,6 +475,27 @@ function createServer(req: Request, supabase: any, user: any) {
 
 
   const action = (tool: EditorAction, args: Record<string, unknown> = {}) => runEditorCommand(supabase, user.id, tool, args);
+
+  server.registerTool("generate_voice_track", {
+    title: "Generate a local Vietnamese voice track",
+    description: "Generate Vietnamese narration with the local Phương Linh KorvaTTS engine in the signed-in GEED browser and insert the WAV as a normal audio timeline layer. The text is passed through the authenticated Supabase MCP command queue (temporary command row expires after 24 hours); synthesis runs locally in the signed-in browser and is not sent to a third-party TTS provider. The first use fetches ONNX model files with cache disabled into browser memory (largest model about 256 MB); no model file is saved to local disk or browser cache. The generated WAV uses a temporary IndexedDB handoff (15-minute expiry) before becoming a normal GEED audio layer. Supports up to 5,000 characters, speed 0.75–1.25, and 8/16/24 denoising steps. Long generations may return pending; check get_editor_action_result.",
+    inputSchema: z.object({
+      text: z.string().trim().min(1).max(5000),
+      speed: z.number().min(0.75).max(1.25).optional().default(1.05),
+      steps: z.union([z.literal(8), z.literal(16), z.literal(24)]).optional().default(8)
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+  }, async ({ text, speed, steps }) => textResult(await action("generateVoiceTrack", { text, speed, steps })));
+
+  server.registerTool("get_audio_waveform", {
+    title: "Analyze an audio track waveform",
+    description: "Decode a CORS-accessible local or public HTTPS audio track in the GEED browser and return RMS/peak samples with duration, sample rate and channel count. The timeline also displays the waveform. YouTube embedded tracks cannot be decoded as local waveforms. Audio data stays in the browser.",
+    inputSchema: z.object({
+      layerId: z.string().min(1).max(100),
+      buckets: z.number().int().min(32).max(1024).optional().default(240)
+    }),
+    annotations: { readOnlyHint: true, openWorldHint: false }
+  }, async ({ layerId, buckets }) => textResult(await action("analyzeAudioWaveform", { layerId, buckets })));
 
   registerGroupedActionTool(server, supabase, user.id, "manage_stage_objects", "Manage stage objects",
     "Create text layers, circles and vector paths; merge 2–12 selected eligible image layers (original layers remain hidden at the current frame and can be restored with Undo); select, transform, duplicate, group, align, flip, fill or delete objects on the GEED stage. For create_text: text, x, y, fontSize, width, height, color, name. Also create_vector_path with points[] (x,y and optional Bézier handles), closed, strokeWidth, color, fillColor and name; edit_vector_points to insert, update or delete Bézier anchors on an existing path using layerId and operation-specific point/segment fields. Supply operation and arguments. For create_circle: x,y,radius,color,name. For build_scene: durationSeconds and elements[]. For select: layerId. For transform: x,y,width,height,rotation,scale,opacity. Destructive delete opens GEED's confirmation dialog.",
@@ -559,7 +580,7 @@ function createServer(req: Request, supabase: any, user: any) {
     });
 
   registerGroupedActionTool(server, supabase, user.id, "manage_audio_tracks", "Manage audio and music tracks",
-    "Add and edit audio/music tracks. add_youtube_track accepts a full YouTube URL (youtube.com/watch, youtu.be, Shorts, embed, live) or videoId. add_audio_url inserts a public HTTPS audio-file URL without uploading a copy. You can also insert private Notion voice/music/sound-effect materials or approved community audio, split at playhead, set volume/start/in/out frames, and play/stop. YouTube is embedded, not downloaded. Track volume, start frame, in/out frames, and fade-in/fade-out are editable. Waveform drawing and full multitrack mixing/mastering are not implemented; TTS is available in the GEED audio workspace.",
+    "Add and edit audio/music tracks. add_youtube_track accepts a full YouTube URL or videoId; add_audio_url inserts a public HTTPS audio-file URL without uploading a copy. mix_tracks applies a batch of up to 80 audio-layer volume, fade-in/fade-out, start, trim and source-offset settings across scenes in one validated transaction. It also accepts an optional master object with enabled, gain, thresholdDb, ratio, kneeDb, attackSeconds and releaseSeconds for a master dynamics compressor on local-audio exports. Local audio tracks are combined through the Web Audio export bus; YouTube is captured from the browser tab. Use get_audio_waveform to analyze/display waveform samples for CORS-accessible audio. Use generate_voice_track for local Phương Linh TTS directly into the timeline. You can also insert private Notion voice/music/sound-effect materials or approved community audio, split at playhead and control synchronized playback.",
     {
       add_youtube_track: a => action("addYouTubeAudioTrack", { videoId: extractYouTubeVideoId(String(a.url || a.videoId || "")), ...(typeof a.title === "string" ? { title: a.title } : {}) }),
       add_audio_url: a => action("addAudioUrlTrack", a),
@@ -586,7 +607,8 @@ function createServer(req: Request, supabase: any, user: any) {
       },
       play: () => action("play"),
       stop: () => action("stop"),
-      set_playhead: a => action("setFrame", a)
+      set_playhead: a => action("setFrame", a),
+      mix_tracks: a => action("applyAudioMix", a)
     });
 
   registerGroupedActionTool(server, supabase, user.id, "manage_scenes_camera", "Manage scenes and camera",

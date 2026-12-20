@@ -25,11 +25,30 @@ test('grouped tools dispatch only through the existing validated editor action q
   assert.match(source, /current\.result\?\.verified === true/);
 });
 
-test('audio MCP description matches implemented GEED timeline capabilities', () => {
-  assert.match(source, /audioStartFrame/);
-  assert.match(source, /volume/);
-  assert.match(source, /waveform editing/);
-  assert.match(docs, /does not claim to edit waveforms/);
+test('audio MCP exposes local TTS, waveform analysis and validated multitrack mixing', () => {
+  assert.match(source, /generate_voice_track/);
+  assert.match(source, /get_audio_waveform/);
+  assert.match(source, /mix_tracks: a => action\("applyAudioMix", a\)/);
+  assert.match(source, /waveform display and analysis/);
+  assert.match(source, /local Phương Linh text-to-speech/);
+  assert.match(docs, /generate_voice_track/);
+  assert.match(docs, /get_audio_waveform/);
+  assert.match(docs, /mix_tracks/);
+  assert.match(docs, /not a full mastering suite/);
+  const editor = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(editor, /function bridgeGenerateVoiceTrack/);
+  assert.match(editor, /function bridgeAnalyzeAudioWaveform/);
+  assert.match(editor, /function bridgeApplyAudioMix/);
+  assert.match(editor, /className='audio-waveform'/);
+  assert.match(editor, /action\.tool==='generateVoiceTrack'.*after\.audioTracks/);
+  assert.match(editor, /action\.tool==='analyzeAudioWaveform'.*result\.samples/);
+  assert.match(editor, /action\.tool==='applyAudioMix'.*updatedTracks/);
+  assert.match(editor, /samples:result\.samples/);
+  assert.match(editor, /updatedTracks:result\.updatedTracks/);
+  assert.match(source, /optional master object with enabled, gain, thresholdDb, ratio, kneeDb, attackSeconds and releaseSeconds/);
+  assert.match(editor, /audioExportMasterSettings/);
+  assert.match(editor, /createDynamicsCompressor/);
+  assert.match(editor, /masterSettings:result\.masterSettings/);
 });
 
 test('GEED MCP workflows are durable, resumable and not capped at six actions', () => {
@@ -78,7 +97,9 @@ test('MCP recognizes unlabeled private image URLs as insertable materials', () =
 });
 test('audio capability documentation distinguishes linked YouTube from downloaded audio', () => {
   assert.match(docs, /does not download or extract a standalone audio file/);
-  assert.match(docs, /waveform editing, multitrack mixing\/mastering, or direct TTS generation/);
+  assert.match(docs, /YouTube tracks do not expose local waveform samples/);
+  assert.match(docs, /not a full mastering suite/);
+  assert.match(docs, /generate_voice_track/);
 });
 
 test('live editor status exposes audio track source and timeline controls', () => {
