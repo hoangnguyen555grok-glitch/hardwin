@@ -55,7 +55,9 @@ test('manual rig validates six distinct visible unlocked image parts and builds 
   assert.match(source, /new Set\(ids\)\.size!==6/);
   assert.match(source, /images\.find\(item=>item\.id===id\)/);
   assert.match(source, /item\.locked\|\|item\.isMask\|\|item\.cutoutSourceBackup/);
-  assert.equal([...source.matchAll(/\bmake\('/g)].length, 11, 'rig creates exactly 11 bones');
+  assert.equal([...source.matchAll(/\bmake\('/g)].length, 3, 'spine, neck and head are created directly');
+  for (const chain of ["make(side+'UpperArm'", "make(side+'Forearm'", "make(side+'Thigh'", "make(side+'Shin'"]) assert.ok(source.includes(chain));
+  for (const call of ["arm('left'", "arm('right'", "leg('left'", "leg('right'"]) assert.ok(source.includes(call));
   for (const part of ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg']) {
     assert.ok(source.includes(part + ':['), 'rig binds ' + part);
   }
