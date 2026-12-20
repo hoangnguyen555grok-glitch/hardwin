@@ -161,8 +161,8 @@ test('Mesh & Skinning commits all six validated meshes with normalized bounded w
   for (const part of parts) {
     const mesh = part.meshSkinning;
     assert.equal(mesh.enabled, true);
-    assert.ok(mesh.columns >= 9 && mesh.columns <= 15);
-    assert.ok(mesh.rows >= 11 && mesh.rows <= 17);
+    assert.ok(mesh.columns >= 5 && mesh.columns <= 9);
+    assert.ok(mesh.rows >= 6 && mesh.rows <= 11);
     assert.equal(mesh.vertices.length, mesh.columns * mesh.rows);
     assert.ok(mesh.vertices.every(vertex => vertex.weights.length >= 1 && vertex.weights.length <= 3));
     assert.ok(mesh.vertices.every(vertex => Math.abs(vertex.weights.reduce((sum, weight) => sum + weight.weight, 0) - 1) < 1e-8));
