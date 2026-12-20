@@ -11,7 +11,7 @@ const ACTION_WAIT_MS = 18_000;
 const ACTION_POLL_MS = 600;
 
 const EDITOR_ACTIONS = [
-  "inspect", "createCircle", "animateCircle", "buildScene", "addYouTubeAudioTrack", "splitAudioClip",
+  "inspect", "createCircle", "animateCircle", "buildScene", "addYouTubeAudioTrack", "addAudioUrlTrack", "splitAudioClip",
   "createBone", "rotateBone", "solveBoneIK", "autoCutoutCharacter",
   "autoSkeleton", "meshSkinning", "activateCharacterIK",
   "addCharacterRigKeyframe", "applyCharacterMotionPreset",
@@ -34,6 +34,23 @@ type EditorAction = typeof EDITOR_ACTIONS[number];
 function textResult(value: unknown) {
   const text = JSON.stringify(value, null, 2);
   return { content: [{ type: "text" as const, text }] };
+}
+
+
+function extractYouTubeVideoId(input: string): string {
+  const value = input.trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(value)) return value;
+  let url: URL;
+  try { url = new URL(value); } catch { throw new Error("Paste a valid YouTube URL or 11-character video ID."); }
+  if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) throw new Error("YouTube links must use HTTP or HTTPS without embedded credentials.");
+  const host = url.hostname.toLowerCase().replace(/^www\\./, "");
+  if (!["youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "youtube-nocookie.com"].includes(host)) throw new Error("Only YouTube and youtu.be links are accepted here.");
+  let id = "";
+  if (host === "youtu.be") id = url.pathname.split("/").filter(Boolean)[0] || "";
+  else if (url.pathname === "/watch") id = url.searchParams.get("v") || "";
+  else id = url.pathname.match(/^\\/(?:shorts|embed|live|v)\\/([A-Za-z0-9_-]{11})(?:\\/|$)/)?.[1] || "";
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) throw new Error("Could not find a valid YouTube video ID in that URL.");
+  return id;
 }
 
 function sleep(ms: number) {
@@ -462,9 +479,10 @@ function createServer(req: Request, supabase: any, user: any) {
     });
 
   registerGroupedActionTool(server, supabase, user.id, "manage_audio_tracks", "Manage audio and music tracks",
-    "Manage an existing audio/music layer on the GEED timeline. First select the audio layer using select_audio, then set_track_properties to change volume (0-1), audioStartFrame, inFrame or outFrame; this supports moving the clip's start point and trimming its visible range. Use play/stop/set_frame for synchronized preview. You can also add a YouTube music track by its videoId and split a selected audio clip at the playhead. YouTube playback remains embedded; no audio file is downloaded. waveform editing and mixing/mastering are not implemented.",
+    "Add and edit audio/music tracks. add_youtube_track accepts a full YouTube URL (youtube.com/watch, youtu.be, Shorts, embed, live) or videoId. add_audio_url inserts a public HTTPS audio-file URL without uploading a copy. You can also insert private Notion voice/music/sound-effect materials or approved community audio, split at playhead, set volume/start/in/out frames, and play/stop. YouTube is embedded, not downloaded. Waveform editing, mixing/mastering, and direct MCP TTS generation are not implemented.",
     {
-      add_youtube_track: a => action("addYouTubeAudioTrack", a),
+      add_youtube_track: a => action("addYouTubeAudioTrack", { videoId: extractYouTubeVideoId(String(a.url || a.videoId || "")), ...(typeof a.title === "string" ? { title: a.title } : {}) }),
+      add_audio_url: a => action("addAudioUrlTrack", a),
       split_at_playhead: () => action("splitAudioClip"),
       select_audio: async a => {
         const status = await activeEditorSession(supabase, user.id);
@@ -500,10 +518,11 @@ function createServer(req: Request, supabase: any, user: any) {
     });
 
   registerGroupedActionTool(server, supabase, user.id, "insert_materials_into_studio", "Use GEED materials in Studio",
-    "Add an approved community asset, a private Notion material, or an image already present in the project's Resource Library to the stage. Community operation expects assetId and optional usePreview; private material expects materialId; resource image expects assetId.",
+    "Add an approved community image/audio asset, a private Notion image/audio/voice/music/sound-effect material, or a project Resource Library image to Studio. Community operation expects assetId; private material expects materialId; resource image expects assetId.",
     {
       add_community_asset: a => action("addCommunityAsset", a),
       add_private_material: a => action("addPrivateMaterial", a),
+      add_private_audio_or_voice: a => action("addPrivateMaterial", a),
       insert_resource_image: a => action("addImageResource", a),
       animate_community_image: a => action("animateCommunityImage", a)
     });
