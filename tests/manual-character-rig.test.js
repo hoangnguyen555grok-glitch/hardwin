@@ -836,7 +836,7 @@ test('video export frame counts match each scene duration without an extra termi
 });
 
 test('multi-scene export advances every frame in scene order with no gaps or extra frames', () => {
-  const source = sourceFunction('advanceExportSceneCursor', 'activateSceneTimeline');
+  const source = sourceFunction('exportSceneFrameCount', 'activateSceneTimeline');
   const context = {};
   vm.createContext(context);
   vm.runInContext(source + '\nglobalThis.advance = advanceExportSceneCursor; globalThis.count = exportSceneFrameCount;', context);
