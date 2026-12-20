@@ -5123,6 +5123,21 @@ async function bridgeAutoCutoutCharacter(){
  if(parts.length<6)throw new Error('Auto Cutout created incomplete character parts; inspect the stage before continuing.');
  return {ok:true,created:{characterId:source.characterId,groupId:source.characterGroupId,count:parts.length},status:bridgeStatus()};
 }
+function bridgeManualCharacterRig(args={}){
+ const fields={head:'manualRigHead',torso:'manualRigTorso',leftArm:'manualRigLeftArm',rightArm:'manualRigRightArm',leftLeg:'manualRigLeftLeg',rightLeg:'manualRigRightLeg'};
+ const ids=Object.keys(fields).map(part=>String(args[part+'Id']||''));
+ if(ids.some(id=>!id)||new Set(ids).size!==6)throw new Error('Cần truyền đủ sáu layer ID khác nhau: headId, torsoId, leftArmId, rightArmId, leftLegId, rightLegId.');
+ const visible=objects().filter(item=>item.type==='image'&&item.visible!==false&&!item.isMask&&!item.cutoutSourceBackup);
+ for(const part of Object.keys(fields)){
+  const id=String(args[part+'Id']),layer=visible.find(item=>item.id===id);
+  if(!layer||layer.locked)throw new Error('Layer '+part+' không tồn tại, đang ẩn hoặc bị khóa.');
+  $(fields[part]).value=id;
+ }
+ if(!createManualCharacterRig())throw new Error('Manual Cartoon Rig không thể tạo bộ xương từ sáu layer đã chọn.');
+ const rig=bridgeCurrentCharacterRig();
+ if(!rig||rig.boneCount!==11||rig.partCount!==6)throw new Error('Manual Cartoon Rig chưa gắn đủ 11 xương và 6 bộ phận.');
+ return {ok:true,created:{boneCount:rig.boneCount,partCount:rig.partCount,rigId:rig.id},status:bridgeStatus()};
+}
 function bridgeAutoSkeleton(){
  if(!createCharacterAutoSkeleton())throw new Error('Auto Skeleton could not be created from the available pose landmarks.');
  const rig=bridgeCurrentCharacterRig();
@@ -5280,7 +5295,7 @@ window["GeedHardwinBridge"] = Object.freeze({
  getStatus:bridgeStatus,listLayers:()=>bridgeStatus().layers,
  createCircle:bridgeCreateCircle,animateCircle:bridgeAnimateCircle,buildScene:bridgeBuildScene,
  createBone:bridgeCreateBone,rotateBone:bridgeRotateBone,solveBoneIK:bridgeSolveBoneIK,
- autoCutoutCharacter:bridgeAutoCutoutCharacter,autoSkeleton:bridgeAutoSkeleton,meshSkinning:bridgeMeshSkinning,activateCharacterIK:bridgeActivateCharacterIK,addCharacterRigKeyframe:bridgeAddCharacterRigKeyframe,applyCharacterMotionPreset:bridgeApplyCharacterMotionPreset,
+ manualCharacterRig:bridgeManualCharacterRig,autoCutoutCharacter:bridgeAutoCutoutCharacter,autoSkeleton:bridgeAutoSkeleton,meshSkinning:bridgeMeshSkinning,activateCharacterIK:bridgeActivateCharacterIK,addCharacterRigKeyframe:bridgeAddCharacterRigKeyframe,applyCharacterMotionPreset:bridgeApplyCharacterMotionPreset,
  setFilmRole:bridgeSetFilmRole,sortFilmStack:bridgeSortFilmStack,assembleCharacter:bridgeAssembleCharacter,controlCharacter:bridgeControlCharacter,flipSelected:bridgeFlipSelected,alignSelected:bridgeAlignSelected,addPoseKey:bridgeAddPoseKey,holdFrames:bridgeHoldFrames,applyClassicTween:bridgeApplyClassicTween,setLayerLock:bridgeSetLayerLock,setLayerOrder:bridgeSetLayerOrder,fillSelectedColor:bridgeFillSelectedColor,
  addCommunityAsset:bridgeAddCommunityAsset,animateCommunityImage:bridgeAnimateCommunityImage,
  selectLayer:bridgeSelectLayer,selectLayers:bridgeSelectLayers,addImageResource:bridgeAddImageResource,setLayerMask:bridgeSetLayerMask,removeLayerMask:bridgeRemoveLayerMask,renameLayer:bridgeRenameLayer,setLayerVisibility:bridgeSetLayerVisibility,
@@ -5796,6 +5811,7 @@ async function runAgentEditorAction(rawAction){
   case 'rotateBone':result=window.GeedHardwinBridge.rotateBone(action.args);break;
   case 'solveBoneIK':result=window.GeedHardwinBridge.solveBoneIK(action.args);break;
   case 'autoCutoutCharacter':result=await window.GeedHardwinBridge.autoCutoutCharacter();break;
+  case 'manualCharacterRig':result=window.GeedHardwinBridge.manualCharacterRig(action.args);break;
   case 'autoSkeleton':result=window.GeedHardwinBridge.autoSkeleton();break;
   case 'meshSkinning':result=window.GeedHardwinBridge.meshSkinning();break;
   case 'activateCharacterIK':result=window.GeedHardwinBridge.activateCharacterIK();break;
@@ -5866,6 +5882,7 @@ async function runAgentEditorAction(rawAction){
  else if(action.tool==='rotateBone')verified=after.bones.some(bone=>bone.id===action.args.boneId&&Math.abs(bone.rotation-action.args.rotation)<0.01&&bone.keyframes.includes(before.currentFrame));
  else if(action.tool==='solveBoneIK')verified=Array.isArray(result?.solvedBoneIds)&&result.solvedBoneIds.length>0&&after.bones.filter(bone=>result.solvedBoneIds.includes(bone.id)).every(bone=>bone.keyframes.includes(before.currentFrame));
  else if(action.tool==='autoCutoutCharacter')verified=result?.ok===true&&after.characterParts.filter(part=>part.groupId===result?.created?.groupId).length>=6&&after.characterParts.filter(part=>part.groupId===result?.created?.groupId).every(part=>part.landmarkCount>=29);
+ else if(action.tool==='manualCharacterRig')verified=after.characterRigs.some(rig=>rig.boneCount===11&&rig.partCount===6);
  else if(action.tool==='autoSkeleton')verified=after.characterRigs.some(rig=>rig.boneCount===11&&rig.partCount>=6);
  else if(action.tool==='meshSkinning')verified=after.characterRigs.some(rig=>rig.boneCount===11&&rig.meshCount===6);
  else if(action.tool==='activateCharacterIK')verified=result?.ok===true;
