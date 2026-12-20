@@ -4726,6 +4726,33 @@ async function consumePrivateMaterialHandoff(knownMaterials=null){
  }catch(error){prunePrivateMaterialObjectUrls();toast((error?.message||'Không thể đưa vật liệu cá nhân vào Edit.')+' Vật liệu vẫn được giữ để bạn có thể thử lại.')}
 }
 
+function bridgeApplyImageMotion(args={}){
+ const object=selected();if(!object||selectedIds.length!==1||object.type!=='image')throw new Error('Chọn đúng một layer ảnh trước khi tạo chuyển động.');
+ const presets=['dash-right','dash-left','rise','fall','spin','pulse','pop','fade-in','fade-out'];
+ if(!presets.includes(args.preset))throw new Error('Kiểu chuyển động ảnh không hợp lệ.');
+ const durationSeconds=Number(args.durationSeconds??1.2);
+ if(!Number.isFinite(durationSeconds)||durationSeconds<.1||durationSeconds>10)throw new Error('Thời lượng chuyển động phải từ 0,1 đến 10 giây.');
+ const result=applyImageMotionPreset(object,args.preset,durationSeconds);recordHistory();
+ return {ok:true,created:result,layerId:object.id,status:bridgeStatus()};
+}
+function bridgeConfigureSpriteSheet(args={}){
+ const object=selected();if(!object||selectedIds.length!==1||object.type!=='image')throw new Error('Chọn đúng một layer ảnh trước khi bật hoạt ảnh sprite.');
+ const columns=Number(args.columns),rows=Number(args.rows),frameCount=Number(args.frameCount),fps=Number(args.fps),startFrame=Number(args.startFrame??frame);
+ const playback=String(args.playback||'loop');
+ if(!Number.isInteger(columns)||columns<1||columns>64||!Number.isInteger(rows)||rows<1||rows>64)throw new Error('Số cột và hàng sprite phải từ 1 đến 64.');
+ if(columns*rows<2||!Number.isInteger(frameCount)||frameCount<2||frameCount>columns*rows)throw new Error('Số khung hình phải từ 2 đến tổng số ô của sprite sheet.');
+ if(!Number.isInteger(fps)||fps<1||fps>60)throw new Error('FPS sprite phải từ 1 đến 60.');
+ if(!Number.isInteger(startFrame)||startFrame<0||startFrame>MAX)throw new Error('Frame bắt đầu nằm ngoài timeline.');
+ if(!['loop','pingpong','once'].includes(playback))throw new Error('Chế độ phát sprite không hợp lệ.');
+ configureSpriteSheet(object,{columns,rows,frameCount,fps,startFrame,playback});recordHistory();
+ return {ok:true,layerId:object.id,spriteSheet:{...object.spriteSheet},status:bridgeStatus()};
+}
+function bridgeDisableSpriteSheetAnimation(){
+ const object=selected();if(!object||selectedIds.length!==1||object.type!=='image')throw new Error('Chọn đúng một layer ảnh trước khi tắt hoạt ảnh sprite.');
+ if(!object.spriteSheet?.enabled)throw new Error('Layer ảnh đang không bật hoạt ảnh sprite.');
+ disableSpriteSheetAnimation(object);recordHistory();
+ return {ok:true,layerId:object.id,spriteSheet:null,status:bridgeStatus()};
+}
 function bridgeAnimateCommunityImage(args={}){
  if(symbolEditId)throw new Error('Hãy thoát chế độ chỉnh sửa MovieClip trước khi tạo chuyển động.');
  const assetId=String(args.assetId||'');
@@ -5017,7 +5044,7 @@ window["GeedHardwinBridge"] = Object.freeze({
  selectLayer:bridgeSelectLayer,selectLayers:bridgeSelectLayers,addImageResource:bridgeAddImageResource,setLayerMask:bridgeSetLayerMask,removeLayerMask:bridgeRemoveLayerMask,renameLayer:bridgeRenameLayer,setLayerVisibility:bridgeSetLayerVisibility,
  duplicateSelected:bridgeDuplicateSelected,moveLayer:bridgeMoveLayer,transformSelected:bridgeTransformSelected,
  groupSelected:bridgeGroupSelected,ungroupSelected:bridgeUngroupSelected,addKeyframe:bridgeAddKeyframe,
- imageEditorAction:bridgeImageEditorAction,createText:bridgeCreateText,setObjectParent:bridgeSetObjectParent,setObjectPivot:bridgeSetObjectPivot,reconnectBone:bridgeReconnectBone,mergeSelectedImages:bridgeMergeSelectedImages,createVectorPath:bridgeCreateVectorPath,editVectorPoints:bridgeEditVectorPoints,createFaceRig:bridgeCreateFaceRig,controlFaceRig:bridgeControlFaceRig,setTimeline:bridgeSetTimeline,setTimelineZoom:bridgeSetTimelineZoom,setViewportZoom:bridgeSetViewportZoom,setPlaybackOptions:bridgeSetPlaybackOptions,manageSymbol:bridgeManageSymbol,cropSelectedImage:bridgeCropSelectedImage,addPrivateMaterial:bridgeAddPrivateMaterial,setSelectedProperties:bridgeSetSelectedProperties,setCamera:bridgeSetCamera,manageScene:bridgeManageScene,setWorkArea:bridgeSetWorkArea,setExposure:bridgeSetExposure,exportVideoPreview:bridgeExportVideoPreview,exportStill:bridgeExportStill,exportGif:bridgeExportGif,exportPngSequence:bridgeExportPngSequence,undo:bridgeUndo,redo:bridgeRedo,
+ imageEditorAction:bridgeImageEditorAction,createText:bridgeCreateText,setObjectParent:bridgeSetObjectParent,setObjectPivot:bridgeSetObjectPivot,reconnectBone:bridgeReconnectBone,mergeSelectedImages:bridgeMergeSelectedImages,createVectorPath:bridgeCreateVectorPath,editVectorPoints:bridgeEditVectorPoints,applyImageMotion:bridgeApplyImageMotion,configureSpriteSheet:bridgeConfigureSpriteSheet,disableSpriteSheetAnimation:bridgeDisableSpriteSheetAnimation,createFaceRig:bridgeCreateFaceRig,controlFaceRig:bridgeControlFaceRig,setTimeline:bridgeSetTimeline,setTimelineZoom:bridgeSetTimelineZoom,setViewportZoom:bridgeSetViewportZoom,setPlaybackOptions:bridgeSetPlaybackOptions,manageSymbol:bridgeManageSymbol,cropSelectedImage:bridgeCropSelectedImage,addPrivateMaterial:bridgeAddPrivateMaterial,setSelectedProperties:bridgeSetSelectedProperties,setCamera:bridgeSetCamera,manageScene:bridgeManageScene,setWorkArea:bridgeSetWorkArea,setExposure:bridgeSetExposure,exportVideoPreview:bridgeExportVideoPreview,exportStill:bridgeExportStill,exportGif:bridgeExportGif,exportPngSequence:bridgeExportPngSequence,undo:bridgeUndo,redo:bridgeRedo,
  play:bridgePlay,stop:bridgeStop,setFrame:bridgeSetFrame,deleteSelected:bridgeDeleteSelected,exportVideo:bridgeExport,
  executeAgentAction:runAgentEditorAction,getAgentSnapshot:agentSnapshot
 });
@@ -5407,6 +5434,20 @@ function validateBrowserAgentAction(action){
    const assetId=text('assetId',80,true);if(!/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(assetId))throw new Error('Mã vật liệu cộng đồng không hợp lệ.');
    return {tool:action.tool,args:{assetId}};
   }
+  case 'applyImageMotion':{
+   if(agentSnapshot().selected?.type!=='image')throw new Error('Chọn một layer ảnh trước khi tạo chuyển động.');
+   const preset=text('preset',24,true);if(!['dash-right','dash-left','rise','fall','spin','pulse','pop','fade-in','fade-out'].includes(preset))throw new Error('Kiểu chuyển động ảnh không hợp lệ.');
+   const durationSeconds=number('durationSeconds',.1,10);return {tool:action.tool,args:{preset,durationSeconds:durationSeconds===undefined?1.2:durationSeconds}};
+  }
+  case 'configureSpriteSheet':{
+   if(agentSnapshot().selected?.type!=='image')throw new Error('Chọn một layer ảnh trước khi bật hoạt ảnh sprite.');
+   const clean={};for(const [key,min,max] of [['columns',1,64],['rows',1,64],['frameCount',2,4096],['fps',1,60],['startFrame',0,7199]]){const value=number(key,min,max);if(value!==undefined){if(!Number.isInteger(value))throw new Error(key+' phải là số nguyên.');clean[key]=value;}}
+   if(clean.columns===undefined||clean.rows===undefined||clean.frameCount===undefined||clean.fps===undefined)throw new Error('Cần columns, rows, frameCount và fps cho sprite sheet.');
+   if(clean.columns*clean.rows<2||clean.frameCount>clean.columns*clean.rows)throw new Error('Số khung hình phải từ 2 đến tổng số ô của sprite sheet.');
+   clean.playback=args.playback===undefined?'loop':text('playback',16,true);if(!['loop','pingpong','once'].includes(clean.playback))throw new Error('Chế độ phát sprite không hợp lệ.');
+   return {tool:action.tool,args:clean};
+  }
+  case 'disableSpriteSheetAnimation':if(agentSnapshot().selected?.type!=='image')throw new Error('Chọn một layer ảnh trước khi tắt hoạt ảnh sprite.');return {tool:action.tool,args:{}};
   case 'animateCommunityImage':{
    const assetId=text('assetId',80,true);if(!/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(assetId))throw new Error('Mã vật liệu cộng đồng không hợp lệ.');
    const clean={assetId,durationSeconds:number('durationSeconds',1,60,true),toX:number('toX',0,1280,true),toY:number('toY',0,720,true)};
@@ -5519,6 +5560,9 @@ async function runAgentEditorAction(rawAction){
   case 'applyCharacterMotionPreset':result=window.GeedHardwinBridge.applyCharacterMotionPreset(action.args);break;
   case 'addCommunityAsset':result=await window.GeedHardwinBridge.addCommunityAsset(action.args);break;
   case 'animateCommunityImage':result=window.GeedHardwinBridge.animateCommunityImage(action.args);break;
+  case 'applyImageMotion':result=window.GeedHardwinBridge.applyImageMotion(action.args);break;
+  case 'configureSpriteSheet':result=window.GeedHardwinBridge.configureSpriteSheet(action.args);break;
+  case 'disableSpriteSheetAnimation':result=window.GeedHardwinBridge.disableSpriteSheetAnimation();break;
   case 'addPrivateMaterial':result=await window.GeedHardwinBridge.addPrivateMaterial(action.args);break;
   case 'setSelectedProperties':result=window.GeedHardwinBridge.setSelectedProperties(action.args);break;
   case 'setCamera':result=window.GeedHardwinBridge.setCamera(action.args);break;
@@ -5586,6 +5630,9 @@ async function runAgentEditorAction(rawAction){
  else if(action.tool==='applyCharacterMotionPreset')verified=result?.ok===true&&after.characterRigs.some(rig=>rig.boneIds.length===11&&rig.boneIds.every(id=>after.bones.some(bone=>bone.id===id&&result.keyframes.every(keyframe=>bone.keyframes.includes(keyframe)))));
  else if(action.tool==='createVectorPath')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='path'&&result?.created?.pointCount===action.args.points.length;
  else if(action.tool==='editVectorPoints')verified=result?.ok===true&&after.selected?.id===action.args.layerId&&after.selected?.type==='path'&&Number.isInteger(result.pointCount)&&result.pointCount>=2&&result.pointCount<=500;
+ else if(action.tool==='applyImageMotion')verified=result?.ok===true&&after.selected?.id===result.layerId&&after.selected?.type==='image'&&result.created?.durationFrames>=2;
+ else if(action.tool==='configureSpriteSheet')verified=result?.ok===true&&after.selected?.id===result.layerId&&after.selected?.type==='image'&&result.spriteSheet?.enabled===true;
+ else if(action.tool==='disableSpriteSheetAnimation')verified=result?.ok===true&&after.selected?.id===result.layerId&&after.selected?.type==='image'&&!after.selectedProperties?.spriteSheet?.enabled;
  else if(action.tool==='createFaceRig')verified=after.layerCount===before.layerCount+1&&after.selected?.type==='face'&&result?.created?.parentId===before.selected?.id;
  else if(action.tool==='controlFaceRig')verified=result?.ok===true&&after.selected?.type==='face';
  else if(action.tool==='imageEditorAction')verified=result?.ok===true;
