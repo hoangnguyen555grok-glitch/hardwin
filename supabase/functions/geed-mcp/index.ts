@@ -356,6 +356,55 @@ function createServer(req: Request, supabase: any, user: any) {
     }
   );
 
+
+  server.registerTool("search_my_materials", {
+    title: "Search my Notion materials",
+    description: "Search the signed-in user's private GEED/Notion material library by name, type, role or tags. Returns material IDs and editing eligibility so you can choose an image, audio, voiceover, music or sound effect and insert it with insert_materials_into_studio. This never exposes another user's private records.",
+    inputSchema: z.object({
+      query: z.string().max(120).optional().default(""),
+      type: z.enum(["Video", "Hình ảnh", "Âm thanh", "Giọng đọc", "Nhạc", "Hiệu ứng âm thanh", "Font", "Texture", "Mô hình 3D", "Preset", "Khác"]).optional(),
+      limit: z.number().int().min(1).max(50).optional().default(20)
+    }),
+    annotations: { readOnlyHint: true, openWorldHint: false }
+  }, async ({ query, type, limit }) => {
+    const authorization = req.headers.get("authorization") || "";
+    const response = await fetch(GEED_URL + "/api/materials", {
+      headers: { authorization, accept: "application/json" },
+      signal: AbortSignal.timeout(18_000)
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Could not load your GEED materials.");
+    const items = Array.isArray(payload.items) ? payload.items : [];
+    const needle = query.trim().toLocaleLowerCase("vi");
+    const matches = items.filter((item: any) => {
+      const typeMatch = !type || item.type === type;
+      const searchable = [item.name, item.type, item.format, item.note, ...(item.roles || []), ...(item.tags || [])].join(" ").toLocaleLowerCase("vi");
+      return typeMatch && (!needle || searchable.includes(needle));
+    }).slice(0, limit).map((item: any) => ({
+      id: item.id, name: item.name, type: item.type, roles: item.roles || [],
+      format: item.format || null, tags: item.tags || [], license: item.license || null,
+      hasPreview: Boolean(item.previewUrl), hasSourceFile: Boolean(item.fileUrl),
+      canInsertIntoStudio: ["Hình ảnh", "Texture", "Âm thanh", "Nhạc", "Giọng đọc", "Hiệu ứng âm thanh"].includes(item.type) && Boolean(item.previewUrl || item.fileUrl),
+      note: item.note || null
+    }));
+    return textResult({ notionAvailable: payload.notionAvailable !== false, count: matches.length, items: matches, nextCursor: payload.nextCursor || null });
+  });
+
+  server.registerTool("get_editor_capabilities", {
+    title: "Get GEED Studio capabilities",
+    description: "Read supported operations and workflow guidance before planning a complex edit or choosing tools.",
+    inputSchema: z.object({}),
+    annotations: { readOnlyHint: true, openWorldHint: false }
+  }, async () => textResult({
+    stage: ["create objects and text", "select one/many layers", "transform, duplicate, group, align, flip, fill, delete with confirmation"],
+    imageEditing: ["crop", "brightness/contrast/saturation/blur/glow", "opacity/blend modes", "layer masks", "character cutout", "undo/redo"],
+    animation: ["bones and IK", "character motion presets", "keyframes and pose keys", "classic tween", "exposure sheet", "FPS and duration", "onion skin", "MovieClip symbols", "camera and scenes"],
+    materials: ["private Notion materials", "approved community images and audio", "project Resource Library images", "search_my_materials", "search_community_assets"],
+    audio: ["YouTube URL or video ID as embedded timeline track", "direct public HTTPS audio URL as linked timeline track", "private Notion voice/music/sound-effect material", "approved community audio", "split selected audio clip at playhead", "volume, start frame, in/out frames", "synchronized playback"],
+    export: ["still image", "animated GIF", "PNG sequence", "video preview"],
+    limitations: ["YouTube tracks are embedded references, not downloaded audio files", "external audio URLs must be publicly reachable HTTPS media URLs", "waveform editing, multitrack mixing/mastering, and MCP-generated TTS are not currently implemented", "browser must remain open and signed in"],
+    recommendedFlow: ["get_editor_status", "get_editor_visual_preview when visual context matters", "search_my_materials or search_community_assets", "insert_materials_into_studio", "edit with focused tools", "verify with get_editor_status and get_editor_visual_preview"]
+  }));
   server.registerTool(
     "get_private_materials",
     {
