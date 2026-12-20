@@ -777,7 +777,10 @@ test('SRT and VTT cues generate Vietnamese visemes at the voice track timeline o
 });
 
 test('YouTube audio timeline position applies source offset, fades, and exact clip bounds', () => {
-  const source = sourceFunction('youtubeAudioPlaybackPosition', 'captureYouTubeTabAudio');
+  const start = html.indexOf('function youtubeAudioPlaybackPosition(');
+  const end = html.indexOf('\\nasync function captureYouTubeTabAudio(', start);
+  assert.ok(start >= 0 && end > start, 'YouTube audio timeline helper exists');
+  const source = html.slice(start, end);
   const track = {
     type: 'audio', youtubeVideoId: 'abcdefghijk', audioStartFrame: 120,
     outFrame: 300, audioOffsetFrame: 60, fadeInFrames: 30,
