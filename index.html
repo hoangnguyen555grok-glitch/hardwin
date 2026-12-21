@@ -842,7 +842,7 @@ function setStagePreset(preset,record=true){
  for(const symbol of symbolLibrary||[]){if(Number.isFinite(Number(symbol.width)))symbol.width*=scale;if(Number.isFinite(Number(symbol.height)))symbol.height*=scale;(symbol.objects||[]).forEach(object=>scaleStageObject(object,oldWidth,oldHeight,next.width,next.height,scale,true))}
  W=next.width;H=next.height;stagePreset=preset;syncStudioUI();if(record&&appReady){renderAll();toast('Đã đổi sân khấu · '+next.label+' · nội dung được thu/phóng giữ tỷ lệ')}return true;
 }
-function setStudioMode(mode,record=true){if(!['short','film'].includes(mode))return false;studioMode=mode;setStagePreset(mode==='short'?'portrait':'landscape',false);syncStudioUI();if(record&&appReady){renderAll();toast(mode==='short'?'Short Studio · sân khấu 9:16 · ưu tiên nhịp dựng nhanh':'Film Studio · sân khấu 16:9 · ưu tiên nhiều cảnh và phim dài')}return true;}
+function setStudioMode(mode,record=true){if(!['short','film'].includes(mode))return false;pause();while(symbolEditId)exitSymbolEdit();studioMode=mode;setStagePreset(mode==='short'?'portrait':'landscape',false);syncStudioUI();if(record&&appReady){renderAll();toast(mode==='short'?'Đã chuyển sang Xưởng phim ngắn · khung dọc 9:16':'Đã chuyển sang Hãng phim · khung ngang 16:9')}return true;}
 
 
 window.GeedHardwinCommunityCatalog=[];
