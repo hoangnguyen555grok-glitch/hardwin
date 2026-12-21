@@ -567,7 +567,7 @@ body{display:flex;flex-direction:column}
     <div class="section"><div class="sectiontitle">Symbol library <span class="smallmuted" id="symbolCount">0</span></div><div style="display:flex;gap:6px"><select id="symbolSelect" style="min-width:0;flex:1;background:#111720;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px"><option value="">No symbols</option></select><button id="insertSymbol" title="Insert symbol">＋</button></div></div><div class="section"><div class="sectiontitle">Resource library <span class="smallmuted" id="resourceCount">0</span></div><div class="resource-tools"><button id="importLibraryImage">＋ Image</button><button id="importLibraryFont">＋ Font</button></div><input id="libraryImageInput" type="file" accept="image/*" hidden/><input id="libraryFontInput" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden/><div id="resourceLibraryList"></div><div class="resource-note">Images and fonts are embedded in the project file and can be reused across scenes. Fonts in use cannot be removed.</div></div>
     <div class="section">
       <div class="sectiontitle">Scenes</div>
-      <div style="display:flex;align-items:center;gap:7px"><select id="sceneSelect" aria-label="Choose scene" style="max-width:135px;background:#111720;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px"></select><button id="addScene" style="margin-left:auto;padding:6px 9px">＋ New</button></div>
+      <div style="display:flex;align-items:center;gap:7px"><select id="sceneSelect" aria-label="Choose scene" style="display:none"></select><button id="addScene" style="margin-left:auto;padding:6px 9px">＋ New</button></div><div id="sceneTabs" role="tablist" aria-label="Các cảnh" style="display:flex;gap:6px;overflow-x:auto;padding:7px 1px 3px;min-width:0"></div>
       <div style="display:flex;gap:6px;margin-top:8px"><input id="sceneRename" aria-label="Scene name" placeholder="Scene name" style="min-width:0;flex:1;background:#111720;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px"><button id="renameScene">Rename</button></div>
       <div style="display:flex;gap:6px;margin-top:6px"><button id="duplicateScene" style="flex:1">Duplicate</button><button id="deleteScene" style="flex:1">Delete</button></div>
     </div>
@@ -3103,7 +3103,29 @@ $('onionPrevOpacity').oninput=e=>{onionPrevOpacity=Math.max(.05,Math.min(.5,Numb
 $('onionNextOpacity').oninput=e=>{onionNextOpacity=Math.max(.05,Math.min(.5,Number(e.target.value)/100));draw()};
 $('onionSelectedOnly').onchange=e=>{onionSelectedOnly=e.target.checked;draw()};$('frameModeBtn').onclick=()=>{frameByFrame=!frameByFrame;$('frameModeBtn').textContent='Frame-by-frame: '+(frameByFrame?'ON':'OFF');$('frameModeBtn').classList.toggle('active',frameByFrame);$('stageHint').textContent=frameByFrame?'Frame-by-frame ON · New drawings last one frame':'Select and drag objects · Add keyframes to animate';toast(frameByFrame?'Frame-by-frame drawing enabled':'Frame-by-frame drawing disabled')};
 function duplicateArtworkToNextFrame(){if(frame>=MAX){toast('You are already at the last frame');return}const originals=objects().filter(o=>o.type!=='audio'&&o.visible!==false&&frame>=(o.inFrame??0)&&frame<=(o.outFrame??MAX));if(!originals.length){toast('No visible artwork to duplicate at this frame');return}const idMap=new Map(originals.map(o=>[o.id,uid()])),groupMap=new Map(),copies=originals.map(o=>{const copy=JSON.parse(JSON.stringify({...o,img:undefined})),state=stateAt(o,frame);copy.id=idMap.get(o.id);copy.name=o.name+' · frame '+(frame+2);Object.assign(copy,state);copy.inFrame=frame+1;copy.outFrame=frame+1;copy.keys=[{frame:frame+1,state,easing:easingAt(o,frame)}];copy.img=null;if(o.groupId){if(!groupMap.has(o.groupId))groupMap.set(o.groupId,'grp-'+(nextGroupId++));copy.groupId=groupMap.get(o.groupId)}if(rawMaskEntries(copy).length)setObjectMaskStack(copy,rawMaskEntries(copy).map(entry=>({...entry,id:idMap.get(entry.id)||entry.id})));if(copy.parentId)copy.parentId=idMap.get(copy.parentId)||copy.parentId;if(copy.type==='image'&&copy.dataUrl){const im=new Image();im.onload=()=>draw();im.src=copy.dataUrl;copy.img=im}return copy});objects().push(...copies);selectedIds=copies.map(o=>o.id);selectedId=selectedIds[selectedIds.length-1]||null;setFrame(frame+1);renderAll();toast(copies.length+' artwork layer(s) copied to next frame')}
-function renderScenePicker(){const el=$('sceneSelect');if(!el)return;el.innerHTML='';scenes.forEach((sc,i)=>{const op=document.createElement('option');op.value=String(i);op.textContent=sc.name;el.appendChild(op)});el.value=String(sceneIndex);$('sceneRename').value=scene().name}
+function renderScenePicker(){
+ const el=$('sceneSelect'),tabs=$('sceneTabs');if(!el)return;
+ el.innerHTML='';
+ scenes.forEach((sc,i)=>{const op=document.createElement('option');op.value=String(i);op.textContent=sc.name;el.appendChild(op)});
+ el.value=String(sceneIndex);$('sceneRename').value=scene().name;
+ if(!tabs)return;tabs.replaceChildren();
+ scenes.forEach((sc,i)=>{
+  const tab=document.createElement('div');tab.style.cssText='display:flex;align-items:center;flex:0 0 auto;max-width:100%;border:1px solid '+(i===sceneIndex?'var(--accent,#79a9ff)':'var(--line)')+';border-radius:8px;background:'+(i===sceneIndex?'rgba(121,169,255,.12)':'#111720');
+  const select=document.createElement('button');select.type='button';select.textContent=sc.name||('Scene '+(i+1));select.title='Chọn cảnh '+(sc.name||i+1);select.setAttribute('role','tab');select.setAttribute('aria-selected',String(i===sceneIndex));select.style.cssText='min-width:0;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:transparent;border:0;padding:7px 9px;color:var(--text);font-size:12px';select.onclick=()=>{sceneIndex=i;activateSceneTimeline();selectOne(null);pause();setFrame(0);renderAll()};
+  const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.title=scenes.length<=1?'Phải giữ lại ít nhất một cảnh':'Xóa cảnh '+(sc.name||i+1);remove.setAttribute('aria-label',remove.title);remove.disabled=scenes.length<=1;remove.style.cssText='flex:0 0 26px;width:26px;height:28px;padding:0;border:0;border-left:1px solid var(--line);border-radius:0 7px 7px 0;background:transparent;color:var(--muted);font-size:17px';remove.onclick=()=>deleteSceneAt(i);
+  tab.append(select,remove);tabs.appendChild(tab);
+ });
+}
+function deleteSceneAt(index){
+ if(scenes.length<=1){toast('Dự án phải giữ ít nhất một scene.');return false}
+ if(!Number.isInteger(index)||index<0||index>=scenes.length)return false;
+ const name=scenes[index].name||('Scene '+(index+1));
+ if(!window.confirm('Xóa cảnh “'+name+'” cùng toàn bộ layer bên trong?'))return false;
+ scenes.splice(index,1);
+ if(sceneIndex>index)sceneIndex--;
+ else if(sceneIndex===index)sceneIndex=Math.min(index,scenes.length-1);
+ activateSceneTimeline();selectOne(null);pause();setFrame(0);renderAll();toast('Đã xóa cảnh '+name);return true;
+}
 function symbolPickerFrame(instance,parentFrame,def){
  const duration=Math.max(1,Number(def.duration)||FPS),keys=[...(instance.framePickerKeys||[])].filter(k=>Number.isFinite(k.frame)&&k.frame<=parentFrame).sort((a,b)=>a.frame-b.frame);
  const key=keys.length?keys[keys.length-1]:null,value=key?key.symbolFrame:(instance.symbolFrame??0);
@@ -3194,10 +3216,14 @@ function renderResourceLibrary(){
   const row=document.createElement('div');row.className='resource-row';const preview=document.createElement('img');preview.loading='lazy';preview.decoding='async';preview.src=asset.externalUrl||asset.dataUrl||'';preview.alt='';
   const name=document.createElement('span');name.className='resource-name';name.textContent=asset.name;name.title=asset.name;
   const add=document.createElement('button');add.textContent='Add';add.onclick=()=>addImageResourceToStage(asset);
-  const remove=document.createElement('button');remove.textContent='×';remove.onclick=()=>{
-  const used=[...scenes.flatMap(sc=>sc.objects||[]),...symbolLibrary.flatMap(def=>def.objects||[])].some(object=>object.type==='image'&&String(object.assetId||'')===String(asset.id));
-  if(used){toast('Không thể xóa tài nguyên đang được layer sử dụng. Hãy thay hoặc xóa layer trước.');return}
-  resourceLibrary.images=resourceLibrary.images.filter(item=>item.id!==asset.id);renderResourceLibrary();recordHistory()
+  const remove=document.createElement('button');remove.textContent='×';remove.title='Gỡ khỏi thư viện tài nguyên';remove.setAttribute('aria-label','Gỡ '+asset.name+' khỏi thư viện');remove.onclick=()=>{
+  const linked=[...scenes.flatMap(sc=>sc.objects||[]),...symbolLibrary.flatMap(def=>def.objects||[])].filter(object=>object.type==='image'&&String(object.assetId||'')===String(asset.id));
+  const source=asset.externalUrl||asset.dataUrl;
+  if(linked.some(object=>!object.dataUrl&&!object.externalUrl)&&!source){toast('Không thể gỡ: ảnh đang dùng không còn nguồn dự phòng.');return}
+  if(!window.confirm('Gỡ “'+asset.name+'” khỏi Resource Library? Các ảnh đã đặt trên sân khấu sẽ được giữ nguyên. Tài nguyên gốc trong kho cộng đồng không bị xóa.'))return;
+  linked.forEach(object=>{if(!object.dataUrl&&!object.externalUrl)object.dataUrl=source});
+  resourceLibrary.images=resourceLibrary.images.filter(item=>item.id!==asset.id);renderResourceLibrary();renderAll();recordHistory();
+  toast('Đã gỡ khỏi thư viện; các layer đang dùng ảnh vẫn được giữ nguyên.');
  };
   row.append(preview,name,add,remove);list.appendChild(row);
  });
@@ -3824,7 +3850,7 @@ $('loopPlayback').onclick=()=>{loopPlayback=!loopPlayback;$('loopPlayback').text
 $('addScene').onclick=()=>{scenes.push({name:'Scene '+String(scenes.length+1).padStart(2,'0'),objects:[],camera:defaultCamera(),workArea:{start:0,end:MAX}});sceneIndex=scenes.length-1;selectOne(null);pause();setFrame(0);renderAll();toast('New scene created')};
 $('renameScene').onclick=()=>{const name=$('sceneRename').value.trim();if(!name){toast('Enter a scene name');return}scene().name=name;renderAll();toast('Scene renamed')};
 $('duplicateScene').onclick=()=>{const clone=JSON.parse(JSON.stringify(scene()));clone.name=scene().name+' copy';const idMap=new Map(clone.objects.map(o=>[o.id,uid()]));clone.objects=clone.objects.map(o=>{const copy={...o,id:idMap.get(o.id),img:null,parentId:idMap.get(o.parentId)||o.parentId};const stack=rawMaskEntries(o).map(entry=>({...entry,id:idMap.get(entry.id)||entry.id}));if(stack.length)setObjectMaskStack(copy,stack);return copy});scenes.splice(sceneIndex+1,0,clone);sceneIndex++;selectOne(null);hydrateImages();renderAll();toast('Scene duplicated')};
-$('deleteScene').onclick=()=>{if(scenes.length<=1){toast('A project must keep at least one scene');return}scenes.splice(sceneIndex,1);sceneIndex=Math.max(0,Math.min(sceneIndex,scenes.length-1));selectOne(null);pause();setFrame(0);renderAll();toast('Scene deleted')};
+$('deleteScene').onclick=()=>deleteSceneAt(sceneIndex);
 document.querySelectorAll('[data-studio-mode]').forEach(button=>button.addEventListener('click',()=>setStudioMode(button.dataset.studioMode)));
 $('bearWorkshopStart').addEventListener('click',()=>{$('aiBridgePanel').hidden=false;$('aiBridgeInput').value='Kiểm tra nhân vật gấu đang chọn và hướng dẫn từng bước để tạo nhân vật hoạt hình có thể rig. Nếu công cụ nhận diện dáng người không phù hợp với ảnh gấu, hãy dừng, giữ nguyên ảnh nguồn và dùng các phần ảnh PNG đã tách hoặc rig thủ công; tuyệt đối không báo thành công giả. Sau đó tạo skeleton/mesh/IK phù hợp và kiểm tra chuyển động đứng, đi, vẫy tay.';$('aiScriptInput').value='Nhân vật gấu hoạt hình chính của series. Giữ nguyên màu lông, tỷ lệ đầu-thân, mõm, mắt, quần áo và phụ kiện giữa tất cả cảnh.';$('aiBridgeInput').focus()});
 $('bearManualRig').addEventListener('click',()=>{$('aiBridgePanel').hidden=false;$('aiBridgeInput').value='Tôi đã nhập các layer PNG trong suốt đã tách riêng cho đầu, thân, tay trái/phải và chân trái/phải của nhân vật gấu. Hãy kiểm tra danh sách layer trước; không dùng Auto Cutout hoặc MediaPipe. Chọn đúng các phần có sẵn, phân vai character, nhóm nhân vật, sau đó dựng một rig xương thủ công theo vị trí khớp hợp lý. Gắn từng phần ảnh vào xương phù hợp bằng parentId/pivot, thêm keyframe cho tư thế đứng và vẫy tay, rồi xác minh từng bước. Nếu thiếu phần ảnh hoặc không xác định được lớp nào là bộ phận nào, dừng và hỏi đúng một câu; không tự đoán ID.';$('aiScriptInput').value='Nhân vật gấu phải giữ đúng màu lông, tỷ lệ đầu-thân, mắt, mõm, trang phục và phụ kiện trong mọi cảnh.';$('aiBridgeInput').focus()});
