@@ -53,3 +53,24 @@ test('does not guess an image preview from an original archive or project file U
     fileUrl: 'https://cdn.example.com/project.fla'
   }), null);
 });
+
+
+test('accepts extensionless preview and direct-download links as image candidates', () => {
+  assert.equal(getMaterialPreviewKind({
+    type: 'Khác',
+    previewUrl: 'https://cdn.example.com/material/preview?id=123'
+  }), 'image');
+  assert.equal(getMaterialPreviewKind({
+    type: 'Khác',
+    fileUrl: 'https://cdn.example.com/material/download?id=123'
+  }), 'image');
+});
+
+test('does not offer native project files or archives as stage images', () => {
+  for (const extension of ['fla', 'moho', 'zip', 'rar', '7z', 'psd', 'pdf']) {
+    assert.equal(getMaterialPreviewKind({
+      type: 'Khác',
+      fileUrl: 'https://cdn.example.com/material/source.' + extension
+    }), null);
+  }
+});

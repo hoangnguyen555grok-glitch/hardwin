@@ -885,7 +885,17 @@ function normalizeWorkArea(value,max=MAX){
  if(start>end)[start,end]=[end,start];
  return {start,end};
 }
-function activeWorkArea(){return symbolEditId?{start:0,end:MAX}:normalizeWorkArea(scene().workArea,MAX)}
+function activeWorkArea(){
+ if(symbolEditId)return {start:0,end:Math.max(1,MAX)};
+ const area=normalizeWorkArea(scene().workArea,MAX);
+ // Old projects can contain a collapsed 0–0 work area. That makes playback
+ // stop immediately even when the scene duration is valid.
+ if(area.end<=area.start){
+  scene().workArea={start:0,end:MAX};
+  return {start:0,end:MAX};
+ }
+ return area;
+}
 function setWorkAreaBoundary(edge){
  if(symbolEditId)return;
  pause();
@@ -3066,7 +3076,7 @@ function renderTimeline(){const names=$('trackNames'),tracks=$('tracks'),ruler=$
  ruler.innerHTML='';const rulerDuration=currentTimelineDuration(),rulerStep=rulerDuration<=12?1:rulerDuration<=30?5:10,rulerWork=activeWorkArea(),rulerBand=document.createElement('div');rulerBand.className='work-area-ruler';rulerBand.style.left=(rulerWork.start/Math.max(1,MAX)*100)+'%';rulerBand.style.width=((rulerWork.end-rulerWork.start)/Math.max(1,MAX)*100)+'%';ruler.appendChild(rulerBand);for(let i=0;i<=rulerDuration;i+=rulerStep){const n=document.createElement('span');n.className='rulernum';n.style.left=(i/rulerDuration*100)+'%';n.textContent=i+'s';ruler.appendChild(n)}
  $('timelineZoomRange').value=timelineZoom;$('timelineZoomValue').textContent=timelineZoom.toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'×';updatePlayhead();const symbolKeys=objects().reduce((n,o)=>n+(o.framePickerKeys||[]).length,0),nkeys=objects().reduce((n,o)=>n+o.keys.length,0)+cameraKeys.length+symbolKeys;$('keyframeCount').textContent=nkeys+' keyframes';renderExposureSheet();}
 $('timelineZoomRange').oninput=e=>{timelineZoom=Math.max(1,Math.min(8,Number(e.target.value)||1));renderTimeline()};$('timelineZoomOut').onclick=()=>{timelineZoom=Math.max(1,Math.round((timelineZoom-.25)*100)/100);renderTimeline()};$('timelineZoomIn').onclick=()=>{timelineZoom=Math.min(8,Math.round((timelineZoom+.25)*100)/100);renderTimeline()};$('timelineZoomReset').onclick=()=>{timelineZoom=1;renderTimeline();$('rulerArea').scrollLeft=0};
-function updatePlayhead(){const p=$('playhead');if(p)p.style.left=(frame/Math.max(1,MAX)*100)+'%';$('timecode').textContent=formatTime(frame);$('frameRange').max=MAX;$('frameRange').value=frame;$('timelineMeta').textContent=FPS+' FPS · '+currentTimelineDuration().toFixed(2)+' seconds'+(symbolEditId?' · MovieClip':'')}
+function updatePlayhead(){const p=$('playhead');if(p)p.style.left=(frame/Math.max(1,MAX)*100)+'%';$('timecode').textContent=formatTime(frame)+' / '+formatTime(MAX);$('frameRange').max=MAX;$('frameRange').value=frame;$('timelineMeta').textContent=FPS+' FPS · '+currentTimelineDuration().toFixed(2)+' seconds'+(symbolEditId?' · MovieClip':'')}
 function formatTime(f){const sec=f/FPS;const mm=Math.floor(sec/60),ss=Math.floor(sec%60),ff=Math.floor((sec%1)*FPS);return [mm,ss,ff].map(x=>String(x).padStart(2,'0')).join(':')}
 function formatMediaTime(seconds){const cs=Math.max(0,Math.round((Number(seconds)||0)*100)),minutes=Math.floor(cs/6000),whole=Math.floor(cs/100)%60,fraction=cs%100;return String(minutes).padStart(2,'0')+':'+String(whole).padStart(2,'0')+'.'+String(fraction).padStart(2,'0')}
 function parseMediaTime(value){const raw=String(value??'').trim();if(!raw)return 0;if(raw.includes(':')){const parts=raw.split(':');if(parts.length!==2)return NaN;const minutes=Number(parts[0]),seconds=Number(parts[1]);return Number.isFinite(minutes)&&Number.isFinite(seconds)&&minutes>=0&&seconds>=0&&seconds<60?minutes*60+seconds:NaN}return Number(raw)}
@@ -3081,7 +3091,10 @@ function setTimelineSettings(nextFps,nextDuration){
   const oldDuration=sceneDurationSeconds(sc),oldMax=oldFps*oldDuration;
   const newDuration=sc===activeScene?activeDuration:oldDuration,newMax=FPS*newDuration;
   const priorArea=normalizeWorkArea(sc.workArea,oldMax);sc.durationSeconds=newDuration;
-  sc.workArea=normalizeWorkArea({start:Math.round(priorArea.start/oldFps*FPS),end:priorArea.end===oldMax?newMax:Math.min(newMax,Math.round(priorArea.end/oldFps*FPS))},newMax);
+  // Never carry a zero-length work area into a resized timeline.
+  sc.workArea=priorArea.end<=priorArea.start
+   ?{start:0,end:newMax}
+   :normalizeWorkArea({start:Math.round(priorArea.start/oldFps*FPS),end:priorArea.end===oldMax?newMax:Math.min(newMax,Math.round(priorArea.end/oldFps*FPS))},newMax);
   if(sc.camera?.keys)sc.camera.keys=sc.camera.keys.map(k=>({...k,frame:Math.round(k.frame/oldFps*FPS)}));
   for(const o of sc.objects){
    const oldOut=Number.isFinite(o.outFrame)?o.outFrame:oldMax;
@@ -4858,12 +4871,25 @@ async function fetchPrivateMaterials(){
 function isPrivateMaterialImage(item){
  if(['Âm thanh','Nhạc','Giọng đọc','Hiệu ứng âm thanh'].includes(item?.type))return false;
  if(['Hình ảnh','Texture'].includes(item?.type))return true;
- const raw=String(item?.previewUrl||item?.fileUrl||'').trim();
+ const preview=String(item?.previewUrl||'').trim();
+ const raw=preview||String(item?.fileUrl||'').trim();
  if(!raw)return false;
  try{
   const url=new URL(raw);
-  if(url.protocol!=='https:')return false;
-  return /\.(?:avif|bmp|gif|jpe?g|png|webp)$/i.test(url.pathname);
+  if(url.protocol!=='https:'||url.username||url.password)return false;
+  const extension=(url.pathname.toLowerCase().match(/\.([a-z0-9]+)$/)||[])[1]||'';
+  const format=String(item?.format||'').toLowerCase();
+  const sourceExtension=(format.match(/\.([a-z0-9]+)/)||[])[1]||'';
+  const nonImage=new Set(['fla','moho','zip','rar','7z','psd','ai','pdf','blend','obj','fbx','glb','gltf','ttf','otf','woff','woff2']);
+  const video=new Set(['m4v','mov','mp4','ogv','webm']);
+  const audio=new Set(['aac','flac','m4a','mp3','oga','ogg','opus','wav','weba']);
+  if(video.has(extension)||audio.has(extension))return false;
+  // An explicit preview link is a candidate image even when its path has no
+  // extension. The same-origin API verifies the actual MIME before returning it.
+  if(preview)return true;
+  if(nonImage.has(extension)||nonImage.has(sourceExtension))return false;
+  if(video.has(sourceExtension)||audio.has(sourceExtension))return false;
+  return true;
  }catch{return false}
 }
 
