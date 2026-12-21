@@ -3858,7 +3858,18 @@ function syncAudioPlayback(force=false){for(const o of objects().filter(x=>x.typ
  const fadeInGain=fadeIn?Math.min(1,elapsed/fadeIn):1,fadeOutGain=fadeOut?Math.min(1,Math.max(0,(end-frame)/fadeOut)):1;p.volume=baseVolume*Math.min(fadeInGain,fadeOutGain);
  if(force||(p.paused&&!p.ended)){const offset=(Math.max(0,Number(o.audioOffsetFrame)||0)+elapsed)/FPS;try{if(force||Math.abs(p.currentTime-offset)>.15)p.currentTime=offset}catch(err){}p.play().catch(()=>{})}}syncYouTubeAudioPlayback(force)}
 function tick(ts){if(!playing)return;if(!lastTick)lastTick=ts;const delta=ts-lastTick;lastTick=ts;frame+=delta/1000*FPS;const area=activeWorkArea();if(frame>area.end){if(loopPlayback){frame=area.start;audioPlayers.forEach(p=>p.pause());syncAudioPlayback(true)}else{frame=area.end;syncAudioPlayback();updatePlayhead();draw();pause();return}}syncAudioPlayback();updatePlayhead();draw();raf=requestAnimationFrame(tick)}
-$('loopPlayback').onclick=()=>{loopPlayback=!loopPlayback;$('loopPlayback').textContent='Loop: '+(loopPlayback?'On':'Off');$('loopPlayback').classList.toggle('active',loopPlayback);toast('Playback loop '+(loopPlayback?'enabled':'disabled'))};$('workAreaIn').onclick=()=>setWorkAreaBoundary('start');$('workAreaOut').onclick=()=>setWorkAreaBoundary('end');$('workAreaClear').onclick=clearWorkArea;$('playBtn').onclick=()=>{if(playing){pause();return}const area=activeWorkArea();if(frame<area.start||frame>area.end)setFrame(area.start);playing=true;lastTick=0;$('playBtn').textContent='Ⅱ';syncAudioPlayback(true);raf=requestAnimationFrame(tick)};$('stopBtn').onclick=()=>{pause();setFrame(activeWorkArea().start)};
+function ensurePlayableTimeline(){
+ const entered=Number($('durationInput')?.value);
+ if(Number.isFinite(entered)&&entered>=1&&entered<=120&&Math.abs(entered-DURATION)>.0001)setTimelineSettings(FPS,entered);
+ if(!Number.isFinite(DURATION)||DURATION<1)DURATION=sceneDurationSeconds(scene());
+ const expected=Math.max(1,Math.round(FPS*DURATION));
+ if(!Number.isFinite(MAX)||MAX!==expected){MAX=expected;scene().durationSeconds=DURATION;}
+ const area=normalizeWorkArea(scene().workArea,MAX);
+ if(area.end<=area.start)scene().workArea={start:0,end:MAX};
+ $('durationInput').value=String(DURATION);$('frameRange').max=MAX;updatePlayhead();
+ return activeWorkArea();
+}
+$('loopPlayback').onclick=()=>{loopPlayback=!loopPlayback;$('loopPlayback').textContent='Loop: '+(loopPlayback?'On':'Off');$('loopPlayback').classList.toggle('active',loopPlayback);toast('Playback loop '+(loopPlayback?'enabled':'disabled'))};$('workAreaIn').onclick=()=>setWorkAreaBoundary('start');$('workAreaOut').onclick=()=>setWorkAreaBoundary('end');$('workAreaClear').onclick=clearWorkArea;$('playBtn').onclick=()=>{if(playing){pause();return}const area=ensurePlayableTimeline();if(MAX<1||area.end<=area.start){toast('Thời lượng video chưa hợp lệ. Hãy đặt từ 1 đến 120 giây.');return}if(frame<area.start||frame>area.end)setFrame(area.start);playing=true;lastTick=0;$('playBtn').textContent='Ⅱ';syncAudioPlayback(true);raf=requestAnimationFrame(tick)};$('stopBtn').onclick=()=>{pause();setFrame(activeWorkArea().start)};
  $('sceneSelect').onchange=e=>{const next=Math.max(0,Math.min(scenes.length-1,Number(e.target.value)||0));releaseInactiveSceneImages(next);sceneIndex=next;selectOne(null);pause();setFrame(0);renderAll();toast('Scene opened · chỉ ảnh của cảnh đang mở được giải mã')};
 $('addScene').onclick=()=>{scenes.push({name:'Scene '+String(scenes.length+1).padStart(2,'0'),objects:[],camera:defaultCamera(),workArea:{start:0,end:MAX}});sceneIndex=scenes.length-1;selectOne(null);pause();setFrame(0);renderAll();toast('New scene created')};
 $('renameScene').onclick=()=>{const name=$('sceneRename').value.trim();if(!name){toast('Enter a scene name');return}scene().name=name;renderAll();toast('Scene renamed')};

@@ -90,6 +90,21 @@ function imageMimeType(contentType, fileName) {
   return IMAGE_EXTENSION_TYPES[extension] || null;
 }
 
+function sniffImageMimeType(bytes) {
+  if (!bytes || bytes.length < 12) return null;
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  if (bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return 'image/png';
+  const signature = bytes.subarray(0, 6).toString('ascii');
+  if (signature === 'GIF87a' || signature === 'GIF89a') return 'image/gif';
+  if (bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WEBP') return 'image/webp';
+  if (bytes[0] === 0x42 && bytes[1] === 0x4d) return 'image/bmp';
+  if (bytes.subarray(4, 8).toString('ascii') === 'ftyp') {
+    const brands = bytes.subarray(8, Math.min(bytes.length, 32)).toString('ascii');
+    if (brands.includes('avif') || brands.includes('avis')) return 'image/avif';
+  }
+  return null;
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'GET') {
     res.setHeader('allow', 'GET');
@@ -155,9 +170,6 @@ module.exports = async function handler(req, res) {
     }
     if (!upstream?.ok) return send(res, 502, { error: 'Nguồn ảnh xem trước hoặc Notion không cung cấp được ảnh.' });
 
-    const mimeType = imageMimeType(upstream.headers.get('content-type'), file.name);
-    if (!mimeType) return send(res, 415, { error: 'Định dạng tệp này chưa được hỗ trợ trong Edit.' });
-
     const length = Number(upstream.headers.get('content-length'));
     if (Number.isFinite(length) && length > MAX_IMAGE_BYTES) {
       return send(res, 413, { error: 'Ảnh vượt quá giới hạn tải an toàn 25 MB.' });
@@ -168,6 +180,10 @@ module.exports = async function handler(req, res) {
     if (bytes.length > MAX_IMAGE_BYTES) {
       return send(res, 413, { error: 'Ảnh vượt quá giới hạn tải an toàn 25 MB.' });
     }
+    // Some CDN links have no extension and report application/octet-stream.
+    // Accept only bytes whose signature identifies a supported image format.
+    const mimeType = imageMimeType(upstream.headers.get('content-type'), file.name) || sniffImageMimeType(bytes);
+    if (!mimeType) return send(res, 415, { error: 'Đường dẫn xem trước/tải xuống không trả về dữ liệu ảnh được hỗ trợ.' });
 
     res.statusCode = 200;
     res.setHeader('content-type', mimeType);
@@ -184,6 +200,6 @@ module.exports = async function handler(req, res) {
 
 module.exports._test = {
   isAllowedNotionFileUrl, isAllowedMaterialPreviewUrl, isSafePublicImageUrl, canReadMaterial,
-  getNotionImageFile, getMaterialImageSource, imageMimeType,
+  getNotionImageFile, getMaterialImageSource, imageMimeType, sniffImageMimeType,
   MAX_IMAGE_BYTES, DEFAULT_DATA_SOURCE_ID
 };
