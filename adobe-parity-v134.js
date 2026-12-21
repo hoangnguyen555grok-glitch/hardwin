@@ -27,8 +27,8 @@
     const items = needSel(1); if (!items) return;
     items.forEach((o) => {
       o.filmRole = role;
-      if (role === 'background') o.name = (o.name && !/^BG/i.test(o.name)) ? ('BG \u00b7 ' + o.name) : (o.name || 'Background');
-      if (role === 'character') o.name = (o.name && !/^NV/i.test(o.name) && !/^Char/i.test(o.name)) ? ('NV \u00b7 ' + o.name) : (o.name || 'Character');
+      if (role === 'background') o.name = (o.name && !/^BG/i.test(o.name)) ? ('BG · ' + o.name) : (o.name || 'Background');
+      if (role === 'character') o.name = (o.name && !/^NV/i.test(o.name) && !/^Char/i.test(o.name)) ? ('NV · ' + o.name) : (o.name || 'Character');
     });
     if (role === 'background') sortFilmStack();
     else if (role === 'character') {
@@ -44,7 +44,7 @@
     const bg = [], char = [], other = [];
     objs.forEach((o) => { if (o.filmRole === 'background') bg.push(o); else if (o.filmRole === 'character') char.push(o); else other.push(o); });
     objs.length = 0; objs.push(...bg, ...other, ...char);
-    render(); toast('Xep lop: Nen \u2192 Dao cu \u2192 Nhan vat');
+    render(); toast('Xep lop: Nen → Dao cu → Nhan vat');
   }
 
   function characterOverBg() {
@@ -68,14 +68,14 @@
     const items = needSel(1); if (!items) return;
     window.nextGroupId = window.nextGroupId || 1;
     const gid = 'char-' + window.nextGroupId++;
-    items.forEach((o) => { o.groupId = gid; o.filmRole = 'character'; if (o.name && !/^NV/i.test(o.name)) o.name = 'NV \u00b7 ' + o.name; });
+    items.forEach((o) => { o.groupId = gid; o.filmRole = 'character'; if (o.name && !/^NV/i.test(o.name)) o.name = 'NV · ' + o.name; });
     let root = items[0], best = Infinity;
     items.forEach((o) => { const cy = (o.y || 0) + objSize(o).h / 2; if (cy < best) { best = cy; root = o; } });
     items.forEach((o) => { if (o === root) { o.charRoot = true; o.parentId = null; } else { o.charRoot = false; o.parentId = root.id; } });
     window.__activeCharacterGroup = gid; window.__activeCharacterRoot = root.id;
     if (window.selectedIds) window.selectedIds = items.map((o) => o.id);
     characterOverBg(); render();
-    toast('Ghep nhan vat \u00b7 ' + items.length + ' phan \u00b7 dieu khien duoc');
+    toast('Ghep nhan vat · ' + items.length + ' phan · dieu khien duoc');
   }
 
   function enterCharacterControl() {
@@ -91,16 +91,16 @@
     if (window.selectedIds) window.selectedIds = parts.map((p) => p.id);
     parts.forEach((o) => { o.filmRole = 'character'; });
     characterOverBg(); render();
-    toast('DIEU KHIEN NHAN VAT \u00b7 mui ten di chuyen ca bo');
+    toast('DIEU KHIEN NHAN VAT · mui ten di chuyen ca bo');
     const hint = $('stageHint');
-    if (hint) hint.textContent = 'Character control \u00b7 mui ten di chuyen \u00b7 [ ] xoay \u00b7 Shift=10px';
+    if (hint) hint.textContent = 'Character control · mui ten di chuyen · [ ] xoay · Shift=10px';
   }
 
   function exitCharacterControl() {
     window.__charControl = false;
     toast('Thoat dieu khien nhan vat');
     const hint = $('stageHint');
-    if (hint) hint.textContent = 'Select and drag objects \u00b7 Add keyframes to animate';
+    if (hint) hint.textContent = 'Select and drag objects · Add keyframes to animate';
   }
 
   function moveCharacter(dx, dy) {
@@ -125,7 +125,7 @@
       o.rotation = ((o.rotation || 0) + deg) % 360;
       ensureKey(o, f);
     });
-    render(); toast('Xoay NV ' + deg + '\u00b0');
+    render(); toast('Xoay NV ' + deg + '°');
   }
 
   function classicTween() {
@@ -158,10 +158,10 @@
     const old = document.getElementById('adobeParityPanel'); if (old) old.remove();
     const left = document.querySelector('.left') || document.querySelector('.toolgrid')?.parentElement; if (!left) return;
     const panel = document.createElement('div'); panel.id = 'adobeParityPanel'; panel.className = 'section';
-    panel.innerHTML = '<div class="sectiontitle">Phim gau \u00b7 v1.34</div><div class="toolgrid">'
+    panel.innerHTML = '<div class="sectiontitle">Phim gau · v1.34</div><div class="toolgrid">'
       + '<button class="tool" id="setBgBtn" style="grid-column:1/-1">Dat HINH NEN</button>'
       + '<button class="tool" id="setCharBtn" style="grid-column:1/-1">Dat NHAN VAT</button>'
-      + '<button class="tool" id="sortStackBtn" style="grid-column:1/-1">Nen duoi \u00b7 NV tren</button>'
+      + '<button class="tool" id="sortStackBtn" style="grid-column:1/-1">Nen duoi · NV tren</button>'
       + '<button class="tool" id="charOverBtn">NV tren nen</button>'
       + '<button class="tool" id="bgUnderBtn">Nen duoi</button>'
       + '<button class="tool" id="assembleCharBtn" style="grid-column:1/-1">Ghep nhan vat</button>'
@@ -173,7 +173,7 @@
       + '<button class="tool" id="centerStageBtn" style="grid-column:1/-1">Center stage</button>'
       + '<button class="tool" id="bringFrontBtn">Front</button><button class="tool" id="sendBackBtn">Back</button>'
       + '<button class="tool" id="dupBtn">Dup</button></div>'
-      + '<div class="smallmuted" style="margin-top:8px;line-height:1.45">1) Anh nen \u2192 Dat HINH NEN<br/>2) Bo phan gau \u2192 Ghep NV<br/>3) Dieu khien NV \u00b7 mui ten</div>';
+      + '<div class="smallmuted" style="margin-top:8px;line-height:1.45">1) Anh nen → Dat HINH NEN<br/>2) Bo phan gau → Ghep NV<br/>3) Dieu khien NV · mui ten</div>';
     const grid = left.querySelector('.toolgrid');
     if (grid && grid.parentElement) grid.parentElement.insertAdjacentElement('afterend', panel); else left.appendChild(panel);
     const meta = document.querySelector('.topmeta'); if (meta) meta.textContent = meta.textContent.replace(/v\d+\.\d+/, 'v1.34');
@@ -207,4 +207,14 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(wire, 50));
   else setTimeout(wire, 80);
+})();
+
+/* Load Canva-style layout polish */
+(function(){
+  if (document.querySelector('script[data-geed-layout-canva]')) return;
+  var s=document.createElement('script');
+  s.src='/ui-layout-canva-v1.js';
+  s.defer=true;
+  s.dataset.geedLayoutCanva='1';
+  document.head.appendChild(s);
 })();
