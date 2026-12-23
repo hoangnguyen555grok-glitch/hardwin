@@ -65,8 +65,12 @@ function getNotionImageFile(page) {
 }
 
 function getMaterialImageSource(page) {
-  // URL-only materials are first-class. The image is fetched transiently for
-  // editing and streamed to the browser; it is never persisted as an asset.
+  // A Notion attachment is the durable master copy. Notion's signed URL is
+  // refreshed by reading the page on every proxy request; never fall back to
+  // an old external preview URL when a Notion file is present.
+  const notionFile = getNotionImageFile(page);
+  if (notionFile) return notionFile;
+
   const previewUrl = page?.properties?.['Link xem trước']?.url;
   if (previewUrl && isAllowedMaterialPreviewUrl(previewUrl)) {
     const pathname = new URL(previewUrl).pathname;
@@ -79,7 +83,7 @@ function getMaterialImageSource(page) {
     const name = pathname.slice(pathname.lastIndexOf('/') + 1) || 'material-image';
     return { name, url: originalUrl, source: 'external' };
   }
-  return getNotionImageFile(page);
+  return null;
 }
 
 function imageMimeType(contentType, fileName) {
