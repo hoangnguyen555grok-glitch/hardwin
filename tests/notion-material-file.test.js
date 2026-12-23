@@ -4,8 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   isAllowedNotionFileUrl, isAllowedMaterialPreviewUrl, canReadMaterial,
-  getNotionImageFile, getMaterialImageSource, imageMimeType,
-  MAX_IMAGE_BYTES, DEFAULT_DATA_SOURCE_ID
+  getNotionAttachment, getNotionImageFile, getMaterialImageSource, imageMimeType,
+  attachmentMimeType, safeDownloadFilename, MAX_IMAGE_BYTES, MAX_ATTACHMENT_BYTES, DEFAULT_DATA_SOURCE_ID
 } = require('../api/materials/file')._test;
 
 const userId = '12345678-1234-1234-1234-123456789abc';
@@ -59,6 +59,34 @@ test('image MIME detection allows common safe raster formats only', () => {
   assert.equal(imageMimeType('text/html', 'asset.png'), null);
   assert.equal(imageMimeType('text/html', 'asset.html'), null);
   assert.equal(MAX_IMAGE_BYTES, 25 * 1024 * 1024);
+});
+
+test('Notion backup download can retrieve supported audio, video and document attachments', () => {
+  const page = {
+    properties: {
+      'Tệp Notion': { files: [{
+        name: 'narration.wav', type: 'file',
+        file: { url: 'https://prod-files-secure.s3.us-west-2.amazonaws.com/narration.wav?signature=fresh' }
+      }] }
+    }
+  };
+  assert.equal(getNotionAttachment(page).name, 'narration.wav');
+  assert.equal(getNotionImageFile(page), null);
+  assert.equal(attachmentMimeType('application/octet-stream', 'narration.wav'), 'audio/wav');
+  assert.equal(attachmentMimeType('video/mp4', 'film.mp4'), 'video/mp4');
+  assert.equal(attachmentMimeType('application/pdf', 'guide.pdf'), 'application/pdf');
+  assert.equal(attachmentMimeType('text/html', 'payload.html'), null);
+  assert.equal(attachmentMimeType('image/svg+xml', 'payload.svg'), null);
+  assert.equal(safeDownloadFilename('../unsafe\\r\\nname.wav'), '.._unsafe__name.wav');
+  assert.equal(MAX_ATTACHMENT_BYTES, 50 * 1024 * 1024);
+});
+
+test('Notion backup download never treats external Files links as durable backups', () => {
+  assert.equal(getNotionAttachment({
+    properties: { 'Tệp Notion': { files: [{
+      name: 'external.wav', type: 'external', external: { url: 'https://example.com/external.wav' }
+    }] } }
+  }), null);
 });
 
 test('image proxy accepts public HTTPS image URLs and rejects unsafe local hosts', () => {
