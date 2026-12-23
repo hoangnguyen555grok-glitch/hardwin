@@ -40,6 +40,67 @@ async function notionRequest(config, method, path, body) {
   }
   return payload;
 }
+
+const MAX_REMOTE_IMAGE_BYTES = 20 * 1024 * 1024;
+const REMOTE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/bmp']);
+
+function safeRemoteImageUrl(raw) {
+  let url;
+  try { url = new URL(String(raw || '')); } catch { return false; }
+  const host = url.hostname.toLowerCase();
+  if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443')) return false;
+  if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') ||
+      host.endsWith('.internal') || host.endsWith('.test') || host.endsWith('.invalid') ||
+      /^[0-9]{1,3}(?:\.[0-9]{1,3}){3}$/.test(host) || host.includes(':')) return false;
+  return true;
+}
+
+async function uploadRemoteImageToNotion(config, rawUrl) {
+  let currentUrl = String(rawUrl || '').trim();
+  let response;
+  for (let redirects = 0; redirects <= 3; redirects++) {
+    if (!safeRemoteImageUrl(currentUrl)) throw new Error('Nguồn ảnh phải là HTTPS công khai an toàn.');
+    response = await fetch(currentUrl, {
+      method: 'GET', redirect: 'manual',
+      headers: { accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif,image/*;q=0.8' },
+      signal: AbortSignal.timeout(20000)
+    });
+    if (![301, 302, 303, 307, 308].includes(response.status)) break;
+    const location = response.headers.get('location');
+    if (!location || redirects === 3) throw new Error('Nguồn ảnh chuyển hướng quá nhiều lần.');
+    currentUrl = new URL(location, currentUrl).href;
+  }
+  if (!response || !response.ok) throw new Error('Nguồn ảnh hiện không thể tải xuống.');
+  const contentType = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (!REMOTE_IMAGE_TYPES.has(contentType)) throw new Error('Liên kết không trả về định dạng ảnh được hỗ trợ.');
+  const declaredLength = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_REMOTE_IMAGE_BYTES) throw new Error('Ảnh vượt quá giới hạn 20 MB.');
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > MAX_REMOTE_IMAGE_BYTES) throw new Error('Ảnh trống hoặc vượt quá giới hạn 20 MB.');
+  const pathname = new URL(currentUrl).pathname;
+  let filename = pathname.slice(pathname.lastIndexOf('/') + 1).replace(/[^a-zA-Z0-9._-]/g, '_');
+  if (!/\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(filename)) {
+    const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'image/bmp': 'bmp' })[contentType];
+    filename = 'geed-material.' + extension;
+  }
+  const created = await notionRequest(config, 'POST', '/file_uploads', {
+    mode: 'single_part', filename, content_type: contentType
+  });
+  if (!created || !created.id) throw new Error('Notion không tạo được phiên tải ảnh lên.');
+  const form = new FormData();
+  form.append('file', new Blob([bytes], { type: contentType }), filename);
+  const uploadResponse = await fetch('https://api.notion.com/v1/file_uploads/' + created.id + '/send', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + config.token, 'notion-version': NOTION_VERSION },
+    body: form,
+    signal: AbortSignal.timeout(30000)
+  });
+  if (!uploadResponse.ok) throw new Error('Notion từ chối nhận tệp ảnh.');
+  const completed = await notionRequest(config, 'GET', '/file_uploads/' + created.id);
+  if (completed.status && completed.status !== 'uploaded') throw new Error('Notion chưa xác nhận nhận đủ ảnh.');
+  return { id: created.id, filename, contentType, size: bytes.length };
+}
+
 async function currentUser(req) {
   const operator = getOperatorUser(req);
   if (operator) return operator;
