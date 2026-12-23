@@ -75,7 +75,7 @@ test('image proxy accepts public HTTPS image URLs and rejects unsafe local hosts
   assert.equal(isAllowedMaterialPreviewUrl('https://user:pass@hoathinhgau.com/cdn/images/material/cover-material/cover.png'), false);
 });
 
-test('material image source selects a public HTTPS preview, then safely falls back to a Notion attachment', () => {
+test('material image source prefers the durable Notion attachment', () => {
   const cover = 'https://hoathinhgau.com/cdn/images/material/cover-material/20250804-1-37cc359b.jpg';
   assert.deepEqual(getMaterialImageSource({
     properties: { 'Link xem trước': { url: cover } }
