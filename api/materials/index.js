@@ -55,34 +55,105 @@ function safeRemoteImageUrl(raw) {
   return true;
 }
 
-async function uploadRemoteImageToNotion(config, rawUrl) {
+const MAX_REMOTE_PAGE_BYTES = 2 * 1024 * 1024;
+
+function decodeHtmlAttribute(value) {
+  return String(value || '')
+    .replace(/&amp;/gi, '&').replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>');
+}
+
+function extractMetaImageUrls(html, baseUrl) {
+  const candidates = [];
+  const tags = String(html || '').match(/<meta\\b[^>]*>/gi) || [];
+  for (const tag of tags) {
+    const attrs = {};
+    tag.replace(/([^\\s=/>]+)\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/g,
+      (_match, name, doubleQuoted, singleQuoted, bare) => {
+        attrs[String(name).toLowerCase()] = decodeHtmlAttribute(doubleQuoted ?? singleQuoted ?? bare ?? '');
+        return _match;
+      });
+    const key = String(attrs.property || attrs.name || attrs.itemprop || '').toLowerCase();
+    if (['og:image', 'og:image:url', 'og:image:secure_url', 'twitter:image', 'twitter:image:src'].includes(key)) {
+      if (attrs.content) candidates.push(attrs.content);
+    }
+  }
+  const linkTags = String(html || '').match(/<link\\b[^>]*>/gi) || [];
+  for (const tag of linkTags) {
+    const attrs = {};
+    tag.replace(/([^\\s=/>]+)\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/g,
+      (_match, name, doubleQuoted, singleQuoted, bare) => {
+        attrs[String(name).toLowerCase()] = decodeHtmlAttribute(doubleQuoted ?? singleQuoted ?? bare ?? '');
+        return _match;
+      });
+    if (String(attrs.rel || '').toLowerCase().split(/\\s+/).includes('image_src') && attrs.href) candidates.push(attrs.href);
+  }
+  const resolved = [];
+  for (const candidate of candidates) {
+    try {
+      const url = new URL(candidate, baseUrl);
+      if (safeRemoteImageUrl(url.href) && !resolved.includes(url.href)) resolved.push(url.href);
+    } catch {}
+  }
+  return resolved;
+}
+
+async function fetchRemoteResponse(rawUrl) {
   let currentUrl = String(rawUrl || '').trim();
   let response;
   for (let redirects = 0; redirects <= 3; redirects++) {
-    if (!safeRemoteImageUrl(currentUrl)) throw new Error('Nguồn ảnh phải là HTTPS công khai an toàn.');
+    if (!safeRemoteImageUrl(currentUrl)) throw new Error('Nguồn phải là HTTPS công khai an toàn.');
     response = await fetch(currentUrl, {
       method: 'GET', redirect: 'manual',
-      headers: { accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif,image/*;q=0.8' },
+      headers: { accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif,image/*;q=0.8,text/html;q=0.6,application/xhtml+xml;q=0.5' },
       signal: AbortSignal.timeout(20000)
     });
-    if (![301, 302, 303, 307, 308].includes(response.status)) break;
+    if (![301, 302, 303, 307, 308].includes(response.status)) return { response, url: currentUrl };
     const location = response.headers.get('location');
-    if (!location || redirects === 3) throw new Error('Nguồn ảnh chuyển hướng quá nhiều lần.');
+    if (!location || redirects === 3) throw new Error('Nguồn chuyển hướng quá nhiều lần.');
     currentUrl = new URL(location, currentUrl).href;
   }
-  if (!response || !response.ok) throw new Error('Nguồn ảnh hiện không thể tải xuống.');
+  throw new Error('Không thể mở nguồn ảnh.');
+}
+
+async function fetchRemoteImage(rawUrl, allowPage = true) {
+  const { response, url } = await fetchRemoteResponse(rawUrl);
+  if (!response?.ok) throw new Error('Nguồn ảnh hiện không thể tải xuống.');
   const contentType = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-  if (!REMOTE_IMAGE_TYPES.has(contentType)) throw new Error('Liên kết không trả về định dạng ảnh được hỗ trợ.');
-  const declaredLength = Number(response.headers.get('content-length'));
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_REMOTE_IMAGE_BYTES) throw new Error('Ảnh vượt quá giới hạn 20 MB.');
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (!bytes.length || bytes.length > MAX_REMOTE_IMAGE_BYTES) throw new Error('Ảnh trống hoặc vượt quá giới hạn 20 MB.');
-  const pathname = new URL(currentUrl).pathname;
-  let filename = pathname.slice(pathname.lastIndexOf('/') + 1).replace(/[^a-zA-Z0-9._-]/g, '_');
-  if (!/\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(filename)) {
-    const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'image/bmp': 'bmp' })[contentType];
-    filename = 'geed-material.' + extension;
+  if (REMOTE_IMAGE_TYPES.has(contentType)) {
+    const declaredLength = Number(response.headers.get('content-length'));
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_REMOTE_IMAGE_BYTES) throw new Error('Ảnh vượt quá giới hạn 20 MB.');
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (!bytes.length || bytes.length > MAX_REMOTE_IMAGE_BYTES) throw new Error('Ảnh trống hoặc vượt quá giới hạn 20 MB.');
+    const pathname = new URL(url).pathname;
+    let filename = pathname.slice(pathname.lastIndexOf('/') + 1).replace(/[^a-zA-Z0-9._-]/g, '_');
+    if (!/\\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(filename)) {
+      const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'image/bmp': 'bmp' })[contentType];
+      filename = 'geed-material.' + extension;
+    }
+    return { bytes, filename, contentType, resolvedUrl: url };
   }
+  if (allowPage && ['text/html', 'application/xhtml+xml'].includes(contentType)) {
+    const declaredLength = Number(response.headers.get('content-length'));
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_REMOTE_PAGE_BYTES) throw new Error('Trang web quá lớn để tìm ảnh xem trước.');
+    const pageBytes = Buffer.from(await response.arrayBuffer());
+    if (!pageBytes.length || pageBytes.length > MAX_REMOTE_PAGE_BYTES) throw new Error('Trang web quá lớn để tìm ảnh xem trước.');
+    const imageUrls = extractMetaImageUrls(pageBytes.toString('utf8'), url);
+    if (!imageUrls.length) throw new Error('Trang web không công khai ảnh xem trước (og:image). Hãy dán link ảnh trực tiếp hoặc đính kèm ảnh trong Tệp Notion.');
+    let lastError = null;
+    for (const imageUrl of imageUrls.slice(0, 5)) {
+      try { return await fetchRemoteImage(imageUrl, false); }
+      catch (error) { lastError = error; }
+    }
+    throw lastError || new Error('Không tải được ảnh xem trước từ trang web.');
+  }
+  throw new Error('Liên kết không phải ảnh trực tiếp và trang web không cung cấp ảnh xem trước được hỗ trợ.');
+}
+
+async function uploadRemoteImageToNotion(config, rawUrl) {
+  const image = await fetchRemoteImage(rawUrl);
+  const { bytes, filename, contentType } = image;
   const created = await notionRequest(config, 'POST', '/file_uploads', {
     mode: 'single_part', filename, content_type: contentType
   });
@@ -98,9 +169,8 @@ async function uploadRemoteImageToNotion(config, rawUrl) {
   if (!uploadResponse.ok) throw new Error('Notion từ chối nhận tệp ảnh.');
   const completed = await notionRequest(config, 'GET', '/file_uploads/' + created.id);
   if (completed.status && completed.status !== 'uploaded') throw new Error('Notion chưa xác nhận nhận đủ ảnh.');
-  return { id: created.id, filename, contentType, size: bytes.length };
+  return { id: created.id, filename, contentType, size: bytes.length, resolvedUrl: image.resolvedUrl };
 }
-
 async function currentUser(req) {
   const operator = getOperatorUser(req);
   if (operator) return operator;
@@ -224,20 +294,31 @@ module.exports = async function handler(req, res) {
     const payload = buildMaterialPage(body, user.id);
     payload.parent.data_source_id = notion.dataSourceId;
     let assetUploadWarning = null;
-    const remoteImageUrl = body.previewUrl || body.fileUrl || '';
-    if (remoteImageUrl) {
-      try {
-        const uploaded = await uploadRemoteImageToNotion(notion, remoteImageUrl);
+    const imageMaterial = !['Video', 'Âm thanh', 'Giọng đọc', 'Nhạc', 'Hiệu ứng âm thanh', 'Font', 'Mô hình 3D'].includes(body.type);
+    const remoteImageUrls = imageMaterial
+      ? [...new Set([body.previewUrl, body.fileUrl, body.sourceUrl].map(value => String(value || '').trim()).filter(Boolean))]
+      : [];
+    if (remoteImageUrls.length) {
+      let uploaded = null;
+      let lastUploadError = null;
+      for (const remoteImageUrl of remoteImageUrls) {
+        try {
+          uploaded = await uploadRemoteImageToNotion(notion, remoteImageUrl);
+          break;
+        } catch (uploadError) {
+          lastUploadError = uploadError;
+        }
+      }
+      if (uploaded) {
         payload.properties['Tệp Notion'] = {
           files: [{ type: 'file_upload', file_upload: { id: uploaded.id }, name: uploaded.filename }]
         };
         payload.properties['Lưu trữ'] = { select: { name: 'Notion' } };
         payload.properties['Định dạng'] = { rich_text: [{ type: 'text', text: { content: uploaded.contentType } }] };
         payload.properties['Dung lượng MB'] = { number: Math.round(uploaded.size / 1048576 * 100) / 100 };
-      } catch (uploadError) {
-        // Preserve the source URL and create the material record even if the
-        // source cannot be copied. The response tells the UI it is still external.
-        assetUploadWarning = uploadError.message || 'Không thể sao lưu ảnh vào Notion.';
+      } else {
+        // Preserve source URLs, but never mark a link-only item as backed up.
+        assetUploadWarning = lastUploadError?.message || 'Không thể sao lưu ảnh vào Notion.';
       }
     }
     const page = await notionRequest(notion, 'POST', '/pages', payload);
@@ -255,4 +336,4 @@ module.exports = async function handler(req, res) {
   }
 };
 
-module.exports._test = { notionConfig, materialVisibleToUser, readNotionCursor, NOTION_VERSION, DEFAULT_DATA_SOURCE_ID };
+module.exports._test = { notionConfig, materialVisibleToUser, readNotionCursor, safeRemoteImageUrl, extractMetaImageUrls, fetchRemoteImage, MAX_REMOTE_IMAGE_BYTES, MAX_REMOTE_PAGE_BYTES, NOTION_VERSION, DEFAULT_DATA_SOURCE_ID };
