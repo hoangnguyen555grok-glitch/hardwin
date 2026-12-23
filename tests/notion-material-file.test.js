@@ -71,7 +71,7 @@ test('Notion backup download can retrieve supported audio, video and document at
     }
   };
   assert.equal(getNotionAttachment(page).name, 'narration.wav');
-  assert.equal(getNotionImageFile(page), null);
+  assert.equal(getNotionImageFile(page).name, 'narration.wav');
   assert.equal(attachmentMimeType('application/octet-stream', 'narration.wav'), 'audio/wav');
   assert.equal(attachmentMimeType('video/mp4', 'film.mp4'), 'video/mp4');
   assert.equal(attachmentMimeType('application/pdf', 'guide.pdf'), 'application/pdf');
