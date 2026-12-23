@@ -4518,13 +4518,30 @@ async function fetchPrivateMaterials(){
  let token=await auth.getAccessToken();
  const operatorReady=await auth.isOperatorAuthenticated?.();
  if(!token&&!operatorReady)throw new Error('Phiên truy cập chưa sẵn sàng. Hãy đợi trạng thái tài khoản cập nhật rồi thử lại; không cần đăng nhập lại.');
- const request=()=>fetch('/api/materials',{headers:token?{authorization:'Bearer '+token}:{},credentials:'same-origin',cache:'no-store'});
- let response=await request();
- if(response.status===401&&token){token=await auth.getAccessToken({forceRefresh:true});if(token)response=await request()}
- const payload=await response.json().catch(()=>({}));
- if(!response.ok)throw new Error(payload.error||('Không thể đọc thư viện vật liệu cá nhân (HTTP '+response.status+').'));
- if(!Array.isArray(payload.items))throw new Error('Dữ liệu thư viện vật liệu cá nhân không hợp lệ.');
- return payload.items;
+ const request=url=>fetch(url,{headers:token?{authorization:'Bearer '+token}:{},credentials:'same-origin',cache:'no-store'});
+ const items=[],seen=new Set();
+ let cursor=null,pages=0;
+ do{
+  const url='/api/materials'+(cursor?'?cursor='+encodeURIComponent(cursor):'');
+  let response=await request(url);
+  if(response.status===401&&token){
+   token=await auth.getAccessToken({forceRefresh:true});
+   if(token)response=await request(url);
+  }
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(payload.error||('Không thể đọc thư viện vật liệu cá nhân (HTTP '+response.status+').'));
+  if(!Array.isArray(payload.items))throw new Error('Dữ liệu thư viện vật liệu cá nhân không hợp lệ.');
+  for(const item of payload.items){
+   const identity=item?.id||item?.url||null;
+   if(identity&&seen.has(identity))continue;
+   if(identity)seen.add(identity);
+   items.push(item);
+  }
+  cursor=typeof payload.nextCursor==='string'&&payload.nextCursor?payload.nextCursor:null;
+  pages++;
+ }while(cursor&&pages<25);
+ if(cursor)throw new Error('Thư viện có hơn 2.500 vật liệu. Geed đã dừng tải an toàn để tránh làm chậm trình biên tập; hãy tìm vật liệu theo mã hoặc chia nhỏ thư viện.');
+ return items;
 }
 
 function isPrivateMaterialImage(item){
