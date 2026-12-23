@@ -77,10 +77,9 @@ function getNotionAttachment(page) {
 }
 
 function getNotionImageFile(page) {
-  const file = getNotionAttachment(page);
-  if (!file) return null;
-  const extension = file.name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] || '';
-  return ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'bmp'].includes(extension) ? file : null;
+  // Keep the stored filename as metadata; validate the actual upstream MIME
+  // before returning inline image bytes so extensionless image uploads work.
+  return getNotionAttachment(page);
 }
 
 function getMaterialImageSource(page) {
