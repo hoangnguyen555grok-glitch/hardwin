@@ -66,10 +66,10 @@ function decodeHtmlAttribute(value) {
 
 function extractMetaImageUrls(html, baseUrl) {
   const candidates = [];
-  const tags = String(html || '').match(/<meta\\b[^>]*>/gi) || [];
+  const tags = String(html || '').match(/<meta\b[^>]*>/gi) || [];
   for (const tag of tags) {
     const attrs = {};
-    tag.replace(/([^\\s=/>]+)\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/g,
+    tag.replace(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g,
       (_match, name, doubleQuoted, singleQuoted, bare) => {
         attrs[String(name).toLowerCase()] = decodeHtmlAttribute(doubleQuoted ?? singleQuoted ?? bare ?? '');
         return _match;
@@ -79,15 +79,15 @@ function extractMetaImageUrls(html, baseUrl) {
       if (attrs.content) candidates.push(attrs.content);
     }
   }
-  const linkTags = String(html || '').match(/<link\\b[^>]*>/gi) || [];
+  const linkTags = String(html || '').match(/<link\b[^>]*>/gi) || [];
   for (const tag of linkTags) {
     const attrs = {};
-    tag.replace(/([^\\s=/>]+)\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/g,
+    tag.replace(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g,
       (_match, name, doubleQuoted, singleQuoted, bare) => {
         attrs[String(name).toLowerCase()] = decodeHtmlAttribute(doubleQuoted ?? singleQuoted ?? bare ?? '');
         return _match;
       });
-    if (String(attrs.rel || '').toLowerCase().split(/\\s+/).includes('image_src') && attrs.href) candidates.push(attrs.href);
+    if (String(attrs.rel || '').toLowerCase().split(/\s+/).includes('image_src') && attrs.href) candidates.push(attrs.href);
   }
   const resolved = [];
   for (const candidate of candidates) {
