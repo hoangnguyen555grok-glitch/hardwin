@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildMaterialPage, normalizeMaterial, MATERIAL_TYPES } = require('../lib/notion-materials');
-const { notionConfig, materialVisibleToUser, readNotionCursor, DEFAULT_DATA_SOURCE_ID, NOTION_VERSION } = require('../api/materials')._test;
+const { notionConfig, materialVisibleToUser, readNotionCursor, extractMetaImageUrls, DEFAULT_DATA_SOURCE_ID, NOTION_VERSION } = require('../api/materials')._test;
 
 test('Notion materials use the created data source and current API version', () => {
   assert.equal(notionConfig({ GEED_NOTION_API_TOKEN: 'secret' }).dataSourceId, DEFAULT_DATA_SOURCE_ID);
@@ -82,6 +82,49 @@ test('material response reads a Notion-hosted file and its time-limited URL', ()
   assert.equal(result.notionFileExpiresAt, '2026-11-23T11:00:00Z');
   assert.equal(result.storage, 'Notion');
   assert.ok(MATERIAL_TYPES.includes(result.type));
+});
+
+test('a Notion Files property is durable only when it contains a Notion-hosted file block', () => {
+  const result = normalizeMaterial({
+    properties: {
+      'Vật liệu': { title: [{ plain_text: 'External attachment' }] },
+      'Lưu trữ': { select: { name: 'Notion' } },
+      'Link xem trước': { url: 'https://cdn.example.com/preview.png' },
+      'Tệp Notion': { files: [{
+        name: 'remote.png',
+        type: 'external',
+        external: { url: 'https://cdn.example.com/remote.png' }
+      }] }
+    }
+  });
+  assert.equal(result.storage, 'External');
+  assert.equal(result.notionFileName, null);
+  assert.equal(result.previewUrl, 'https://cdn.example.com/preview.png');
+});
+
+test('a link-only material is never marked as backed up in Notion', () => {
+  const page = buildMaterialPage({ name: 'Pending image', sourceUrl: 'https://example.com/page' }, '12345678-1234-1234-1234-123456789abc');
+  assert.equal(page.properties['Lưu trữ'].select.name, 'External');
+  const normalized = normalizeMaterial({
+    properties: {
+      'Vật liệu': { title: [{ plain_text: 'Missing attachment' }] },
+      'Lưu trữ': { select: { name: 'Notion' } }
+    }
+  });
+  assert.equal(normalized.storage, 'External');
+});
+
+test('webpage image metadata accepts Open Graph and Twitter images and resolves relative URLs', () => {
+  const html = '<html><head><meta property="og:image" content="/assets/share.png?x=1&amp;y=2"><meta name="twitter:image" content="https://cdn.example.com/card.webp"></head></html>';
+  assert.deepEqual(extractMetaImageUrls(html, 'https://meta.ai/share/m/example'), [
+    'https://meta.ai/assets/share.png?x=1&y=2',
+    'https://cdn.example.com/card.webp'
+  ]);
+});
+
+test('webpage image metadata ignores unsafe and non-HTTPS image URLs', () => {
+  const html = '<meta property="og:image" content="http://cdn.example.com/a.png"><meta name="twitter:image" content="https://127.0.0.1/private.png">';
+  assert.deepEqual(extractMetaImageUrls(html, 'https://example.com/share'), []);
 });
 
 test('material response supports external files and empty Notion attachments', () => {
