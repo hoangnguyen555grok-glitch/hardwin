@@ -128,7 +128,7 @@ async function fetchRemoteImage(rawUrl, allowPage = true) {
     if (!bytes.length || bytes.length > MAX_REMOTE_IMAGE_BYTES) throw new Error('Ảnh trống hoặc vượt quá giới hạn 20 MB.');
     const pathname = new URL(url).pathname;
     let filename = pathname.slice(pathname.lastIndexOf('/') + 1).replace(/[^a-zA-Z0-9._-]/g, '_');
-    if (!/\\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(filename)) {
+    if (!/\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(filename)) {
       const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'image/bmp': 'bmp' })[contentType];
       filename = 'geed-material.' + extension;
     }
