@@ -223,11 +223,29 @@ module.exports = async function handler(req, res) {
   try {
     const payload = buildMaterialPage(body, user.id);
     payload.parent.data_source_id = notion.dataSourceId;
+    let assetUploadWarning = null;
+    const remoteImageUrl = body.previewUrl || body.fileUrl || '';
+    if (remoteImageUrl) {
+      try {
+        const uploaded = await uploadRemoteImageToNotion(notion, remoteImageUrl);
+        payload.properties['Tệp Notion'] = {
+          files: [{ type: 'file_upload', file_upload: { id: uploaded.id }, name: uploaded.filename }]
+        };
+        payload.properties['Lưu trữ'] = { select: { name: 'Notion' } };
+        payload.properties['Định dạng'] = { rich_text: [{ type: 'text', text: { content: uploaded.contentType } }] };
+        payload.properties['Dung lượng MB'] = { number: Math.round(uploaded.size / 1048576 * 100) / 100 };
+      } catch (uploadError) {
+        // Preserve the source URL and create the material record even if the
+        // source cannot be copied. The response tells the UI it is still external.
+        assetUploadWarning = uploadError.message || 'Không thể sao lưu ảnh vào Notion.';
+      }
+    }
     const page = await notionRequest(notion, 'POST', '/pages', payload);
     return send(res, 201, {
       item: normalizeMaterial(page),
       notionAvailable: true,
-      attachFileInNotion: true
+      attachFileInNotion: true,
+      assetUploadWarning
     });
   } catch (error) {
     if (!error?.status && !error?.notionCode) {
