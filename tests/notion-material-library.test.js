@@ -63,6 +63,8 @@ test('material response reads a Notion-hosted file and its time-limited URL', ()
       'Vai trò': { multi_select: [{ name: 'Bối cảnh' }] },
       'Trạng thái': { status: { name: 'Mới' } },
       'Giấy phép': { select: { name: 'Được cấp phép' } },
+      'Link xem trước': { url: 'https://cdn.example.com/old-expiring-preview.png?signature=expired' },
+      'Link tệp gốc': { url: 'https://cdn.example.com/old-expiring-original.png?signature=expired' },
       'Tệp Notion': { files: [{
         name: 'skyline.png',
         type: 'file',
