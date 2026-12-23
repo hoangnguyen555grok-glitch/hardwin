@@ -195,7 +195,7 @@ module.exports = async function handler(req, res) {
       if (!isSafePublicImageUrl(upstreamUrl)) return send(res, 400, { error: 'Đường dẫn ảnh không phải HTTPS công khai an toàn.' });
       upstream = await fetch(upstreamUrl, {
         method: 'GET', redirect: 'manual',
-        headers: { accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif,image/*;q=0.8' },
+        headers: { accept: downloadRequested ? '*/*' : 'image/avif,image/webp,image/png,image/jpeg,image/gif,image/*;q=0.8' },
         signal: AbortSignal.timeout(20000)
       });
       if (![301, 302, 303, 307, 308].includes(upstream.status)) break;
@@ -225,7 +225,7 @@ module.exports = async function handler(req, res) {
     res.statusCode = 200;
     res.setHeader('content-type', mimeType);
     res.setHeader('content-length', String(bytes.length));
-    res.setHeader('cache-control', 'private, no-store, max-age=0');
+    res.setHeader('cache-control', downloadRequested ? 'private, no-store, max-age=0' : 'private, max-age=300');
     const safeName = safeDownloadFilename(file.name);
     const fallbackName = safeName.replace(/[^\x20-\x7E]/g, '_').replace(/"/g, '_');
     res.setHeader('content-disposition', (downloadRequested ? 'attachment' : 'inline') + '; filename="' + fallbackName + '"; filename*=UTF-8\'\'' + encodeURIComponent(safeName));
