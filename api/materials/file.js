@@ -8,8 +8,20 @@ const NOTION_VERSION = '2026-03-11';
 const DEFAULT_DATA_SOURCE_ID = '421d38d6-eafa-8116-8ec2-000bff1b1ed1';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
 const IMAGE_MIME_TYPES = new Set([
   'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/bmp'
+]);
+const ATTACHMENT_MIME_TYPES = new Set([
+  ...IMAGE_MIME_TYPES,
+  'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/opus',
+  'audio/aac', 'audio/flac', 'audio/mp4', 'audio/webm',
+  'video/mp4', 'video/webm', 'video/quicktime', 'video/ogg',
+  'application/pdf', 'application/zip', 'application/octet-stream',
+  'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'font/ttf', 'font/otf', 'font/woff', 'font/woff2', 'application/font-woff', 'application/font-woff2'
 ]);
 const IMAGE_EXTENSION_TYPES = Object.freeze({
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
@@ -56,12 +68,19 @@ function isAllowedMaterialPreviewUrl(raw) {
   return isSafePublicImageUrl(raw);
 }
 
-function getNotionImageFile(page) {
+function getNotionAttachment(page) {
   const files = page?.properties?.['Tệp Notion']?.files;
   if (!Array.isArray(files)) return null;
   const entry = files.find(file => file && file.type === 'file' && file.file?.url);
   if (!entry || !isAllowedNotionFileUrl(entry.file.url)) return null;
-  return { name: String(entry.name || 'material-image'), url: entry.file.url, source: 'notion' };
+  return { name: String(entry.name || 'geed-material'), url: entry.file.url, source: 'notion' };
+}
+
+function getNotionImageFile(page) {
+  const file = getNotionAttachment(page);
+  if (!file) return null;
+  const extension = file.name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] || '';
+  return ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'bmp'].includes(extension) ? file : null;
 }
 
 function getMaterialImageSource(page) {
@@ -92,6 +111,31 @@ function imageMimeType(contentType, fileName) {
   if (supplied && supplied !== 'application/octet-stream') return null;
   const extension = String(fileName || '').toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] || '';
   return IMAGE_EXTENSION_TYPES[extension] || null;
+}
+
+const ATTACHMENT_EXTENSION_TYPES = Object.freeze({
+  ...IMAGE_EXTENSION_TYPES,
+  mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', opus: 'audio/opus',
+  aac: 'audio/aac', flac: 'audio/flac', m4a: 'audio/mp4', mp4: 'video/mp4',
+  webm: 'video/webm', mov: 'video/quicktime', pdf: 'application/pdf', zip: 'application/zip',
+  doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2'
+});
+
+function attachmentMimeType(contentType, fileName) {
+  const supplied = String(contentType || '').split(';')[0].trim().toLowerCase();
+  const extension = String(fileName || '').toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] || '';
+  if (['text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/javascript', 'application/javascript'].includes(supplied)) return null;
+  if (ATTACHMENT_MIME_TYPES.has(supplied)) return supplied;
+  if (!supplied || supplied === 'application/octet-stream') return ATTACHMENT_EXTENSION_TYPES[extension] || 'application/octet-stream';
+  return ATTACHMENT_EXTENSION_TYPES[extension] || 'application/octet-stream';
+}
+
+function safeDownloadFilename(value) {
+  const name = String(value || 'geed-material').replace(/[\\/\r\n\0]/g, '_').trim().slice(0, 180);
+  return name || 'geed-material';
 }
 
 module.exports = async function handler(req, res) {
@@ -140,8 +184,11 @@ module.exports = async function handler(req, res) {
       return send(res, 404, { error: 'Không tìm thấy vật liệu trong thư viện của tài khoản này.' });
     }
 
-    const file = getMaterialImageSource(page);
-    if (!file) return send(res, 404, { error: 'Vật liệu chưa có ảnh xem trước hoặc tệp ảnh được hỗ trợ.' });
+    const downloadRequested = String(req.query?.download || '') === '1';
+    const file = downloadRequested ? getNotionAttachment(page) : getMaterialImageSource(page);
+    if (!file) return send(res, 404, { error: downloadRequested
+      ? 'Vật liệu này chưa có bản sao tệp được lưu trong Notion.'
+      : 'Vật liệu chưa có ảnh xem trước hoặc tệp ảnh được hỗ trợ.' });
 
     let upstreamUrl = file.url;
     let upstream;
@@ -159,25 +206,30 @@ module.exports = async function handler(req, res) {
     }
     if (!upstream?.ok) return send(res, 502, { error: 'Nguồn ảnh xem trước hoặc Notion không cung cấp được ảnh.' });
 
-    const mimeType = imageMimeType(upstream.headers.get('content-type'), file.name);
-    if (!mimeType) return send(res, 415, { error: 'Định dạng tệp này chưa được hỗ trợ trong Edit.' });
+    const mimeType = downloadRequested
+      ? attachmentMimeType(upstream.headers.get('content-type'), file.name)
+      : imageMimeType(upstream.headers.get('content-type'), file.name);
+    if (!mimeType) return send(res, 415, { error: 'Định dạng tệp này chưa được hỗ trợ để tải xuống an toàn.' });
 
+    const maxBytes = downloadRequested ? MAX_ATTACHMENT_BYTES : MAX_IMAGE_BYTES;
     const length = Number(upstream.headers.get('content-length'));
-    if (Number.isFinite(length) && length > MAX_IMAGE_BYTES) {
-      return send(res, 413, { error: 'Ảnh vượt quá giới hạn tải an toàn 25 MB.' });
+    if (Number.isFinite(length) && length > maxBytes) {
+      return send(res, 413, { error: downloadRequested ? 'Tệp vượt quá giới hạn tải an toàn 50 MB.' : 'Ảnh vượt quá giới hạn tải an toàn 25 MB.' });
     }
 
     const bytes = Buffer.from(await upstream.arrayBuffer());
-    if (!bytes.length) return send(res, 502, { error: 'Tệp ảnh Notion đang trống.' });
-    if (bytes.length > MAX_IMAGE_BYTES) {
-      return send(res, 413, { error: 'Ảnh vượt quá giới hạn tải an toàn 25 MB.' });
+    if (!bytes.length) return send(res, 502, { error: 'Tệp Notion đang trống.' });
+    if (bytes.length > maxBytes) {
+      return send(res, 413, { error: downloadRequested ? 'Tệp vượt quá giới hạn tải an toàn 50 MB.' : 'Ảnh vượt quá giới hạn tải an toàn 25 MB.' });
     }
 
     res.statusCode = 200;
     res.setHeader('content-type', mimeType);
     res.setHeader('content-length', String(bytes.length));
     res.setHeader('cache-control', 'private, no-store, max-age=0');
-    res.setHeader('content-disposition', 'inline; filename="geed-material-image"');
+    const safeName = safeDownloadFilename(file.name);
+    const fallbackName = safeName.replace(/[^\x20-\x7E]/g, '_').replace(/"/g, '_');
+    res.setHeader('content-disposition', (downloadRequested ? 'attachment' : 'inline') + '; filename="' + fallbackName + '"; filename*=UTF-8\'\'' + encodeURIComponent(safeName));
     res.setHeader('x-content-type-options', 'nosniff');
     res.setHeader('vary', 'Authorization');
     res.end(bytes);
@@ -188,6 +240,6 @@ module.exports = async function handler(req, res) {
 
 module.exports._test = {
   isAllowedNotionFileUrl, isAllowedMaterialPreviewUrl, isSafePublicImageUrl, canReadMaterial,
-  getNotionImageFile, getMaterialImageSource, imageMimeType,
-  MAX_IMAGE_BYTES, DEFAULT_DATA_SOURCE_ID
+  getNotionAttachment, getNotionImageFile, getMaterialImageSource, imageMimeType,
+  attachmentMimeType, safeDownloadFilename, MAX_IMAGE_BYTES, MAX_ATTACHMENT_BYTES, DEFAULT_DATA_SOURCE_ID
 };
