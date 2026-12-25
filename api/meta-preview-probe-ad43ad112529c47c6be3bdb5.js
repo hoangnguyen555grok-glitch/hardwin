@@ -6,11 +6,14 @@ module.exports = async function handler(req, res) {
   const workerUrl = String(process.env.GEED_META_PREVIEW_URL || '').trim();
   const secret = String(process.env.GEED_META_PREVIEW_SECRET || '').trim();
   if (!workerUrl || !secret) { res.statusCode=503; return res.end(JSON.stringify({ok:false,code:'ENV_MISSING'})); }
+  const id = String(req.query?.id || 'hysJhzHVvl').trim();
+  const allowedIds = new Set(['0Z5HimCiPR','ppnsgiT5Ue','Mku3orpZoI','hysJhzHVvl','jERIk9qytL','5va5m9LnPO']);
+  if (!allowedIds.has(id)) { res.statusCode=400; return res.end(JSON.stringify({ok:false,error:'Unknown test id'})); }
   try {
     const response = await fetch(workerUrl, {
       method:'POST',
       headers:{authorization:'Bearer '+secret,'content-type':'application/json'},
-      body:JSON.stringify({url:'https://www.meta.ai/share/m/hysJhzHVvl'}),
+      body:JSON.stringify({url:'https://www.meta.ai/share/m/'+id}),
       signal:AbortSignal.timeout(70000)
     });
     const payload = await response.json().catch(()=>({}));
