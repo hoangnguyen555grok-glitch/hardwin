@@ -3,7 +3,6 @@
 const { getBearerToken, verifySupabaseUser, readConfig } = require('../../lib/supabase-ai-gateway');
 const { getOperatorUser } = require('../../lib/operator-access');
 
-const DEFAULT_CLOUDFLARE_ACCOUNT_ID = 'f4df9240194ca588762b344f6a7905c1';
 const META_IMAGE_HOSTS = ['fbcdn.net', 'fbsbx.com', 'metaaiusercontent.com'];
 
 function send(res, status, payload) {
@@ -95,59 +94,38 @@ module.exports = async function handler(req, res) {
   }
   if (!user) return send(res, 401, { error: 'Hãy đăng nhập Geed trước khi xem ảnh Meta.' });
 
-  const token = String(process.env.GEED_BROWSER_RENDERING_API_TOKEN || process.env.GEED_AI_CLOUDFLARE_API_KEY || '').trim();
-  const accountId = String(process.env.GEED_CLOUDFLARE_ACCOUNT_ID || DEFAULT_CLOUDFLARE_ACCOUNT_ID).trim();
-  if (!token) {
+  const workerUrl = String(process.env.GEED_META_PREVIEW_URL || '').trim();
+  const secret = String(process.env.GEED_META_PREVIEW_SECRET || '').trim();
+  let worker;
+  try { worker = new URL(workerUrl); } catch {}
+  if (!worker || worker.protocol !== 'https:' || !worker.hostname.endsWith('.workers.dev') || !secret) {
     return send(res, 503, {
-      error: 'Geed chưa có khóa Cloudflare Browser Rendering. Cần cấu hình GEED_BROWSER_RENDERING_API_TOKEN trong Vercel Preview.',
+      error: 'Geed chưa cấu hình dịch vụ dựng ảnh Meta riêng. Hãy kiểm tra hai biến GEED_META_PREVIEW_URL và GEED_META_PREVIEW_SECRET trong Vercel Preview.',
       code: 'META_RENDERER_NOT_CONFIGURED'
     });
   }
 
   try {
-    const response = await fetch(
-      'https://api.cloudflare.com/client/v4/accounts/' + accountId + '/browser-rendering/content',
-      {
-        method: 'POST',
-        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-        body: JSON.stringify({
-          url: rawUrl,
-          gotoOptions: { waitUntil: 'domcontentloaded', timeout: 60000 },
-          waitForSelector: {
-            selector: 'img[src*="fbcdn.net"], img[src*="fbsbx.com"], img[src*="metaaiusercontent.com"]',
-            visible: true,
-            timeout: 20000
-          },
-          bestAttempt: true,
-          actionTimeout: 30000,
-          viewport: { width: 1440, height: 1000 }
-        }),
-        signal: AbortSignal.timeout(70000)
-      }
-    );
+    const response = await fetch(worker.href, {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + secret, 'content-type': 'application/json' },
+      body: JSON.stringify({ url: rawUrl }),
+      signal: AbortSignal.timeout(70000)
+    });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok || payload.success === false) {
-      const messages = Array.isArray(payload.errors) ? payload.errors.map(item => item.message).filter(Boolean) : [];
+    if (!response.ok || !isAllowedMetaImageUrl(payload.imageUrl)) {
       const message = response.status === 401 || response.status === 403
-        ? 'Khóa Cloudflare hiện tại chưa có quyền Browser Rendering. Cần cấp quyền Browser Run - Edit cho khóa dùng riêng của Geed.'
-        : messages[0] || 'Cloudflare chưa dựng được trang chia sẻ Meta. Hãy thử lại sau.';
-      return send(res, response.status === 401 || response.status === 403 ? 503 : 502, {
-        error: message,
-        code: response.status === 401 || response.status === 403 ? 'META_RENDERER_PERMISSION' : 'META_RENDER_FAILED'
-      });
-    }
-
-    const imageUrl = extractRenderedMetaImage(payload.result || '');
-    if (!imageUrl) {
+        ? 'Dịch vụ dựng ảnh Meta chưa xác thực được với Cloudflare.'
+        : payload.error || 'Cloudflare chưa dựng được ảnh xem trước từ Meta. Hãy thử lại sau.';
       return send(res, 502, {
-        error: 'Meta đã mở trang nhưng chưa cung cấp ảnh chia sẻ công khai trong lần tải này.',
-        code: 'META_IMAGE_NOT_FOUND'
+        error: message,
+        code: response.status === 401 || response.status === 403 ? 'META_RENDERER_AUTH_FAILED' : 'META_RENDER_FAILED'
       });
     }
 
-    // This CDN URL is intentionally transient and is never written to Notion.
+    // This CDN URL is transient and is never written to Notion.
     // The permanent Meta share URL remains the only value stored by the library.
-    return send(res, 200, { imageUrl, source: 'meta-share', persistent: false });
+    return send(res, 200, { imageUrl: payload.imageUrl, source: 'meta-share', persistent: false });
   } catch (error) {
     return send(res, 502, {
       error: error?.name === 'TimeoutError'
