@@ -35,7 +35,7 @@ test('material pages keep metadata and owner identity in Notion without storing 
   assert.equal(page.properties['Vật liệu'].title[0].text.content, 'Forest ambience');
   assert.equal(page.properties['Loại'].select.name, 'Âm thanh');
   assert.deepEqual(page.properties['Vai trò'].multi_select.map(v => v.name), ['Âm thanh nền']);
-  assert.equal(page.properties['Lưu trữ'].select.name, 'Notion');
+  assert.equal(page.properties['Lưu trữ'].select.name, 'External');
   assert.equal(page.properties['Người tạo'].rich_text[0].text.content, userId);
   assert.equal(page.properties['Dung lượng MB'].number, 2.4);
   assert.deepEqual(page.properties['Từ khóa'].multi_select.map(v => v.name), ['Geed', 'Audio']);
