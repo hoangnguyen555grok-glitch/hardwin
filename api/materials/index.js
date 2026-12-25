@@ -112,14 +112,14 @@ function extractMetaSharedImageUrls(html) {
     .split('\\u0026').join('&').split('\\u003d').join('=')
     .split('\\/').join('/').replace(/&amp;/gi, '&');
   const candidates = [];
-  const tokens = source.match(new RegExp("https?://[^\\\"'\\\\s<>\\\\\\\\]+", 'gi')) || [];
+  const tokens = source.match(/https?:\/\/[^"'\s<>\\]+/gi) || [];
   for (const token of tokens) {
     const candidate = token.replace(/[),;]+$/g, '');
     try {
       const url = new URL(candidate);
       const host = url.hostname.toLowerCase();
       if (url.protocol !== 'https:' || !(host === 'fbcdn.net' || host.endsWith('.fbcdn.net'))) continue;
-      if (!new RegExp("\\\\.(?:jpe?g|png|webp|gif|avif)$", 'i').test(url.pathname)) continue;
+      if (!/\.(?:jpe?g|png|webp|gif|avif)$/i.test(url.pathname)) continue;
       if (!safeRemoteImageUrl(url.href) || candidates.includes(url.href)) continue;
       candidates.push(url.href);
     } catch {}
