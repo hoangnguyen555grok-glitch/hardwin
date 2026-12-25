@@ -29,7 +29,7 @@ async function notionRequest(config, method, path, body) {
       'content-type': 'application/json'
     },
     body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(15000)
+    signal: AbortSignal.timeout(7000)
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -242,6 +242,20 @@ function materialVisibleToUser(page, userId) {
 }
 
 function notionError(res, error) {
+  if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+    res.setHeader('retry-after', '5');
+    return send(res, 503, {
+      error: 'Notion phản hồi quá chậm trong giới hạn xử lý của Geed. Dữ liệu của bạn vẫn an toàn; hãy bấm Làm mới sau vài giây.',
+      code: 'NOTION_REQUEST_TIMEOUT'
+    });
+  }
+  if (error?.status === 429) {
+    res.setHeader('retry-after', String(Math.max(3, Number(error?.retryAfter) || 5)));
+    return send(res, 503, {
+      error: 'Notion đang giới hạn số yêu cầu tạm thời. Geed sẽ tiếp tục được sau ít giây; hãy thử lại.',
+      code: 'NOTION_RATE_LIMITED'
+    });
+  }
   if (error?.status === 401 || error?.status === 403 || error?.notionCode === 'object_not_found') {
     return send(res, 502, {
       error: 'Notion chưa cấp quyền cho Geed. Hãy chia sẻ bảng Thư viện vật liệu cho kết nối Geed và kiểm tra quyền đọc/ghi.',
@@ -340,6 +354,9 @@ module.exports = async function handler(req, res) {
       storageMode: 'link-only'
     });
   } catch (error) {
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError' || error?.status === 429) {
+      return notionError(res, error);
+    }
     if (!error?.status && !error?.notionCode) {
       return send(res, 400, { error: error.message || 'Vật liệu chưa hợp lệ.' });
     }
