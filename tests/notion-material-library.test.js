@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildMaterialPage, normalizeMaterial, MATERIAL_TYPES } = require('../lib/notion-materials');
-const { notionConfig, materialVisibleToUser, readNotionCursor, extractMetaImageUrls, DEFAULT_DATA_SOURCE_ID, NOTION_VERSION } = require('../api/materials')._test;
+const { notionConfig, materialVisibleToUser, readNotionCursor, extractMetaImageUrls, isMetaAiShareUrl, extractMetaSharedImageUrls, DEFAULT_DATA_SOURCE_ID, NOTION_VERSION } = require('../api/materials')._test;
 
 test('Notion materials use the created data source and current API version', () => {
   assert.equal(notionConfig({ GEED_NOTION_API_TOKEN: 'secret' }).dataSourceId, DEFAULT_DATA_SOURCE_ID);
@@ -125,6 +125,28 @@ test('webpage image metadata accepts Open Graph and Twitter images and resolves 
 test('webpage image metadata ignores unsafe and non-HTTPS image URLs', () => {
   const html = '<meta property="og:image" content="http://cdn.example.com/a.png"><meta name="twitter:image" content="https://127.0.0.1/private.png">';
   assert.deepEqual(extractMetaImageUrls(html, 'https://example.com/share'), []);
+});
+
+test('Meta AI public share URLs are recognized only on the supported share route', () => {
+  assert.equal(isMetaAiShareUrl('https://www.meta.ai/share/m/hysJhzHVvl'), true);
+  assert.equal(isMetaAiShareUrl('https://meta.ai/share/m/abc_123'), true);
+  assert.equal(isMetaAiShareUrl('https://evil.example/share/m/hysJhzHVvl'), false);
+  assert.equal(isMetaAiShareUrl('https://www.meta.ai/'), false);
+  assert.equal(isMetaAiShareUrl('http://www.meta.ai/share/m/hysJhzHVvl'), false);
+});
+
+test('Meta AI resolver extracts only HTTPS image files hosted on fbcdn', () => {
+  const html = '<img src="https://scontent-sea5-1.xx.fbcdn.net/v/t39.105495-0/art.webp?sig=abc&amp;x=1"><img src="https://www.meta.ai/logo.svg"><img src="http://scontent.xx.fbcdn.net/a.png">';
+  assert.deepEqual(extractMetaSharedImageUrls(html), [
+    'https://scontent-sea5-1.xx.fbcdn.net/v/t39.105495-0/art.webp?sig=abc&x=1'
+  ]);
+});
+
+test('Meta AI resolver decodes escaped CDN URLs and rejects unrelated hosts', () => {
+  const html = String.raw`{"image":"https:\/\/scontent.xx.fbcdn.net\/images\/art.png?sig=one\\u0026x=2","bad":"https://example.com/art.png"}`;
+  assert.deepEqual(extractMetaSharedImageUrls(html), [
+    'https://scontent.xx.fbcdn.net/images/art.png?sig=one&x=2'
+  ]);
 });
 
 test('material response supports external files and empty Notion attachments', () => {
