@@ -13,6 +13,48 @@ function send(res, status, payload) {
   res.end(JSON.stringify(payload));
 }
 
+function sendImage(res, bytes, contentType) {
+  res.statusCode = 200;
+  res.setHeader('content-type', contentType);
+  res.setHeader('content-length', String(bytes.length));
+  res.setHeader('cache-control', 'private, no-store, max-age=0');
+  res.setHeader('vary', 'Authorization, Cookie');
+  res.setHeader('x-content-type-options', 'nosniff');
+  res.setHeader('cross-origin-resource-policy', 'same-origin');
+  res.end(bytes);
+}
+
+const MAX_PREVIEW_IMAGE_BYTES = 20 * 1024 * 1024;
+const PREVIEW_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/bmp']);
+
+async function fetchMetaImage(rawUrl) {
+  let currentUrl = rawUrl;
+  for (let redirects = 0; redirects <= 3; redirects += 1) {
+    if (!isAllowedMetaImageUrl(currentUrl)) throw new Error('Meta image URL is not allowed.');
+    const response = await fetch(currentUrl, {
+      method: 'GET',
+      redirect: 'manual',
+      headers: { accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif,image/*;q=0.8' },
+      signal: AbortSignal.timeout(25000)
+    });
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      const location = response.headers.get('location');
+      if (!location || redirects === 3) throw new Error('Meta image redirected too many times.');
+      currentUrl = new URL(location, currentUrl).href;
+      continue;
+    }
+    if (!response.ok) throw new Error('Meta CDN did not return the preview image.');
+    const contentType = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (!PREVIEW_IMAGE_TYPES.has(contentType)) throw new Error('Meta CDN returned a non-image response.');
+    const declaredLength = Number(response.headers.get('content-length'));
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_PREVIEW_IMAGE_BYTES) throw new Error('Meta preview image is too large.');
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (!bytes.length || bytes.length > MAX_PREVIEW_IMAGE_BYTES) throw new Error('Meta preview image is empty or too large.');
+    return { bytes, contentType };
+  }
+  throw new Error('Could not fetch Meta preview image.');
+}
+
 function isMetaAiShareUrl(raw) {
   try {
     const url = new URL(String(raw || ''));
@@ -130,8 +172,20 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // This CDN URL is transient and is never written to Notion.
-    // The permanent Meta share URL remains the only value stored by the library.
+    // The CDN URL is transient and is never written to Notion. For the UI, proxy
+    // the image through this authenticated endpoint so browser CORS/hotlink rules
+    // and CDN referrer checks cannot leave the preview blank.
+    if (String(req.query?.format || '').toLowerCase() === 'image') {
+      try {
+        const image = await fetchMetaImage(payload.imageUrl);
+        return sendImage(res, image.bytes, image.contentType);
+      } catch {
+        return send(res, 502, {
+          error: 'Meta đã tìm thấy ảnh nhưng Geed không tải được ảnh từ CDN. Hãy thử lại sau.',
+          code: 'META_IMAGE_PROXY_FAILED'
+        });
+      }
+    }
     return send(res, 200, { imageUrl: payload.imageUrl, source: 'meta-share', persistent: false });
   } catch (error) {
     return send(res, 502, {
