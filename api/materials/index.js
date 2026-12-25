@@ -103,7 +103,7 @@ function isMetaAiShareUrl(rawUrl) {
   try {
     const url = new URL(String(rawUrl || ''));
     return url.protocol === 'https:' && (url.hostname === 'meta.ai' || url.hostname === 'www.meta.ai') &&
-      /^\\/share\\/m\\/[a-zA-Z0-9_-]+\\/?$/.test(url.pathname);
+      /^\/share\/m\/[a-zA-Z0-9_-]+\/?$/.test(url.pathname);
   } catch { return false; }
 }
 
