@@ -113,6 +113,13 @@ module.exports = async function handler(req, res) {
       signal: AbortSignal.timeout(70000)
     });
     const payload = await response.json().catch(() => ({}));
+    if (response.status === 429) {
+      res.setHeader('retry-after', String(payload.retryAfter || 12));
+      return send(res, 429, {
+        error: 'Dịch vụ xem trước Meta đang bận. Geed sẽ thử lại sau ít giây.',
+        code: 'META_RENDER_RATE_LIMIT'
+      });
+    }
     if (!response.ok || !isAllowedMetaImageUrl(payload.imageUrl)) {
       const message = response.status === 401 || response.status === 403
         ? 'Dịch vụ dựng ảnh Meta chưa xác thực được với Cloudflare.'
