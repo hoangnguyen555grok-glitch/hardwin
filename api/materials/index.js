@@ -109,17 +109,17 @@ function isMetaAiShareUrl(rawUrl) {
 
 function extractMetaSharedImageUrls(html) {
   const source = String(html || '')
-    .replace(/\\\\u0026/gi, '&').replace(/\\\\u003d/gi, '=')
-    .replace(/\\\\\//g, '/').replace(/&amp;/gi, '&');
+    .split('\\u0026').join('&').split('\\u003d').join('=')
+    .split('\\/').join('/').replace(/&amp;/gi, '&');
   const candidates = [];
-  const tokens = source.match(/https?:\\/\\/[^"'\\s<>\\\\]+/gi) || [];
+  const tokens = source.match(new RegExp("https?://[^\\\"'\\\\s<>\\\\\\\\]+", 'gi')) || [];
   for (const token of tokens) {
-    let candidate = token.replace(/[),;]+$/g, '');
+    const candidate = token.replace(/[),;]+$/g, '');
     try {
       const url = new URL(candidate);
       const host = url.hostname.toLowerCase();
       if (url.protocol !== 'https:' || !(host === 'fbcdn.net' || host.endsWith('.fbcdn.net'))) continue;
-      if (!/\\.(?:jpe?g|png|webp|gif|avif)(?:$)/i.test(url.pathname)) continue;
+      if (!new RegExp("\\\\.(?:jpe?g|png|webp|gif|avif)$", 'i').test(url.pathname)) continue;
       if (!safeRemoteImageUrl(url.href) || candidates.includes(url.href)) continue;
       candidates.push(url.href);
     } catch {}
