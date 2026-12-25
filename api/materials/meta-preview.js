@@ -27,11 +27,11 @@ function sendImage(res, bytes, contentType) {
 const MAX_PREVIEW_IMAGE_BYTES = 20 * 1024 * 1024;
 const PREVIEW_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/bmp']);
 
-async function fetchMetaImage(rawUrl) {
+async function fetchMetaImage(rawUrl, fetchImpl = fetch) {
   let currentUrl = rawUrl;
   for (let redirects = 0; redirects <= 3; redirects += 1) {
     if (!isAllowedMetaImageUrl(currentUrl)) throw new Error('Meta image URL is not allowed.');
-    const response = await fetch(currentUrl, {
+    const response = await fetchImpl(currentUrl, {
       method: 'GET',
       redirect: 'manual',
       headers: { accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif,image/*;q=0.8' },
@@ -198,5 +198,6 @@ module.exports = async function handler(req, res) {
 };
 
 module.exports._test = {
-  isMetaAiShareUrl, decodeHtml, parseTagAttributes, isAllowedMetaImageUrl, extractRenderedMetaImage
+  isMetaAiShareUrl, decodeHtml, parseTagAttributes, isAllowedMetaImageUrl, extractRenderedMetaImage,
+  fetchMetaImage, MAX_PREVIEW_IMAGE_BYTES, PREVIEW_IMAGE_TYPES
 };
