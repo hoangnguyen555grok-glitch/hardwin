@@ -34,7 +34,7 @@ function decodeHtml(value) {
 
 function parseTagAttributes(tag) {
   const attrs = {};
-  String(tag || '').replace(/([^\\s=/>]+)\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/g,
+  String(tag || '').replace(/([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g,
     (_match, name, doubleQuoted, singleQuoted, bare) => {
       attrs[String(name).toLowerCase()] = decodeHtml(doubleQuoted ?? singleQuoted ?? bare ?? '');
       return _match;
@@ -52,7 +52,7 @@ function isAllowedMetaImageUrl(raw) {
 }
 
 function extractRenderedMetaImage(html) {
-  const tags = String(html || '').match(/<img\\b[^>]*>/gi) || [];
+  const tags = String(html || '').match(/<img\b[^>]*>/gi) || [];
   const candidates = [];
   for (const tag of tags) {
     const attrs = parseTagAttributes(tag);
