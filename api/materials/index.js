@@ -330,40 +330,14 @@ module.exports = async function handler(req, res) {
   try {
     const payload = buildMaterialPage(body, user.id);
     payload.parent.data_source_id = notion.dataSourceId;
-    let assetUploadWarning = null;
-    const imageMaterial = !['Video', 'Âm thanh', 'Giọng đọc', 'Nhạc', 'Hiệu ứng âm thanh', 'Font', 'Mô hình 3D'].includes(body.type);
-    const remoteImageUrls = imageMaterial
-      ? [...new Set([body.previewUrl, body.fileUrl, body.sourceUrl].map(value => String(value || '').trim()).filter(Boolean))]
-      : [];
-    if (remoteImageUrls.length) {
-      let uploaded = null;
-      let lastUploadError = null;
-      for (const remoteImageUrl of remoteImageUrls) {
-        try {
-          uploaded = await uploadRemoteImageToNotion(notion, remoteImageUrl);
-          break;
-        } catch (uploadError) {
-          lastUploadError = uploadError;
-        }
-      }
-      if (uploaded) {
-        payload.properties['Tệp Notion'] = {
-          files: [{ type: 'file_upload', file_upload: { id: uploaded.id }, name: uploaded.filename }]
-        };
-        payload.properties['Lưu trữ'] = { select: { name: 'Notion' } };
-        payload.properties['Định dạng'] = { rich_text: [{ type: 'text', text: { content: uploaded.contentType } }] };
-        payload.properties['Dung lượng MB'] = { number: Math.round(uploaded.size / 1048576 * 100) / 100 };
-      } else {
-        // Preserve source URLs, but never mark a link-only item as backed up.
-        assetUploadWarning = lastUploadError?.message || 'Không thể sao lưu ảnh vào Notion.';
-      }
-    }
+    // Link-only storage is intentional: keep source/preview URLs in Notion properties.
+    // Never download remote images or create Notion file uploads from a pasted URL.
     const page = await notionRequest(notion, 'POST', '/pages', payload);
     return send(res, 201, {
       item: normalizeMaterial(page),
       notionAvailable: true,
-      attachFileInNotion: true,
-      assetUploadWarning
+      attachFileInNotion: false,
+      storageMode: 'link-only'
     });
   } catch (error) {
     if (!error?.status && !error?.notionCode) {
