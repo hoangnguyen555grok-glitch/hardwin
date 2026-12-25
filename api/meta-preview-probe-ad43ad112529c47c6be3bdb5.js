@@ -16,7 +16,7 @@ module.exports = async function handler(req, res) {
     const payload = await response.json().catch(()=>({}));
     if (!response.ok || !payload.imageUrl) {
       res.statusCode=502;
-      return res.end(JSON.stringify({ok:false,workerStatus:response.status,error:payload.error||'No image URL',detail:payload.detail||null,htmlLength:payload.htmlLength??null,hasImageTag:payload.hasImageTag??null}));
+      return res.end(JSON.stringify({ok:false,workerStatus:response.status,error:payload.error||'No image URL',detail:payload.detail||null,htmlLength:payload.htmlLength??null,hasImageTag:payload.hasImageTag??null,sample:payload.sample??null}));
     }
     const image = new URL(payload.imageUrl);
     res.statusCode=200;
