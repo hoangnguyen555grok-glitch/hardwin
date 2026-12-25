@@ -99,6 +99,34 @@ function extractMetaImageUrls(html, baseUrl) {
   return resolved;
 }
 
+function isMetaAiShareUrl(rawUrl) {
+  try {
+    const url = new URL(String(rawUrl || ''));
+    return url.protocol === 'https:' && (url.hostname === 'meta.ai' || url.hostname === 'www.meta.ai') &&
+      /^\\/share\\/m\\/[a-zA-Z0-9_-]+\\/?$/.test(url.pathname);
+  } catch { return false; }
+}
+
+function extractMetaSharedImageUrls(html) {
+  const source = String(html || '')
+    .replace(/\\\\u0026/gi, '&').replace(/\\\\u003d/gi, '=')
+    .replace(/\\\\\//g, '/').replace(/&amp;/gi, '&');
+  const candidates = [];
+  const tokens = source.match(/https?:\\/\\/[^"'\\s<>\\\\]+/gi) || [];
+  for (const token of tokens) {
+    let candidate = token.replace(/[),;]+$/g, '');
+    try {
+      const url = new URL(candidate);
+      const host = url.hostname.toLowerCase();
+      if (url.protocol !== 'https:' || !(host === 'fbcdn.net' || host.endsWith('.fbcdn.net'))) continue;
+      if (!/\\.(?:jpe?g|png|webp|gif|avif)(?:$)/i.test(url.pathname)) continue;
+      if (!safeRemoteImageUrl(url.href) || candidates.includes(url.href)) continue;
+      candidates.push(url.href);
+    } catch {}
+  }
+  return candidates;
+}
+
 async function fetchRemoteResponse(rawUrl) {
   let currentUrl = String(rawUrl || '').trim();
   let response;
@@ -139,8 +167,17 @@ async function fetchRemoteImage(rawUrl, allowPage = true) {
     if (Number.isFinite(declaredLength) && declaredLength > MAX_REMOTE_PAGE_BYTES) throw new Error('Trang web quá lớn để tìm ảnh xem trước.');
     const pageBytes = Buffer.from(await response.arrayBuffer());
     if (!pageBytes.length || pageBytes.length > MAX_REMOTE_PAGE_BYTES) throw new Error('Trang web quá lớn để tìm ảnh xem trước.');
-    const imageUrls = extractMetaImageUrls(pageBytes.toString('utf8'), url);
-    if (!imageUrls.length) throw new Error('Trang web không công khai ảnh xem trước (og:image). Hãy dán link ảnh trực tiếp hoặc đính kèm ảnh trong Tệp Notion.');
+    const pageHtml = pageBytes.toString('utf8');
+    const imageUrls = extractMetaImageUrls(pageHtml, url);
+    // Meta AI share pages render the artwork dynamically and may omit Open Graph tags.
+    // Only for the exact public share URL shape, accept image URLs embedded in the
+    // page response from Meta's Facebook CDN; never scrape arbitrary third-party pages.
+    if (!imageUrls.length && isMetaAiShareUrl(url)) {
+      imageUrls.push(...extractMetaSharedImageUrls(pageHtml));
+    }
+    if (!imageUrls.length) throw new Error(isMetaAiShareUrl(url)
+      ? 'Meta AI không đưa ảnh vào phản hồi máy chủ. Chưa thể sao lưu tự động link này; hãy thử lại khi Meta cung cấp ảnh trong trang chia sẻ.'
+      : 'Trang web không công khai ảnh xem trước (og:image). Hãy dán link ảnh trực tiếp hoặc đính kèm ảnh trong Tệp Notion.');
     let lastError = null;
     for (const imageUrl of imageUrls.slice(0, 5)) {
       try { return await fetchRemoteImage(imageUrl, false); }
@@ -336,4 +373,4 @@ module.exports = async function handler(req, res) {
   }
 };
 
-module.exports._test = { notionConfig, materialVisibleToUser, readNotionCursor, safeRemoteImageUrl, extractMetaImageUrls, fetchRemoteImage, MAX_REMOTE_IMAGE_BYTES, MAX_REMOTE_PAGE_BYTES, NOTION_VERSION, DEFAULT_DATA_SOURCE_ID };
+module.exports._test = { notionConfig, materialVisibleToUser, readNotionCursor, safeRemoteImageUrl, extractMetaImageUrls, isMetaAiShareUrl, extractMetaSharedImageUrls, fetchRemoteImage, MAX_REMOTE_IMAGE_BYTES, MAX_REMOTE_PAGE_BYTES, NOTION_VERSION, DEFAULT_DATA_SOURCE_ID };
