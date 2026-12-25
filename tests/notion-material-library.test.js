@@ -102,6 +102,31 @@ test('a Notion Files property is durable only when it contains a Notion-hosted f
   assert.equal(result.previewUrl, 'https://cdn.example.com/preview.png');
 });
 
+test('Meta share URL saved only in Nguồn is promoted to preview without creating a file attachment', () => {
+  const shareUrl = 'https://www.meta.ai/share/m/hysJhzHVvl';
+  const normalized = normalizeMaterial({
+    properties: {
+      'Vật liệu': { title: [{ plain_text: 'Meta artwork' }] },
+      'Loại': { select: { name: 'Khác' } },
+      'Nguồn': { url: shareUrl },
+      'Link xem trước': { url: null },
+      'Link tệp gốc': { url: null },
+      'Tệp Notion': { files: [] }
+    }
+  });
+  assert.equal(normalized.sourceUrl, shareUrl);
+  assert.equal(normalized.previewUrl, shareUrl);
+  assert.equal(normalized.fileUrl, null);
+  assert.equal(normalized.storage, 'External');
+  const ordinarySource = normalizeMaterial({
+    properties: {
+      'Vật liệu': { title: [{ plain_text: 'Article reference' }] },
+      'Nguồn': { url: 'https://example.com/article' }
+    }
+  });
+  assert.equal(ordinarySource.previewUrl, null);
+});
+
 test('a link-only material is never marked as backed up in Notion', () => {
   const page = buildMaterialPage({ name: 'Pending image', sourceUrl: 'https://example.com/page' }, '12345678-1234-1234-1234-123456789abc');
   assert.equal(page.properties['Lưu trữ'].select.name, 'External');
